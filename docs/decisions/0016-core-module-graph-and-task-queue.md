@@ -28,6 +28,8 @@ The question was whether to relax 0008 for such data, and if not, how records of
 - **A durable execution engine for background work: Temporal, Restate, Inngest or DBOS.** Rejected: each needs a separate server or Postgres, and each is heavy for a local application on SQLite.
 - **A queue on Redis or Postgres, such as BullMQ or pg-boss.** Rejected: they do not run on SQLite.
 - **A queue written from scratch, or a queue of its own in each project or module.** Rejected: the Tasks domain of arch already does the work and has tests.
+- **The queue inside the package of `core`.** Rejected by the owner: the queue has users besides `core`, such as arch and projects not built on ork, and it is tested without the kernel.
+- **The graph in a package of its own.** Rejected: nothing uses the graph besides `core`, so a separate package would add a public API to keep stable and a version to release for one user only.
 
 ## Decision
 
@@ -40,6 +42,12 @@ The question was whether to relax 0008 for such data, and if not, how records of
 - Access control ([0017](0017-access-control-module.md)) is a separate module below `core`: `core` depends on it, never the reverse.
 - Every handler and every task executor that a module contributes is asynchronous, takes and returns plain data only, and takes a deadline. A remote implementation can then be added later, as for services (0002), without changing the modules. Remote calls are not built now. `core` itself stays in the main application.
 - `core` runs on the server side only: in the server and in the Electron main process, not in the web or renderer environment.
+
+### Packages
+
+- The task queue is a package of its own that knows nothing of the kernel. Executors are registered with it through its own API. It can put a task into the queue within a database transaction that the caller gives it.
+- The package of `core` holds the graph and connects the queue to the kernel: it declares the extension points, reads the contributions of modules and registers their executors with the queue.
+- The graph moves into a package of its own only when something besides `core` needs it.
 
 ### Records and the graph
 
@@ -89,7 +97,7 @@ Recovery of a creation asks the owning module whether the record exists. If it d
 ### The task queue
 
 - The queue is built from the Tasks domain of arch. It keeps workflows of tasks with dependencies, leases that a running task renews, retries with an exponential backoff, finalizers and at-least-once execution, so every executor is idempotent. The limit of attempts is set per task type, and a type may have no limit.
-- Modules contribute their task types and executors through an extension point. The name of a task type starts with the id of its module. Task types and their payloads are stored, so an executor stays compatible with the tasks already in the queue.
+- Modules contribute their task types and executors through an extension point of `core`, which registers them with the queue. The name of a task type starts with the id of its module. Task types and their payloads are stored, so an executor stays compatible with the tasks already in the queue.
 - Executors run in the main thread by default, with access to the context of their module. A main-thread executor cannot be stopped from outside: when its deadline passes, its result is ignored and logged. Heavy work, which would stall the renewal of leases, runs in a worker thread.
 - Several processes share one queue. A task is claimed atomically and carries a token of its own for each dispatch, not one for each process. Recovery relies on expired leases only. A process claims only the task types it has executors for, and its worker loop can be switched off.
 - What ties the domain to arch, such as the reference to the sources of arch and the path of an archive, stays in arch.
@@ -112,7 +120,8 @@ Recovery of a creation asks the owning module whether the record exists. If it d
   - the database keeps the links consistent with the nodes, and putting clean-up tasks into the queue is atomic with the mark;
   - lists and sorting across modules are one query over the summaries and the attributes;
   - a creation or a deletion stopped by a crash is found and finished from the journal;
-  - handlers on plain data leave the way open to move a module into a service.
+  - handlers on plain data leave the way open to move a module into a service;
+  - the queue is used and tested on its own, also outside ork.
 - Harder:
   - every module that relates records or uses the queue depends on `core`, and a fault in it affects all of them;
   - `core` has to stay small and generic, and its name invites putting shared business logic into it;
@@ -123,6 +132,7 @@ Recovery of a creation asks the owning module whether the record exists. If it d
   - search across modules depends on every module following the same scoring rules;
   - every process that runs operations of `core` starts every server module, small scripts included;
   - executors must be idempotent, and stored task types and payloads must stay compatible;
+  - the queue is one more package whose public API has to stay stable across its releases;
   - holds expire by the clock, so the processes have to agree on the time;
   - every write of a module is two write transactions, which a single-writer SQLite runs one after another;
   - data keyed by natural ids has to move to UUIDs;
