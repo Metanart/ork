@@ -24,7 +24,7 @@ Read:
    - Every test scenario and acceptance criterion of the unit of work is covered by a test.
    - Tests go through the public interface, not internals.
    - Compile-time requirements are covered the way the project prescribes.
-   - No test was weakened, skipped, disabled or removed, and no quality gate was lowered.
+   - No test was weakened, skipped, disabled or removed, and no quality gate was lowered. A test that was moved or renamed with the code it tests is not removed: compare what it checks before and after.
    - No code exists that no test requires. Use the coverage report for the changed files when the project produces one.
 3. **Constraints.** Every constraint the specification and the project's instructions put on the affected area, for example allowed dependencies, platform APIs or the public surface.
 4. **Project rules.** Every rule in the project's instructions that applies to the changed files, and the rules for commit messages when commits are under review.
