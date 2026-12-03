@@ -40,7 +40,7 @@ Only the owner, for their own projects. The owner writes all modules.
 ## Priorities
 
 1. Simplicity wins over universality. When supporting one more case, such as another build variant or transport, would make the kernel more complex, the case is left out and a project solves it on its own.
-2. The strictness of the process depends on the size of the work. The kernel and complex logic get the full cycle of specification, tests first and independent checks. Infrastructure and documentation may go faster with fewer checks.
+2. The strictness of the process depends on the work, judged by a matrix of criteria such as its size and its risk, not by one of them alone. The kernel and complex logic get the full cycle of specification, tests first and independent checks. Infrastructure and documentation may go faster with fewer checks.
 
 ## Success criteria
 
