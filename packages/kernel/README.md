@@ -143,7 +143,7 @@ An action outside its states fails with `INVALID_STATE`. The state is checked fi
 
 Hooks run one after another: an asynchronous hook finishes before the next hook is called. A hook that never finishes blocks `start`, because the kernel has no hook timeouts.
 
-If step 2 or a later step fails, the kernel moves to failed and `start` rejects. The errors of the checks in steps 2 to 5 reach the caller as they are: `MODULE_SOURCE_FAILED`, `INVALID_ID`, `INVALID_MANIFEST`, `DUPLICATE_MODULE`, `MISSING_DEPENDENCY`, `DEPENDENCY_CYCLE` and `DUPLICATE_CONTEXT_FIELD`. No hook is called for any of them, not even for the valid modules. An error from a hook, or from the context extension, becomes `LIFECYCLE_FAILED`.
+If step 2 or a later step fails, the kernel moves to failed and `start` rejects. A failure of the module source in step 2 rejects with `MODULE_SOURCE_FAILED`. The errors of the checks in steps 3 to 5 reach the caller as they are: `INVALID_ID`, `INVALID_MANIFEST`, `DUPLICATE_MODULE`, `MISSING_DEPENDENCY`, `DEPENDENCY_CYCLE` and `DUPLICATE_CONTEXT_FIELD`. No hook is called for any of them, not even for the valid modules. An error from a hook, or from the context extension, becomes `LIFECYCLE_FAILED`.
 
 ### Module order
 
@@ -303,6 +303,7 @@ An element of `failures` is a failure: the `moduleId` and the `cause`.
 - **A module acts from its own hooks, by trust.** The kernel allows actions by the kernel state only. It does not stop a module that keeps its context and acts from somewhere else, as long as the state allows the action.
 - **The set of modules is fixed at start.** Modules cannot be added to a started kernel or switched off one by one. That needs a state for each module and is a change of the kernel. A kernel instance cannot be started again either.
 - **Types are checked at compile time only.** At run time the kernel checks ids, ownership, access and states, not the types of values.
+- **A key is identified by its id.** Two keys of one kind created with the same id are the same key for the kernel, whatever their value types, because the value type is checked at compile time only.
 - **Not provided yet:**
   - optional dependencies (`optionalDependsOn`);
   - service factories: a service is provided as a ready object;

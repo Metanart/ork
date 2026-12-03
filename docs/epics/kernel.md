@@ -46,18 +46,18 @@ This is a summary of the rules that the stories below verify. If a story and the
 
 - **Module id:** lowercase Latin letters, digits and hyphens, starts with a letter, no double hyphens and no trailing hyphen. The id `kernel` is reserved.
 - **Manifest:** id, version (non-empty string), `dependsOn` — a list of ids. A module cannot depend on itself, duplicates in `dependsOn` are forbidden.
-- **Module definition:** the manifest plus hooks `register` (required), `start` and `stop` (optional). Hooks may be asynchronous.
+- **Module definition:** the manifest plus hooks `register` (required), `start` and `stop` (optional). Hooks may be asynchronous. `register` is required by the type of the module definition only: neither `defineModule` nor the check of the definitions at start looks at the hooks.
 - **Module definitions are checked at start**, before the module order is resolved, by the same manifest rules as `defineModule`, whether or not the definition came from `defineModule`. An invalid definition rejects `start` with the error `defineModule` throws for it, the kernel moves to "failed" and no hook is called.
 - **Module context** is generic: the kernel provides the base part, and the environment (server or web kernel) adds extra fields.
 
 ### Keys
 
 - **Key kinds:** service, extension point, event. Each key is a typed immutable object with an id.
-- **Key id format:** `<owner id>.<name>`. The owner is derived from the prefix. Keys with the `kernel.` prefix belong to the kernel and are declared by the host.
+- **Key id format:** `<owner id>.<name>`. The owner is derived from the prefix. Keys with the `kernel.` prefix belong to the kernel. A kernel key is created with a key factory like any other key. Only the host acts under it: it provides kernel services, declares kernel extension points and publishes kernel events.
 - **Key name:** one or more segments separated by dots, for example `invoice.paid`. Each segment has the module id format; the reserved `kernel` is allowed in a name.
 - **Key value type** (service, contribution or payload type) is invariant: a key of one value type is not accepted where a key of another value type is expected, not even a subtype or a supertype. A typed key can be obtained only from a key factory, not from a plain object of the same shape.
 - **The value type comes from the key only.** Providing a service, contributing to an extension point and publishing an event never infer the value type from the passed value.
-- **Namespace ownership.** Only the owner may declare a key, provide a service under it or publish an event with it.
+- **Namespace ownership.** Only the owner may declare an extension point, provide a service or publish an event under a key.
 
 ### Access
 
@@ -76,7 +76,7 @@ This is a summary of the rules that the stories below verify. If a story and the
   - modules declare extension points and contribute only in the registering state;
   - the host declares kernel extension points in the created and registering states;
   - are read only after it;
-  - their contribution lists are frozen once the registering state ends.
+  - nothing can be contributed once the registering state ends, and every read returns an immutable list.
 - **Events:**
   - subscribing — in the registering and starting states;
   - publishing — from the starting state on.
@@ -87,7 +87,7 @@ This is a summary of the rules that the stories below verify. If a story and the
 - **Start:** first `register` of all modules, then `start` of all modules, both in this order.
 - **Stop:** `stop` is called in reverse order and only for started modules.
 - **Contributions to an extension point** keep the order in which they were added. `register` hooks run in module order, so this is module order first, then contribution order within a module.
-- **Event subscribers** are called in subscription order.
+- **Event subscribers** are called in subscription order. The kernel does not wait for a handler to finish before it calls the next one, so asynchronous handlers run side by side, and publishing completes when all of them have finished.
 
 ### Errors and events
 
@@ -102,26 +102,26 @@ This is a summary of the rules that the stories below verify. If a story and the
 
 Every kernel error has a code, a module id (where applicable) and the original cause.
 
-| Code                            | When                                                                                                                                                |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `INVALID_ID`                    | invalid module or key id format, a reserved id is used. Carries a module id only for an invalid id in `dependsOn` of a module whose own id is valid |
-| `INVALID_MANIFEST`              | a module depends on itself, duplicates in `dependsOn`, empty version                                                                                |
-| `DUPLICATE_MODULE`              | two modules with the same id                                                                                                                        |
-| `MISSING_DEPENDENCY`            | a dependency is missing from the module list; the error lists all missing dependencies                                                              |
-| `DEPENDENCY_CYCLE`              | a dependency cycle; the error contains the cycle path                                                                                               |
-| `KEY_NAMESPACE_MISMATCH`        | an action with a key the module does not own; for the host, a kernel action with a key that is not a kernel key                                     |
-| `SERVICE_NOT_FOUND`             | the service has not been provided                                                                                                                   |
-| `DUPLICATE_SERVICE`             | a service is provided twice under the same key                                                                                                      |
-| `SERVICE_ACCESS_DENIED`         | the service owner is not among the module's dependencies                                                                                            |
-| `EXTENSION_POINT_NOT_FOUND`     | the extension point has not been declared                                                                                                           |
-| `DUPLICATE_EXTENSION_POINT`     | an extension point is declared twice                                                                                                                |
-| `EXTENSION_POINT_ACCESS_DENIED` | a contribution to an extension point, or a read of it, by a module that may not use its key                                                         |
-| `EVENT_ACCESS_DENIED`           | a subscription to an event whose owner is not among the module's dependencies                                                                       |
-| `INVALID_STATE`                 | an action in the wrong state: providing a service outside registering, a repeated `start`, etc.                                                     |
-| `LIFECYCLE_FAILED`              | a `register` or `start` hook failed; contains the module id and the cause                                                                           |
-| `STOP_FAILED`                   | errors during stopping; contains a list of modules and causes                                                                                       |
-| `MODULE_SOURCE_FAILED`          | the module source failed to return the module list                                                                                                  |
-| `DUPLICATE_CONTEXT_FIELD`       | the context extension of the environment returns a field the base module context already has; contains the module id                                |
+| Code                            | When                                                                                                                                                                                     |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INVALID_ID`                    | invalid module or key id format, a reserved id is used. Carries a module id only for an invalid id in `dependsOn` of a module whose own id is valid                                      |
+| `INVALID_MANIFEST`              | a module depends on itself, duplicates in `dependsOn`, empty version                                                                                                                     |
+| `DUPLICATE_MODULE`              | two modules with the same id                                                                                                                                                             |
+| `MISSING_DEPENDENCY`            | a dependency is missing from the module list; the error lists all missing dependencies                                                                                                   |
+| `DEPENDENCY_CYCLE`              | a dependency cycle; the error contains the cycle path                                                                                                                                    |
+| `KEY_NAMESPACE_MISMATCH`        | a module declares an extension point, provides a service or publishes an event under a key it does not own, a kernel key included; the host does so under a key that is not a kernel key |
+| `SERVICE_NOT_FOUND`             | the service has not been provided                                                                                                                                                        |
+| `DUPLICATE_SERVICE`             | a service is provided twice under the same key                                                                                                                                           |
+| `SERVICE_ACCESS_DENIED`         | a module gets a service whose key it may not use: the owner is neither the kernel, nor the module itself, nor a module from its `dependsOn`                                              |
+| `EXTENSION_POINT_NOT_FOUND`     | the extension point has not been declared                                                                                                                                                |
+| `DUPLICATE_EXTENSION_POINT`     | an extension point is declared twice                                                                                                                                                     |
+| `EXTENSION_POINT_ACCESS_DENIED` | a contribution to an extension point, or a read of it, by a module that may not use its key                                                                                              |
+| `EVENT_ACCESS_DENIED`           | a module subscribes to an event whose key it may not use: the owner is neither the kernel, nor the module itself, nor a module from its `dependsOn`                                      |
+| `INVALID_STATE`                 | an action in the wrong state: providing a service outside registering, a repeated `start`, etc.                                                                                          |
+| `LIFECYCLE_FAILED`              | a `register` or `start` hook failed, or the context extension threw; contains the module id and the cause                                                                                |
+| `STOP_FAILED`                   | errors during stopping; contains a list of modules and causes                                                                                                                            |
+| `MODULE_SOURCE_FAILED`          | the module source failed to return the module list                                                                                                                                       |
+| `DUPLICATE_CONTEXT_FIELD`       | the context extension of the environment returns a field the base module context already has; contains the module id                                                                     |
 
 ## TDD approach
 
@@ -250,7 +250,7 @@ Order:
 - a valid manifest is accepted;
 - an invalid module id or an invalid id in `dependsOn` → `INVALID_ID`;
 - self-dependency, a duplicate in `dependsOn`, an empty version → `INVALID_MANIFEST`;
-- `register` is required, `start` and `stop` are optional;
+- the type of the module definition requires `register`, `start` and `stop` are optional; `defineModule` does not check the hooks at run time;
 - the result is immutable;
 - type test: the module context type is set by the environment parameter, and context fields outside it are not accessible.
 
@@ -312,7 +312,7 @@ The scoped access of a module takes the acting module as id and `dependsOn`, lik
 
 - **Main scenario:**
   - the owner declares an extension point, modules depending on the owner add contributions;
-  - the owner reads the list with the source module id on each contribution;
+  - every module that may use the key, the owner and the modules that depend on it, reads the list with the source module id on each contribution;
   - contributions keep the order in which they were added, across modules and within a module.
 - **Rejections:**
   - declaring someone else's key → `KEY_NAMESPACE_MISMATCH`;
@@ -335,6 +335,7 @@ The scoped access of a module takes the acting module as id and `dependsOn`, lik
 
 - **Delivery:**
   - the owner publishes, subscribers depending on the owner receive the payload in subscription order;
+  - the kernel does not wait for a handler to finish before it calls the next one, so asynchronous handlers run side by side;
   - publishing completes only after all handlers, including asynchronous ones;
   - publishing with no subscribers completes successfully.
 - **Handler errors:** if one handler throws or returns a rejected promise, the others are still called, publishing completes successfully, and the error goes to the logger with the event id and the subscriber module id.
@@ -392,7 +393,7 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 - **State rules in integration:**
   - in its `register` hook a module gets the services its dependencies provided in their `register` hooks, even when the modules were passed in another order;
   - a service cannot be provided from `start`;
-  - contributions cannot be read during registering and are frozen after it;
+  - contributions cannot be read during registering, nothing can be contributed after it, and every read returns an immutable list;
   - contributions come in module order, then in contribution order within a module, even when modules were passed in another order;
   - an event cannot be published from `register`.
 
@@ -406,6 +407,13 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 - the kernel accepts an asynchronous source;
 - a source failure → `MODULE_SOURCE_FAILED` with the cause, the state is "failed".
 
+**Decisions made during delivery** (pinned by the tests of the kernel unit):
+
+- **The option keeps the name `modules`.** It takes a static list or an asynchronous function that returns the list. Reason: by the naming rule a field that holds a module source would be `moduleSource`, but the rename would touch about 90 calls of `createKernel`, and code that passes a list compiles and behaves as before.
+- **The source is called once, when the kernel starts, not when it is created.** A second `start` while the source has not returned is rejected with `INVALID_STATE`, and the source is not called again. Reason: it follows from the kernel rules, by which a kernel instance is single-use and the kernel state rejects a repeated `start` before anything else runs.
+- **Any failure of the source is `MODULE_SOURCE_FAILED`.** A source that throws synchronously fails like one that rejects. Any error of the source, a kernel error included, becomes the cause of `MODULE_SOURCE_FAILED`, which carries no module id. Reason: each of them is a failure of the source to return the module list, and no module is known yet.
+- **The errors of the returned list are reported as themselves.** An error of the list, such as `DUPLICATE_MODULE` or `INVALID_MANIFEST`, and a hook failure are not wrapped in `MODULE_SOURCE_FAILED`. Reason: the source has returned the list, so the failure is of a module in it, not of the source.
+
 ### K11. Host API
 
 **Goal:** everything the host and the environments (server and web kernels) need to assemble the system.
@@ -418,11 +426,13 @@ The kernel is created from a static list of module definitions; K10 replaces it 
   - provide kernel services;
   - declare kernel extension points.
 - **Context extension failure:**
-  - if the context extension throws for module X, the start fails as a `register` failure of X: `LIFECYCLE_FAILED` with id X and the original cause, the state is "failed";
+  - the context extension runs for every module, in module order, before the first `register` hook. If it throws for module X, no hook of any module has run: the start rejects with `LIFECYCLE_FAILED` with id X and the original cause, and the state is "failed";
   - if the context extension returns a field the base module context already has, the start rejects with `DUPLICATE_CONTEXT_FIELD` itself, with the module id, not wrapped in `LIFECYCLE_FAILED`; the state is "failed". Reason: it is a mistake in how the kernel is set up, like an invalid manifest, not a failure of a hook.
-- **After registering:**
-  - the host reads any service and the contributions of any extension point without dependency checks;
-  - the host publishes kernel events.
+- **Getting, reading and publishing.** The host gets services and reads contributions without dependency checks, in the same states as a module (K13):
+  - the host gets any service from the registering state on;
+  - the host reads the contributions of any extension point from the starting state on;
+  - the host publishes kernel events from the starting state on;
+  - all three end with the stopping state.
 - **Kernel state** is readable.
 - **Isolation:** modules have no access to the host API — it is not in the module context.
 - **Type test:**
@@ -492,7 +502,7 @@ The acting module is given as a minimal shape of id and `dependsOn`, so the unit
 - **Ownership:**
   - a module owns the keys whose owner is its id;
   - a key of another module → `KEY_NAMESPACE_MISMATCH` with the acting module id;
-  - a kernel key → `KEY_NAMESPACE_MISMATCH` for any module: only the host declares kernel keys.
+  - a kernel key → `KEY_NAMESPACE_MISMATCH` for any module: only the host provides a kernel service, declares a kernel extension point and publishes a kernel event.
 - **Access:**
   - allowed for the module's own keys, kernel keys and keys of modules in its `dependsOn`;
   - denied for keys of a transitive dependency and of an unrelated module;
