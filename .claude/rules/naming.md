@@ -87,16 +87,19 @@ Each verb has one meaning. A function whose behavior does not match the meaning 
 
 Some verbs are fixed by the specification and are used only with their own object:
 
-| Verb                        | Object                                  |
-| --------------------------- | --------------------------------------- |
-| `provide`, `get`            | a service                               |
-| `declare`                   | an extension point                      |
-| `contribute`                | a contribution to an extension point    |
-| `read`                      | the contributions of an extension point |
-| `subscribe`, `unsubscribe`  | a handler to an event                   |
-| `publish`                   | an event                                |
-| `register`, `start`, `stop` | a module, through its hooks             |
-| `transition`                | the kernel state                        |
+| Verb                       | Object                                     |
+| -------------------------- | ------------------------------------------ |
+| `provide`                  | a service                                  |
+| `declare`                  | an extension point                         |
+| `contribute`               | a contribution to an extension point       |
+| `read`                     | the contributions of an extension point    |
+| `subscribe`, `unsubscribe` | a handler to an event                      |
+| `publish`                  | an event                                   |
+| `register`                 | a module, through its hook                 |
+| `start`, `stop`            | the kernel, and a module through its hooks |
+| `transition`               | the kernel state                           |
+
+A service is obtained with `get`, which keeps the general meaning given above.
 
 Opposites come in fixed pairs: `start` and `stop`, `subscribe` and `unsubscribe`. Do not pair a verb with a different opposite.
 
@@ -114,14 +117,15 @@ In test fixtures: `expect…` asserts inside a test, `capture…` runs code and 
 - An exported primitive constant is in UPPER_SNAKE_CASE: `KERNEL_ID`. Every other constant is in camelCase. A regular expression ends with `Pattern`.
 - A string literal of a closed set is in kebab-case: `"extension-point"`. An action reads as verb and object: `"provide-service"`.
 - An error code is in UPPER_SNAKE_CASE and reads as an English phrase: `DUPLICATE_SERVICE`, `SERVICE_NOT_FOUND`.
-- No abbreviations. The only one allowed is `id`.
+- No abbreviations. The only ones allowed are `id` and, as the names of layers, `ui`, `api` and `repo`.
 - No single-letter names, not even in a callback.
 - `data`, `info`, `item`, `value`, `result`, `object`, `manager`, `helper`, `util`, `handle` and `process` are not names. They are allowed only in code that is generic over what it handles.
 
 ## Files and directories
 
 - File and directory names are in kebab-case.
-- A unit lives in a directory named after its concept, a singular noun from the glossary. A plural is used only for a family of sibling things: `keys`.
-- The main file of a unit has the name of its directory: `module-id/module-id.ts`.
-- A file is named after the concept it holds, never after the technical kind of its contents. No `types.ts`, `utils.ts`, `helpers.ts`, `common.ts`, `constants.ts` or `misc.ts`, and no `index.ts` other than the entry point of a package, a domain or a feature.
+- In a package, a unit lives in a directory named after its concept, a singular noun from the glossary. A plural is used only for a family of sibling things: `keys`.
+- In a package, the main file of a unit has the name of its directory: `module-id/module-id.ts`.
+- In a module or an application, directories are named as the structure conventions describe: domain, feature, layer.
+- A file is named after the concept it holds, never after the technical kind of its contents. No `types.ts`, `utils.ts`, `helpers.ts`, `common.ts`, `constants.ts` or `misc.ts`, and no `index.ts` other than the entry point of a package, a module, an application, a domain or a feature.
 - A fixture file is named after what it provides: `recording-logger.ts`.

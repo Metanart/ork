@@ -21,7 +21,7 @@ The project's instructions define the conventions: where tests live, how they ar
 
 ## What to do
 
-1. Turn every test scenario and acceptance criterion the specification gives for the unit of work into tests. One scenario may need several tests; every scenario needs at least one.
+1. Turn every test scenario the specification gives for the unit of work, and every completion criterion that describes behavior, into tests. One scenario may need several tests; every scenario needs at least one.
 2. Test observable behavior through the public interface of the package or unit the specification names. Do not test private internals.
 3. Cover compile-time requirements (for example type inference or expected compile errors) when the specification or the project's instructions call for them, with the mechanism the project prescribes.
 4. Reuse the fixtures and helpers the project already has and the ones the specification describes. Extend them when the unit of work needs it.

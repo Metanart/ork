@@ -18,6 +18,7 @@ The code of a module or an application is laid out as domain, feature, layer. Th
 `src/<domain>/<feature>/<layer>/<file>`
 
 - Three levels, in this order. No level is skipped and none is added.
+- The `index.ts` of a feature and the `index.ts` of a domain, described under Dependencies, are the only files of a domain that sit outside a layer.
 - A **domain** is a business area with its own concepts. A module consists of one or more domains.
 - A **feature** is one capability of a domain.
 - A **layer** is the technical role of the code inside a feature.
@@ -35,13 +36,13 @@ The code of a module or an application is laid out as domain, feature, layer. Th
 | Layer     | Holds                                                                                                                                      | May import                 |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
 | `ui`      | what the user sees and interacts with: components and their presentation logic                                                             | `service`, `model`         |
-| `api`     | the inbound boundary: handlers that accept calls from outside the module, validate the input and pass it on                                | `service`, `model`         |
+| `api`     | the inbound boundary: functions that accept calls from outside the module, validate the input and pass it on                               | `service`, `model`         |
 | `service` | the use cases of the feature: the steps of a capability, coordinating the layers below                                                     | `repo`, `adapter`, `model` |
 | `repo`    | reading and writing persistent data                                                                                                        | `model`                    |
 | `adapter` | access to anything else outside the module: the server from a client, the file system, the network, another process, a third-party library | `model`                    |
 | `model`   | the entities, value types and business rules of the feature and, in a user interface, its state. No input or output                        | nothing                    |
 
-A layer imports only the layers listed for it, and only within its own feature. `ui` and `api` do not import each other; neither do `repo` and `adapter`.
+The table governs imports inside one feature: from its own feature a layer imports only the layers listed for it. `ui` and `api` do not import each other; neither do `repo` and `adapter`. What a file imports from outside its feature, another feature, another domain or `shared`, follows the Dependencies and Shared code sections below.
 
 ## Dependencies
 

@@ -9,9 +9,9 @@ paths:
 
 ## Layout
 
-- Tests live next to the code they test: `src/<unit>/<unit>.test.ts` and `src/<unit>/<unit>.test-d.ts`.
+- Tests live next to the code they test, in the same directory and with the same base name: `<name>.ts` is tested by `<name>.test.ts` and `<name>.test-d.ts`. In a package that is `src/<unit>/<unit>.test.ts` and `src/<unit>/<unit>.test-d.ts`.
 - Each unit has its own test file. Do not collect the tests of several units in one file. A test file next to a package entry point covers only the entry point itself.
-- Shared fixtures live in `test/fixtures` of the package.
+- Shared fixtures live in `test/fixtures` of the package, the module or the application.
 - Test files are excluded from the build output.
 
 ## Naming and structure
@@ -28,9 +28,9 @@ paths:
 
 ## Test doubles
 
-- Do not mock the project's own modules. Use real implementations.
+- Do not mock the project's own code. Use real implementations.
 - Replace only external boundaries: network, file system, time, randomness.
-- Prefer hand-written fakes over module mocking. Use fake timers instead of real waits.
+- Prefer hand-written fakes over replacing an import. Use fake timers instead of real waits.
 
 ## Type tests
 

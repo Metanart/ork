@@ -42,7 +42,7 @@ Start from the trust boundaries: the places where data or control arrives from a
 
 Return:
 
-- a verdict: **approve** or **changes requested**;
+- a verdict: **approve** or **changes requested**. A blocker or a should fix means changes requested; nits alone never do;
 - findings ordered by severity (blocker, should fix, nit), each with `file:line`, the attack scenario, and what a fix has to guarantee;
 - the trust boundaries you found and the inputs you traced, so the reader can see what the review covered;
 - what you could not assess, with the reason;

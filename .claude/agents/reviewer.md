@@ -21,7 +21,7 @@ Read:
 
 1. **Specification.** The behavior matches what the specification says about the unit of work, and its completion criteria are met. Where the specification fixes exact contracts, such as identifiers, error codes or data shapes, the code matches them exactly.
 2. **TDD.**
-   - Every test scenario and acceptance criterion of the unit of work is covered by a test.
+   - Every test scenario of the unit of work, and every completion criterion that describes behavior, is covered by a test.
    - Tests go through the public interface, not internals.
    - Compile-time requirements are covered the way the project prescribes.
    - No test was weakened, skipped, disabled or removed, and no quality gate was lowered.
@@ -43,7 +43,7 @@ Read:
 
 Return:
 
-- a verdict: **approve** or **changes requested**;
+- a verdict: **approve** or **changes requested**. A blocker or a should fix means changes requested; nits alone never do;
 - findings ordered by severity (blocker, should fix, nit), each with `file:line`, the problem, and the rule or requirement it breaks;
 - for each item of "What to check", what you examined: the files, the cases you traced, the commands. A bare "checked" is not an answer;
 - the verification commands you ran and the outcome of each;
