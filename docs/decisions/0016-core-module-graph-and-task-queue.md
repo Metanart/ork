@@ -27,7 +27,8 @@ The question was whether to relax 0008 for such data, and if not, how records of
 - **The graph and the task queue as two modules.** Rejected by the owner: they always go together, one module removes the layering between them, and every application made from ork builds on one foundation.
 - **A durable execution engine for background work: Temporal, Restate, Inngest or DBOS.** Rejected: each needs a separate server or Postgres, and each is heavy for a local application on SQLite.
 - **A queue on Redis or Postgres, such as BullMQ or pg-boss.** Rejected: they do not run on SQLite.
-- **A queue written from scratch, or a queue of its own in each project or module.** Rejected: the Tasks domain of arch already does the work and has tests.
+- **A port of the Tasks domain of arch as it is.** Rejected by the owner: it is tied to arch and to one process. It serves as the starting point of the queue, and its useful parts are reused.
+- **A queue of its own in each project or module.** Rejected: the same mechanism written again each time.
 - **The queue inside the package of `core`.** Rejected by the owner: the queue has users besides `core`, such as arch and projects not built on ork, and it is tested without the kernel.
 - **The graph in a package of its own.** Rejected: nothing uses the graph besides `core`, so a separate package would add a public API to keep stable and a version to release for one user only.
 
@@ -40,7 +41,8 @@ The question was whether to relax 0008 for such data, and if not, how records of
 - `core` holds no business logic and nothing besides the graph and the queue. It knows no module by name and never imports the code of a module. It learns kinds, link roles, attributes and task types only from what modules contribute to its extension points.
 - A lint rule forbids `core` to import the code of any module, and forbids a module to import the internals of another module. Importing the contract and the keys of a module in `dependsOn` stays allowed (0002).
 - Access control ([0017](0017-access-control-module.md)) is a separate module below `core`: `core` depends on it, never the reverse.
-- Every handler and every task executor that a module contributes is asynchronous, takes and returns plain data only, and takes a deadline. A remote implementation can then be added later, as for services (0002), without changing the modules. Remote calls are not built now. `core` itself stays in the main application.
+- `core` reaches the database through the database module ([0018](0018-database-module.md)), like every other module.
+- Every handler and every task executor that a module contributes is asynchronous and takes and returns plain data only. It receives a context of the operation: the operation id and the deadline. The identity of the caller is added to this context once it is decided how it reaches modules ([0017](0017-access-control-module.md)), without changing the modules. A remote implementation can be added later, as for services (0002), without changing the modules. Remote calls are not built now. `core` itself stays in the main application.
 - `core` runs on the server side only: in the server and in the Electron main process, not in the web or renderer environment.
 
 ### Packages
@@ -78,7 +80,7 @@ The question was whether to relax 0008 for such data, and if not, how records of
 - An operation that needs a node held by another operation is refused at once and does not wait. The caller retries it later, after a random delay.
 - Recovery of an operation whose hold expired is itself an operation. It takes the hold over with its own operation id, so two recoveries of one node cannot run at once, and it finishes or undoes the operation from the journal.
 - A link is created only between two active nodes. A node that is not active accepts no new link and no change of its summary or attributes.
-- These checks are atomic whatever the database: a single-statement compare-and-set or locks on the rows of the nodes. They hold on SQLite and on Postgres ([0009](0009-kysely-sqlite-then-postgres.md)) alike and are tested on both.
+- These checks are atomic whatever the database: a single-statement compare-and-set or locks on the rows of the nodes. They are written to hold on SQLite and on Postgres ([0009](0009-kysely-sqlite-then-postgres.md)) alike. They are tested on SQLite now, and on Postgres once that dialect is added.
 
 ### Creation
 
@@ -96,13 +98,14 @@ Recovery of a creation asks the owning module whether the record exists. If it d
 
 ### The task queue
 
-- The queue is built from the Tasks domain of arch. It keeps workflows of tasks with dependencies, leases that a running task renews, retries with an exponential backoff, finalizers and at-least-once execution, so every executor is idempotent. The limit of attempts is set per task type, and a type may have no limit.
+- The queue is written anew. The Tasks domain of arch is its starting point, and the useful parts of its code are reused, but it is not ported as it is.
+- The first version of the queue has tasks, leases that a running task renews, retries with an exponential backoff, a limit of attempts set per task type (a type may have no limit), workflows of tasks with dependencies between them, and at-least-once execution, so every executor is idempotent. Finalizers are not in it.
 - Modules contribute their task types and executors through an extension point of `core`, which registers them with the queue. The name of a task type starts with the id of its module. Task types and their payloads are stored, so an executor stays compatible with the tasks already in the queue.
 - Executors run in the main thread by default, with access to the context of their module. A main-thread executor cannot be stopped from outside: when its deadline passes, its result is ignored and logged. Heavy work, which would stall the renewal of leases, runs in a worker thread.
 - Several processes share one queue. A task is claimed atomically and carries a token of its own for each dispatch, not one for each process. Recovery relies on expired leases only. A process claims only the task types it has executors for, and its worker loop can be switched off.
-- What ties the domain to arch, such as the reference to the sources of arch and the path of an archive, stays in arch.
-- Data access moves from TypeORM to Kysely (0009), and the tables take the module id as a prefix (0008).
-- The behavior that the tests of arch check is carried over as tests against the public API of `core`, not of its repositories or internals.
+- Nothing specific to arch is taken over, such as the reference to the sources of arch or the path of an archive.
+- Data access uses Kysely (0009). The tables of the queue belong to `core` and take its id as a prefix (0008).
+- The tests of arch are a source of scenarios. The tests of the queue are written against the public API of its package and of `core`, not against repositories or internals.
 
 ### Operations, processes and lifecycle
 
