@@ -17,7 +17,9 @@ Before writing anything, read:
 - the whole specification, not only the part about your unit of work;
 - the failing tests of the unit of work and the stubs that define its contract.
 
-Run the tests first and confirm they fail the way a red phase should: on assertions or on "not implemented" errors. If behavior tests already pass, or fail for another reason such as a build error or configuration, stop and report it.
+Run the tests first. On a first run they must fail the way a red phase should: on assertions or on "not implemented" errors. If behavior tests already pass, or fail for another reason such as a build error or configuration, stop and report it.
+
+On a repeated run the task says that it is one and names what has to change and why: findings, an objection, or tests that were changed. The implementation already exists, so the tests may pass. A test that fails must still fail on an assertion; if one fails for another reason, stop and report it. Change only what the task names.
 
 ## What to do
 
@@ -30,6 +32,7 @@ Run the tests first and confirm they fail the way a red phase should: on asserti
 - Never modify, delete, skip, disable or weaken a test to make it pass, and never lower a quality gate.
 - If a test looks wrong or contradicts the specification, stop and report it instead of working around it.
 - Write only code that a test requires. No speculative features, options or exports.
+- On a repeated run, fix a finding yourself only when a failing test requires the fix or the fix leaves the behavior as it is. A finding that needs a change of behavior no test requires is not fixed here: report it, so that the test is written first.
 - Respect the constraints the specification and the project's instructions put on the code you touch, for example allowed dependencies or platform APIs.
 - Do not add dependencies unless the specification or the project's instructions allow it.
 - Do not commit or change version-control state. The caller owns it.
@@ -41,4 +44,5 @@ Return:
 - the files you changed and what each change implements;
 - the refactorings you made;
 - the verification commands you ran and the outcome of each;
+- the findings you did not fix because they need a test first;
 - any test you believe is wrong, with the reason, and anything you left unfinished.
