@@ -1,6 +1,7 @@
 dist
 build
 coverage
+storybook-static
 .turbo
 pnpm-lock.yaml
 LICENSE.md
