@@ -1,6 +1,6 @@
 # 0016. An orkestrator module relates the records of modules and runs their background tasks
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-03
 
 ## Context

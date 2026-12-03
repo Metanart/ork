@@ -1,6 +1,6 @@
 # 0019. Modules reach the database through a database module
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-03
 
 ## Context
@@ -45,8 +45,6 @@
   - the check of the module id relies on trust until the server environment exists, and raw SQL is not checked.
 
 ## Reopen if
-
-Not set by the owner yet. Proposed:
 
 - a module needs the database before the `start` hooks run;
 - raw SQL or trust in the module id lets a module reach the tables of another in practice;
