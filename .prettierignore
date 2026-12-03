@@ -7,3 +7,6 @@ pnpm-lock.yaml
 LICENSE.md
 tsconfig.json
 tsconfig.*.json
+playwright-report/
+test-results/
+playwright-results.json

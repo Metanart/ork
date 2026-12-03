@@ -10,3 +10,6 @@ storybook-static/
 *.log
 .DS_Store
 .eslintcache
+playwright-report/
+test-results/
+playwright-results.json
