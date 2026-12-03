@@ -38,6 +38,15 @@ describe("@ork/kernel entry point types", () => {
     >();
   });
 
+  it("exports the kernel types", () => {
+    expectTypeOf(kernel.createKernel).parameters.toEqualTypeOf<[kernel.IKernelOptions]>();
+    expectTypeOf(kernel.createKernel).returns.toEqualTypeOf<kernel.IKernel>();
+    expectTypeOf<kernel.IKernel["getState"]>().returns.toEqualTypeOf<kernel.TKernelState>();
+    expectTypeOf<kernel.IKernelOptions["modules"][number]["register"]>()
+      .parameter(0)
+      .toEqualTypeOf<kernel.IModuleContext>();
+  });
+
   it("exports the logger interface", () => {
     expectTypeOf(kernel.createConsoleLogger).returns.toEqualTypeOf<kernel.ILogger>();
   });

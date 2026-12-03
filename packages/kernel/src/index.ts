@@ -15,5 +15,9 @@ export type {
   IModuleManifest,
   TModuleHook,
 } from "./module-definition/module-definition.js";
+export { createKernel } from "./kernel/kernel.js";
+export type { IKernel, IKernelOptions } from "./kernel/kernel.js";
+export type { TKernelState } from "./kernel-state/kernel-state.js";
+export type { IModuleContext } from "./module-context/module-context.js";
 export { createConsoleLogger } from "./logger/logger.js";
 export type { ILogger, TLogFields } from "./logger/logger.js";

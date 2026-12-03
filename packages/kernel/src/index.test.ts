@@ -35,6 +35,12 @@ describe("@ork/kernel entry point", () => {
     expect(definition.id).toBe("users");
   });
 
+  it("exports the kernel factory", () => {
+    const createdKernel = kernel.createKernel({ modules: [] });
+
+    expect(createdKernel.getState()).toBe("created");
+  });
+
   it("exports the console logger factory", () => {
     const logger = kernel.createConsoleLogger();
 

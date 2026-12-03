@@ -38,6 +38,9 @@ export interface IKernelErrorDetailsByCode {
   readonly STOP_FAILED: {
     readonly failures: readonly IStopFailure[];
   };
+  readonly LIFECYCLE_FAILED: {
+    readonly failures: readonly IStopFailure[];
+  };
 }
 
 export type TKernelErrorDetails<GCode extends TKernelErrorCode> =
@@ -70,6 +73,7 @@ const detailsFreezersByCode: TDetailsFreezersByCode = {
   MISSING_DEPENDENCY: (details) =>
     Object.freeze({ missingDependencies: freezeCopies(details.missingDependencies) }),
   STOP_FAILED: (details) => Object.freeze({ failures: freezeCopies(details.failures) }),
+  LIFECYCLE_FAILED: (details) => Object.freeze({ failures: freezeCopies(details.failures) }),
 };
 
 function freezeDetails<GCode extends keyof IKernelErrorDetailsByCode>(

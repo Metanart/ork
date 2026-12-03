@@ -1,6 +1,14 @@
 import { assert, expect } from "vitest";
-import { isKernelError } from "../../src/errors/errors.js";
-import type { KernelError, TKernelErrorCode } from "../../src/errors/errors.js";
+import { KernelError, isKernelError } from "../../src/errors/errors.js";
+import type { TKernelErrorCode } from "../../src/errors/errors.js";
+
+export async function expectKernelErrorRejection(
+  promise: Promise<unknown>,
+  code: TKernelErrorCode,
+): Promise<void> {
+  await expect(promise).rejects.toBeInstanceOf(KernelError);
+  await expect(promise).rejects.toHaveProperty("code", code);
+}
 
 export function expectKernelError<GCode extends TKernelErrorCode>(
   error: unknown,

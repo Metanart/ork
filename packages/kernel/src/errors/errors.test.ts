@@ -4,7 +4,7 @@ import type { TKernelErrorCode } from "./errors.js";
 
 type TCodeWithoutDetails = Exclude<
   TKernelErrorCode,
-  "DEPENDENCY_CYCLE" | "MISSING_DEPENDENCY" | "STOP_FAILED"
+  "DEPENDENCY_CYCLE" | "MISSING_DEPENDENCY" | "STOP_FAILED" | "LIFECYCLE_FAILED"
 >;
 
 const codesWithoutDetails: readonly TCodeWithoutDetails[] = [
@@ -20,7 +20,6 @@ const codesWithoutDetails: readonly TCodeWithoutDetails[] = [
   "EXTENSION_POINT_ACCESS_DENIED",
   "EVENT_ACCESS_DENIED",
   "INVALID_STATE",
-  "LIFECYCLE_FAILED",
   "MODULE_SOURCE_FAILED",
   "DUPLICATE_CONTEXT_FIELD",
 ];
@@ -33,6 +32,7 @@ describe("KernelError", () => {
       message: "register of users failed",
       moduleId: "users",
       cause,
+      details: { failures: [] },
     });
 
     expect(error.code).toBe("LIFECYCLE_FAILED");
@@ -136,6 +136,43 @@ describe("KernelError", () => {
     expect(error.details.failures[1]?.cause).toBe(usersCause);
   });
 
+  it("creates an error with code LIFECYCLE_FAILED that exposes the rollback failures with their causes", () => {
+    const hookCause = new Error("start of app failed");
+    const billingCause = new Error("billing stop failed");
+    const usersCause = new Error("users stop failed");
+
+    const error = new KernelError("LIFECYCLE_FAILED", {
+      message: "start of app failed",
+      moduleId: "app",
+      cause: hookCause,
+      details: {
+        failures: [
+          { moduleId: "billing", cause: billingCause },
+          { moduleId: "users", cause: usersCause },
+        ],
+      },
+    });
+
+    expect(error.code).toBe("LIFECYCLE_FAILED");
+    expect(error.moduleId).toBe("app");
+    expect(error.cause).toBe(hookCause);
+    expect(error.details.failures).toHaveLength(2);
+    expect(error.details.failures[0]?.moduleId).toBe("billing");
+    expect(error.details.failures[0]?.cause).toBe(billingCause);
+    expect(error.details.failures[1]?.moduleId).toBe("users");
+    expect(error.details.failures[1]?.cause).toBe(usersCause);
+  });
+
+  it("creates an error with code LIFECYCLE_FAILED that has no rollback failures", () => {
+    const error = new KernelError("LIFECYCLE_FAILED", {
+      message: "register of users failed",
+      moduleId: "users",
+      details: { failures: [] },
+    });
+
+    expect(error.details.failures).toEqual([]);
+  });
+
   it("freezes the cycle path", () => {
     const error = new KernelError("DEPENDENCY_CYCLE", {
       message: "dependency cycle",
@@ -166,6 +203,31 @@ describe("KernelError", () => {
     expect(Object.isFrozen(error.details)).toBe(true);
     expect(Object.isFrozen(error.details.failures)).toBe(true);
     expect(Object.isFrozen(error.details.failures[0])).toBe(true);
+  });
+
+  it("freezes the list of rollback failures", () => {
+    const error = new KernelError("LIFECYCLE_FAILED", {
+      message: "start of app failed",
+      moduleId: "app",
+      details: { failures: [{ moduleId: "billing", cause: new Error("boom") }] },
+    });
+
+    expect(Object.isFrozen(error.details)).toBe(true);
+    expect(Object.isFrozen(error.details.failures)).toBe(true);
+    expect(Object.isFrozen(error.details.failures[0])).toBe(true);
+  });
+
+  it("is not affected by later changes to the rollback failures passed in", () => {
+    const failures = [{ moduleId: "billing", cause: new Error("boom") }];
+    const error = new KernelError("LIFECYCLE_FAILED", {
+      message: "start of app failed",
+      moduleId: "app",
+      details: { failures },
+    });
+
+    failures.push({ moduleId: "users", cause: new Error("boom") });
+
+    expect(error.details.failures).toHaveLength(1);
   });
 
   it("is not affected by later changes to the details passed in", () => {
@@ -209,6 +271,19 @@ describe("KernelError", () => {
     const details = { failures: [{ moduleId: "billing", cause }], extra: ["x"] };
 
     const error = new KernelError("STOP_FAILED", { message: "stop failed", details });
+
+    expect(error.details).toEqual({ failures: [{ moduleId: "billing", cause }] });
+  });
+
+  it("exposes only the rollback failures when the details have extra properties", () => {
+    const cause = new Error("billing stop failed");
+    const details = { failures: [{ moduleId: "billing", cause }], extra: ["x"] };
+
+    const error = new KernelError("LIFECYCLE_FAILED", {
+      message: "start of app failed",
+      moduleId: "app",
+      details,
+    });
 
     expect(error.details).toEqual({ failures: [{ moduleId: "billing", cause }] });
   });

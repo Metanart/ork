@@ -90,6 +90,21 @@ describe("KernelError types", () => {
     }>();
   });
 
+  it("types the rollback failures of a LIFECYCLE_FAILED error", () => {
+    const error = new KernelError("LIFECYCLE_FAILED", {
+      message: "start of app failed",
+      moduleId: "app",
+      details: { failures: [{ moduleId: "billing", cause: new Error("boom") }] },
+    });
+
+    expectTypeOf(error.details.failures).toEqualTypeOf<readonly IStopFailure[]>();
+  });
+
+  it("requires the rollback failures for a LIFECYCLE_FAILED error", () => {
+    // @ts-expect-error
+    new KernelError("LIFECYCLE_FAILED", { message: "start of app failed", moduleId: "app" });
+  });
+
   it("has no details for a code without extra data", () => {
     const error = new KernelError("INVALID_STATE", { message: "invalid state" });
 
