@@ -138,7 +138,18 @@ Every kernel error has a code, a module id (where applicable) and the original c
 
 ## Stories
 
-Order: K0 → K1 → K2 → K3 → K4 → (K5, K6, K7 — in any order) → K8 → K9 → K10 → K11 → K12.
+Order:
+
+1. K0 → K1 → K2.
+2. **Shared foundation**, needed by K5, K6 and K7: kernel states, the key access rule, the namespace ownership check and the logger part of K8 (the interface, the `console` implementation and the module child logger).
+3. **K3, K4, K5, K6, K7 — in parallel.**
+   - K3 and K4 do not wait for step 2.
+   - K4 takes modules as a minimal shape of id and `dependsOn`, so it does not wait for K3.
+   - The Vitest browser mode setup from K12 can be done in this step too.
+4. K8 — the module context and its extension.
+5. K9.
+6. K10 → K11. They do not depend on each other, but both change kernel creation.
+7. K12.
 
 ### K0. Infrastructure
 
