@@ -31,7 +31,7 @@ The scale follows the work, not the request. If a task turns out to need more th
    - The existing specifications: their format and their vocabulary are the ones to follow.
 
    Hand wide searches to a subagent and keep its conclusions, not the files.
-3. **Settle the shape.** Where more than one approach is reasonable, lay the options out for the user with their trade-offs and your recommendation. The user decides; record the decision and its reason in the specification.
+3. **Settle the shape.** Where more than one approach is reasonable, lay the options out for the user with their trade-offs and your recommendation. The user decides; record the decision and its reason in the specification. A decision that will outlive this specification belongs in a decision record: point it out to the user.
 4. **Write the specification** where the project keeps its specifications, in the format the existing ones use. If there are none, ask the user where it goes.
 5. **Check it** against the two sections below, then show the user the result. The specification is a draft until the user approves it.
 
