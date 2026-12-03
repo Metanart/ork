@@ -22,7 +22,7 @@ Every unit of work has one kind. The kind sets its issue template in `.github/IS
 | Bug                       | behavior that is wrong                                                                                      | `bug.md`        | `bug`            | `fix/`   | `bugfix.md`     |
 | Technical task            | internal work with logic and no change of public behavior: performance, migrations                          | `tech.md`       | `tech`           | `chore/` | `tech.md`       |
 | Refactoring               | a change of structure that keeps the behavior                                                               | `refactor.md`   | `refactor`       | `chore/` | `refactor.md`   |
-| UI and design system      | components, design tokens, styles, Storybook stories                                                        | `ui.md`         | `ui`             | `feat/`  | `ui.md`         |
+| UI and design system      | components, design tokens, styles, Storybook stories, visual regression tests                               | `ui.md`         | `ui`             | `feat/`  | `ui.md`         |
 | Unit tests                | new tests for behavior of one unit that exists and is not covered                                           | `unit-tests.md` | `unit-tests`     | `chore/` | `unit-tests.md` |
 | Integration and e2e tests | new tests for existing behavior across units, packages or modules, or of the whole system in a real runtime | `e2e-tests.md`  | `e2e-tests`      | `chore/` | `e2e-tests.md`  |
 | Infrastructure            | CI, build, tooling, configuration, dependencies                                                             | `infra.md`      | `infrastructure` | `chore/` | `infra.md`      |

@@ -1,6 +1,6 @@
 ---
 name: UI and design system
-about: Components, design tokens, styles and Storybook stories, delivered test-first
+about: Components, design tokens, styles, Storybook stories and visual regression tests, delivered test-first
 title: ''
 labels: ui
 ---
@@ -39,6 +39,7 @@ labels: ui
 
 - [ ] Every behavior scenario is covered by a test written first
 - [ ] Every state and variant has a story
+- [ ] Every story is covered by a visual regression test, once the project runs them
 - [ ] The accessibility requirements are covered by tests
 - [ ] The component uses design tokens, not hard-coded values
 - [ ] `pnpm test`, `pnpm typecheck` and `pnpm build` pass
