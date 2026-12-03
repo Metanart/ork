@@ -9,8 +9,8 @@ export default defineConfig({
       exclude: ['**/*.test.ts', '**/*.test-d.ts'],
       thresholds: {
         'packages/kernel/src/**': {
-          lines: 70,
-          branches: 70
+          lines: 90,
+          branches: 90
         }
       }
     }
