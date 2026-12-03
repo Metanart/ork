@@ -7,6 +7,8 @@
   "scripts": {
     "build": "tsc -b",
     "typecheck": "pnpm -r --if-present typecheck",
+    "browsers:install": "playwright install chromium",
+    "pretest": "pnpm browsers:install",
     "test": "vitest run --coverage",
     "test:watch": "vitest"
   },
@@ -15,7 +17,9 @@
   "license": "ISC",
   "packageManager": "pnpm@10.20.0",
   "devDependencies": {
+    "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
+    "playwright": "^1.65.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
