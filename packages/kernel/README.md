@@ -1,0 +1,332 @@
+# @ork/kernel
+
+The shared microkernel of ork. It does three things:
+
+- accepts modules;
+- determines the order in which they start;
+- organizes how they interact: through services, extension points and events.
+
+The kernel contains no business logic. That lives in modules. The kernel only connects modules and organizes their work, so a module is added without changing the kernel or the other modules, and a need of one module from another goes through a service, an extension point or an event. See [0001](../../docs/decisions/0001-microkernel.md).
+
+The server kernel (`@ork/server-kernel`) and the web kernel (`@ork/web-kernel`) are built on top of this package. They are the environments: each one adds to the module context whatever exists only in its runtime.
+
+## When to use it
+
+Use the kernel to assemble an application from modules that are connected at build time, when the modules must declare their dependencies explicitly and must not reach each other except through the kernel.
+
+The kernel does not do the following. Each item belongs to the code around it or to another package:
+
+- configuration, a logging implementation, HTTP, a database, React and schema validation;
+- loading modules at run time or checking the versions of modules against each other;
+- hot reload, timeouts of hooks and several instances of one module.
+
+The package works the same on the server, in the browser and in both Electron processes. It has no runtime dependencies, uses no Node or DOM APIs, and its sources compile against the ES2022 standard library only. See [0007](../../docs/decisions/0007-runtime-agnostic-kernel.md).
+
+`@ork/kernel` is a private workspace package. Its `exports` field points to `dist`, so `pnpm build` has to run before another package uses it.
+
+## Concepts
+
+- **Host.** The code that creates the kernel, declares kernel keys and starts it.
+- **Environment.** The server kernel or the web kernel. It sits between the kernel and the modules and extends the module context.
+- **Module.** A unit of business logic that the kernel connects.
+- **Manifest.** The static description of a module: its id, its version and `dependsOn`, the list of ids of the modules it depends on. A module listed in `dependsOn` is a dependency, and the module that lists it is its dependent.
+- **Module definition.** The manifest plus the hooks. `defineModule` validates a definition and returns it frozen.
+- **Hook.** A lifecycle function of a module: `register` (required), `start` and `stop` (both optional). A hook may be asynchronous. It receives the module context.
+- **Module context.** The object the kernel passes to every hook of one module. It is the only way a module reaches the kernel.
+- **Module order.** The order in which modules are registered and started.
+- **Key.** A typed, immutable object that identifies a service, an extension point or an event.
+- **Service.** An object a module provides under a service key for other modules to use.
+- **Extension point.** A named list that its owner declares and other modules contribute to.
+- **Event.** A typed in-process message published under an event key. Its value is the payload. A function subscribed to an event is a handler, and the module that subscribed it is the subscriber.
+- **Kernel state.** One of the seven values of the kernel lifecycle.
+- **Kernel error.** An error thrown by the kernel, with a code from a closed set.
+
+## Modules
+
+### Module id
+
+A module id is made of lowercase Latin letters, digits and hyphens. It starts with a letter, has no double hyphen and no trailing hyphen. The id `kernel` is reserved: it belongs to the kernel and no module can have it.
+
+### Manifest
+
+- The id follows the module id format.
+- The version is a non-empty string. The kernel checks only that it is not empty.
+- `dependsOn` is a list of module ids. Each id follows the module id format and is not `kernel`. A module cannot depend on itself and an id cannot appear twice.
+
+A module needs no dependency on `kernel` to use kernel keys: see [Access](#access).
+
+### Defining and checking a module
+
+`defineModule` checks the manifest and returns a frozen definition that holds only the manifest and the hooks. The result is a copy, so changing the object that was passed in does not change the definition. That `register` is present is required by the type, not checked at run time.
+
+The kernel does not rely on `defineModule`. At start it checks every definition by the same manifest rules, whether or not the definition came from `defineModule`. Creating a kernel checks nothing: a definition that is invalid fails `start`.
+
+## Keys
+
+### Kinds and ids
+
+There are three kinds of keys, one factory for each: `createServiceKey`, `createExtensionPointKey` and `createEventKey`. A key has a `kind`, an `id`, an `ownerId` and `isKernel`. It is frozen.
+
+The key id has the format `<owner id>.<name>`:
+
+- the owner is the first segment of the key id;
+- the name is one or more segments separated by dots, such as `invoice.paid`;
+- each segment, the owner included, has the module id format, but the segment `kernel` is allowed. A segment that starts with a digit or ends with a hyphen is not valid;
+- an id with no dot, or with an empty segment, is not valid.
+
+A key whose owner is `kernel` is a kernel key. The registries find an entry by the key id, not by the key object, and each kind has its own space of ids.
+
+### The value type
+
+A key carries the type of its value: the service type, the type of a contribution or the type of an event payload. The type is given when the key is created. It exists at compile time only. The kernel does not check at run time what a module provides, contributes or publishes.
+
+- The value type is invariant. A key of one value type is not accepted where a key of another value type is expected, not even a subtype or a supertype. A key of one kind is not accepted where another kind is expected.
+- A typed key can come only from a key factory. A plain object with the fields of a key is not a typed key.
+- The value type comes from the key only. Providing a service, contributing and publishing an event never infer the type from the value that is passed: a value of another type does not compile.
+
+### Ownership
+
+Only the owner may declare an extension point, provide a service or publish an event under a key. A module owns the keys whose owner is its own id. No module owns a kernel key: only the host declares kernel extension points, provides kernel services and publishes kernel events. A module that acts on a key it does not own, a kernel key included, fails with `KEY_NAMESPACE_MISMATCH`. The host fails with the same code when it provides, declares or publishes under a key that is not a kernel key.
+
+Ownership is checked when a key is used to provide, declare or publish, not when it is created. Any code can create a key with any owner, a `kernel` key or the key of another module, with a key factory.
+
+## Access
+
+A module may use a key if its owner is:
+
+- the kernel;
+- the module itself;
+- a module from its `dependsOn`.
+
+Using a key means getting a service, reading or contributing to an extension point, and subscribing to an event. A dependency grants access only to its own keys: if A depends on B and B depends on C, A cannot use the keys of C. A module that is not allowed gets `SERVICE_ACCESS_DENIED`, `EXTENSION_POINT_ACCESS_DENIED` or `EVENT_ACCESS_DENIED`, by the kind of the key.
+
+Each module context holds access that acts on behalf of its own module. A module cannot act on behalf of another module.
+
+## Kernel states
+
+A kernel moves through these states, in this order and without skipping or going back:
+
+created, registering, starting, running, stopping, stopped
+
+The kernel moves to **failed** from registering or starting, when `start` fails. A kernel instance is single-use: from stopped or failed it cannot be started again. Any other move fails with `INVALID_STATE`.
+
+All modules pass through each kernel state together. The kernel allows a kernel action by the state of the whole kernel, not by the hook of the module that acts, and it does not track which hook of which module is running. A module is trusted to act only from its own hooks. Adding a module to a started kernel, or switching one module off, would need a state for each module, and so it is a change of the kernel. See [Limits](#limits).
+
+| Kernel action                      | Who            | Allowed in                               |
+| ---------------------------------- | -------------- | ---------------------------------------- |
+| providing a service                | module         | registering                              |
+| providing a kernel service         | host           | created, registering                     |
+| getting a service                  | module or host | registering, starting, running, stopping |
+| declaring an extension point       | module         | registering                              |
+| declaring a kernel extension point | host           | created, registering                     |
+| contributing to an extension point | module         | registering                              |
+| reading the contributions          | module or host | starting, running, stopping              |
+| subscribing to an event            | module         | registering, starting                    |
+| publishing an event                | module or host | starting, running, stopping              |
+
+An action outside its states fails with `INVALID_STATE`. The state is checked first, before ownership, access and existence.
+
+## Lifecycle
+
+### Start
+
+`start` runs these steps in order. The kernel is in the registering state from the first step, and in the starting state from step 7.
+
+1. The kernel moves from created to registering. A kernel in any other state rejects `start` with `INVALID_STATE` and keeps its state, so a second `start` that runs while the first one is not finished is rejected.
+2. The kernel gets the module definitions from the [module source](#module-source).
+3. It checks every definition by the manifest rules.
+4. It resolves the module order.
+5. It builds the module context of every module, in module order. The context extension, when there is one, runs here, once for each module. No hook has run yet.
+6. It calls `register` of every module, in module order.
+7. It moves to starting and calls `start` of every module, in module order. A module without a `start` hook counts as started.
+8. It moves to running.
+
+Hooks run one after another: an asynchronous hook finishes before the next hook is called. A hook that never finishes blocks `start`, because the kernel has no hook timeouts.
+
+If step 2 or a later step fails, the kernel moves to failed and `start` rejects. The errors of steps 2 to 5 reach the caller as they are: `MODULE_SOURCE_FAILED`, `INVALID_ID`, `INVALID_MANIFEST`, `DUPLICATE_MODULE`, `MISSING_DEPENDENCY`, `DEPENDENCY_CYCLE` and `DUPLICATE_CONTEXT_FIELD`. No hook is called for any of them, not even for the valid modules. An error from a hook, or from the context extension, becomes `LIFECYCLE_FAILED`.
+
+### Module order
+
+The module order is topological by `dependsOn`: a module comes after all its dependencies. Modules that are free to go in more than one order keep the order in which they were passed in: of all modules whose dependencies are already in the order, the one that was passed first goes first. The same input always gives the same order. The list is resolved without recursion, so a long chain of dependencies does not overflow the stack.
+
+`register` hooks run in module order, then `start` hooks in the same order. Every `register` hook has run before the first `start` hook. Because of the order, a module that depends on another one sees what that module provided and declared in its `register` hook.
+
+### Failures of hooks
+
+- **A `register` hook fails.** The start stops. No further hook is called, no module is started, nothing is rolled back. `start` rejects with `LIFECYCLE_FAILED` with the id of the module and the original cause.
+- **A `start` hook of module N fails.** The kernel rolls back, in this order:
+  1. It removes the subscriptions of module N and of every module that was not started.
+  2. It stops the modules that were started, in reverse order. The `stop` hook of module N is not called. The kernel is still in the starting state while these hooks run.
+  3. It moves to failed and rejects `start` with `LIFECYCLE_FAILED` with the id of module N and the original cause.
+
+  A failing `stop` hook does not interrupt the rollback. The failures of the rollback are attached to the `LIFECYCLE_FAILED` error as a list of module ids and causes.
+
+- **A context extension throws for module X.** It is a failure of X before any hook has run: `LIFECYCLE_FAILED` with the id of X and the original cause, and no hook is called.
+- **A context extension returns a base field.** `DUPLICATE_CONTEXT_FIELD`, not wrapped in `LIFECYCLE_FAILED`. It is a mistake in how the kernel is set up, like an invalid manifest, not a failure of a hook.
+
+Any value thrown by a hook, or any rejection of an asynchronous hook, is the cause. That includes a kernel error: a module that provides a service from `start` fails `start` with `LIFECYCLE_FAILED` caused by `INVALID_STATE`.
+
+### Stop
+
+`stop` is allowed in the running state only. It moves to stopping, calls `stop` of every module in reverse module order, one after another, and moves to stopped.
+
+An error in a `stop` hook does not prevent stopping the remaining modules. After the last one, `stop` rejects with `STOP_FAILED`, which lists the modules that failed with their causes. The kernel is in the stopped state also then.
+
+## Services
+
+- A module provides a service in the registering state, from a `register` hook, under a key it owns. A key holds one service: a second one fails with `DUPLICATE_SERVICE`.
+- The kernel stores the object and gives it out as it is, without a copy.
+- A module gets a service under a key it may use. A service that has not been provided fails with `SERVICE_NOT_FOUND`, even if the module may use the key.
+- During registering a service exists only after the module that owns it has registered. A module gets the services of its dependencies in its own `register` hook, because the dependencies registered before it. Everything that was provided is available in `start` hooks.
+- Kernel services, under `kernel.` keys, are provided by the host. Any module can get them.
+
+## Extension points
+
+- The owner declares an extension point in the registering state, from `register`. A second declaration fails with `DUPLICATE_EXTENSION_POINT`.
+- A module contributes to it in the registering state. The owner may contribute to its own extension point. A contribution to an extension point that has not been declared fails with `EXTENSION_POINT_NOT_FOUND`.
+- Contributions are read in the starting, running and stopping states. A read in any other state fails with `INVALID_STATE`. Every module that may use the key can read, not only the owner.
+- A read returns a frozen list. Each entry is a module contribution: the contribution and the id of the module that contributed it. The kernel does not copy or freeze the contributed value.
+- Once the registering state is over, the list can no longer change.
+- The contributions are in the order they were added. `register` hooks run in module order, so it is module order first, then the order of contributions inside one module.
+- Kernel extension points, under `kernel.` keys, are declared by the host. Any module may contribute to them.
+
+## Events
+
+- A module subscribes in the registering and starting states, under a key it may use. A subscription returns a function that removes it.
+- Only the owner publishes, in the starting, running and stopping states. A module may subscribe to its own events.
+- `publish` returns a promise. It completes when every handler has finished, asynchronous ones included. Publishing with no subscribers completes at once.
+- The kernel calls the handlers in the order of subscription. It does not wait for a handler to finish before it calls the next one, so asynchronous handlers run side by side. The handlers are those subscribed when the event is published.
+- An error of a handler, thrown or as a rejected promise, goes to the logger as an `error` record. It affects neither the publisher nor the other handlers, and the publishing completes successfully. The record carries the key id as `keyId`, the `cause` and the id of the subscriber as `moduleId`.
+- When a module stops, the kernel removes all its subscriptions, whether its `stop` hook succeeded or not. The subscriptions of a started module stay until its own `stop` has finished. After a failed start the kernel removes the subscriptions of modules that were not started before the rollback calls any `stop` hook.
+- Kernel events, under `kernel.` keys, are published by the host. Any module may subscribe to them.
+
+## Logger
+
+A logger has four levels: `debug`, `info`, `warn` and `error`. Each takes a log message and optional log fields, a read-only record of values.
+
+- `createConsoleLogger` returns a frozen logger that writes the message and the fields to the `console` method of the same level. The kernel uses it when the host gives no logger.
+- Every module context holds a logger of its own module. It passes each record to the kernel logger with `moduleId` added to the fields. The fields the module passes are kept, except that a `moduleId` field a module passes does not replace its module id.
+
+## Module context
+
+The module context is built by the kernel for each module at start. It is frozen. Its base fields are:
+
+| Field             | Holds                                                       |
+| ----------------- | ----------------------------------------------------------- |
+| `moduleId`        | the id of the module                                        |
+| `manifest`        | a frozen copy of the manifest                               |
+| `services`        | `provide` and `get`, on behalf of the module                |
+| `extensionPoints` | `declare`, `contribute` and `read`, on behalf of the module |
+| `eventBus`        | `subscribe` and `publish`, on behalf of the module          |
+| `logger`          | the logger of the module                                    |
+
+`publish` reports its errors as a rejected promise. The other methods, `provide`, `declare`, `contribute`, `read`, `get` and `subscribe`, throw their errors.
+
+The host methods are not in the context. A module has no access to the host.
+
+### Context extension
+
+An environment adds its own fields to the context through a context extension: a function that receives the manifest of a module and returns an object with extra fields. The kernel calls it once for each module at start and merges the result into the context. It must not return a base field, even one that holds `undefined`: that fails `start` with `DUPLICATE_CONTEXT_FIELD` and the module id.
+
+The context extension is typed. A kernel that is given one accepts module definitions whose hooks take the base module context together with the fields the extension returns. A definition whose hooks need a field the extension does not return does not compile. A kernel without a context extension accepts only definitions whose hooks take the base module context.
+
+## Host API
+
+The host reaches everything through the kernel object. There is no separate host object, and the methods are not grouped by unit. Reason: no new entity, and the names stay the ones the kernel units already use. The kernel object is frozen.
+
+| Member                        | Does                                                                            | Allowed in                               |
+| ----------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------- |
+| `getState`                    | returns the kernel state                                                        | any state                                |
+| `start`                       | see [Start](#start)                                                             | created                                  |
+| `stop`                        | see [Stop](#stop)                                                               | running                                  |
+| `provideKernelService`        | provides a service under a kernel key                                           | created, registering                     |
+| `declareKernelExtensionPoint` | declares an extension point under a kernel key                                  | created, registering                     |
+| `getService`                  | returns a service under any key, with no check of dependencies                  | registering, starting, running, stopping |
+| `readContributions`           | returns the contributions of any extension point, with no check of dependencies | starting, running, stopping              |
+| `publishKernelEvent`          | publishes an event under a kernel key                                           | starting, running, stopping              |
+
+The host has no method to subscribe to an event. `start`, `stop` and `publishKernelEvent` report their errors as rejected promises, the other methods throw. `provideKernelService`, `declareKernelExtensionPoint` and `publishKernelEvent` fail with `KEY_NAMESPACE_MISMATCH` when they get a key that is not a kernel key. `getService` and `readContributions` check no ownership. The errors of these key and registry methods carry no module id. The errors of `start` carry a module id where [Errors](#errors) says so.
+
+### Creating the kernel
+
+`createKernel` takes the options and returns the kernel in the created state. It does not call a hook or the module source, and it checks no module definition.
+
+- `modules`: the module source.
+- `logger`: optional, the console logger by default.
+- `contextExtension`: optional. With it, the options are the environment kernel options.
+
+The logger and the context extension are options of kernel creation and cannot be set later. Reason: the types of the module definitions depend on the context extension, and the module contexts are built before the first hook runs.
+
+### Module source
+
+The module source is what the kernel receives its module definitions from: a static list, or an asynchronous function that returns the list. A static list is only one kind of source. The kernel does not know where a module came from, so loading modules at run time before the kernel starts can be added without changing the kernel or the modules. See [0003](../../docs/decisions/0003-build-time-modules.md).
+
+- A static list is copied when the kernel is created.
+- A function is called once, at the start of `start`. If it throws or rejects, `start` rejects with `MODULE_SOURCE_FAILED` and the original cause, and the kernel moves to failed. The errors that checking and resolving the list raise are not wrapped in it.
+
+## Errors
+
+Every kernel error is an instance of `KernelError`, which extends `Error`. It has:
+
+- `code`: one of the error codes below, a closed set;
+- `moduleId`: the id of the module, where it applies, otherwise `undefined`;
+- `cause`: the original error, where there is one;
+- `details`: typed extra data, for the codes that have it, otherwise `undefined`.
+
+`isKernelError(error, code)` tells a kernel error with that code from any other error and narrows its type. Check an error by its code and fields, not by the text of its message.
+
+| Code                            | When                                                                                   | Module id                             | Details                                                                    |
+| ------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------- |
+| `INVALID_ID`                    | a module id or a key id has an invalid format, or a module id is the reserved `kernel` | only for an invalid id in `dependsOn` |                                                                            |
+| `INVALID_MANIFEST`              | a module depends on itself, `dependsOn` has a duplicate, or the version is empty       | yes                                   |                                                                            |
+| `DUPLICATE_MODULE`              | two modules have the same id                                                           | yes                                   |                                                                            |
+| `MISSING_DEPENDENCY`            | a dependency is missing from the module list                                           | no                                    | `missingDependencies`: every missing pair of `moduleId` and `dependencyId` |
+| `DEPENDENCY_CYCLE`              | modules depend on each other in a cycle                                                | no                                    | `cyclePath`: the ids along the cycle                                       |
+| `KEY_NAMESPACE_MISMATCH`        | a module acts on a key it does not own, or the host on a key that is not a kernel key  | the acting module, none for the host  |                                                                            |
+| `SERVICE_NOT_FOUND`             | the service has not been provided                                                      | the acting module, none for the host  |                                                                            |
+| `DUPLICATE_SERVICE`             | a service is provided twice under the same key                                         | the acting module, none for the host  |                                                                            |
+| `SERVICE_ACCESS_DENIED`         | the owner of the service is not among the dependencies of the module                   | yes                                   |                                                                            |
+| `EXTENSION_POINT_NOT_FOUND`     | the extension point has not been declared                                              | the acting module, none for the host  |                                                                            |
+| `DUPLICATE_EXTENSION_POINT`     | an extension point is declared twice                                                   | the acting module, none for the host  |                                                                            |
+| `EXTENSION_POINT_ACCESS_DENIED` | a module contributes to or reads an extension point whose key it may not use           | yes                                   |                                                                            |
+| `EVENT_ACCESS_DENIED`           | a module subscribes to an event whose owner is not among its dependencies              | yes                                   |                                                                            |
+| `INVALID_STATE`                 | a kernel action or a move of the kernel state in a state that does not allow it        | no                                    |                                                                            |
+| `LIFECYCLE_FAILED`              | a `register` or `start` hook failed, or the context extension threw                    | yes                                   | `failures`: the failures of the rollback, empty after a `register` failure |
+| `STOP_FAILED`                   | one or more `stop` hooks failed                                                        | no                                    | `failures`: every failed module with its `cause`                           |
+| `MODULE_SOURCE_FAILED`          | the module source failed to return the module list                                     | no                                    |                                                                            |
+| `DUPLICATE_CONTEXT_FIELD`       | the context extension returns a base field                                             | yes                                   |                                                                            |
+
+An element of `failures` is a failure: the `moduleId` and the `cause`.
+
+## Limits
+
+- **A module acts from its own hooks, by trust.** The kernel allows actions by the kernel state only. It does not stop a module that keeps its context and acts from somewhere else, as long as the state allows the action.
+- **The set of modules is fixed at start.** Modules cannot be added to a started kernel or switched off one by one. That needs a state for each module and is a change of the kernel. A kernel instance cannot be started again either.
+- **Types are checked at compile time only.** At run time the kernel checks ids, ownership, access and states, not the types of values.
+- **Not provided yet:**
+  - optional dependencies (`optionalDependsOn`);
+  - service factories: a service is provided as a ready object;
+  - hook timeouts, checks of the versions of modules against each other, loading of modules at run time and hot reload.
+
+## Public API
+
+The package has one entry point.
+
+**Functions and classes**
+
+- `createKernel`: creates a kernel.
+- `defineModule`: validates a module definition and returns it frozen.
+- `createServiceKey`, `createExtensionPointKey`, `createEventKey`: the key factories.
+- `createConsoleLogger`: the default logger.
+- `KernelError`, `isKernelError`: the kernel error and its check.
+
+**Types**
+
+- Kernel: `IKernel`, `IKernelOptions`, `IEnvironmentKernelOptions`, `TModuleSource`, `TKernelState`.
+- Modules: `IModuleManifest`, `IModuleDefinition`, `TModuleHook`.
+- Module context: `IModuleContext`, `TContextExtension`, `IModuleServices`, `IModuleExtensionPoints`, `IModuleContribution`, `IModuleEventBus`, `TEventHandler`.
+- Keys: `IKey`, `IServiceKey`, `IExtensionPointKey`, `IEventKey`, `TKeyKind`.
+- Logger: `ILogger`, `TLogFields`.
+- Errors: `TKernelErrorCode`, `TKernelErrorOptions`, `TKernelErrorDetails`, `IKernelErrorDetailsByCode`, `IMissingDependency`, `IStopFailure`.
+
+Everything else stays inside the package: the registries, the resolution of the module order, the kernel state holder, the access rules and the module logger.
