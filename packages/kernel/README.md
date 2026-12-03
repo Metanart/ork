@@ -8,7 +8,7 @@ The shared microkernel of ork. It does three things:
 
 The kernel contains no business logic. That lives in modules. The kernel only connects modules and organizes their work, so a module is added without changing the kernel or the other modules, and a need of one module from another goes through a service, an extension point or an event. See [0001](../../docs/decisions/0001-microkernel.md).
 
-The server kernel (`@ork/server-kernel`) and the web kernel (`@ork/web-kernel`) are built on top of this package. They are the environments: each one adds to the module context whatever exists only in its runtime.
+The server kernel (`@ork/server-kernel`) and the web kernel (`@ork/web-kernel`) are planned to be built on top of this package. Neither package exists yet. They are the environments: each one will add to the module context whatever exists only in its runtime.
 
 ## When to use it
 
@@ -27,7 +27,7 @@ The package works the same on the server, in the browser and in both Electron pr
 ## Concepts
 
 - **Host.** The code that creates the kernel, declares kernel keys and starts it.
-- **Environment.** The server kernel or the web kernel. It sits between the kernel and the modules and extends the module context.
+- **Environment.** The server kernel or the web kernel, both planned. It sits between the kernel and the modules and extends the module context.
 - **Module.** A unit of business logic that the kernel connects.
 - **Manifest.** The static description of a module: its id, its version and `dependsOn`, the list of ids of the modules it depends on. A module listed in `dependsOn` is a dependency, and the module that lists it is its dependent.
 - **Module definition.** The manifest plus the hooks. `defineModule` validates a definition and returns it frozen.
@@ -143,7 +143,7 @@ An action outside its states fails with `INVALID_STATE`. The state is checked fi
 
 Hooks run one after another: an asynchronous hook finishes before the next hook is called. A hook that never finishes blocks `start`, because the kernel has no hook timeouts.
 
-If step 2 or a later step fails, the kernel moves to failed and `start` rejects. The errors of steps 2 to 5 reach the caller as they are: `MODULE_SOURCE_FAILED`, `INVALID_ID`, `INVALID_MANIFEST`, `DUPLICATE_MODULE`, `MISSING_DEPENDENCY`, `DEPENDENCY_CYCLE` and `DUPLICATE_CONTEXT_FIELD`. No hook is called for any of them, not even for the valid modules. An error from a hook, or from the context extension, becomes `LIFECYCLE_FAILED`.
+If step 2 or a later step fails, the kernel moves to failed and `start` rejects. The errors of the checks in steps 2 to 5 reach the caller as they are: `MODULE_SOURCE_FAILED`, `INVALID_ID`, `INVALID_MANIFEST`, `DUPLICATE_MODULE`, `MISSING_DEPENDENCY`, `DEPENDENCY_CYCLE` and `DUPLICATE_CONTEXT_FIELD`. No hook is called for any of them, not even for the valid modules. An error from a hook, or from the context extension, becomes `LIFECYCLE_FAILED`.
 
 ### Module order
 
@@ -185,7 +185,7 @@ An error in a `stop` hook does not prevent stopping the remaining modules. After
 - The owner declares an extension point in the registering state, from `register`. A second declaration fails with `DUPLICATE_EXTENSION_POINT`.
 - A module contributes to it in the registering state. The owner may contribute to its own extension point. A contribution to an extension point that has not been declared fails with `EXTENSION_POINT_NOT_FOUND`.
 - Contributions are read in the starting, running and stopping states. A read in any other state fails with `INVALID_STATE`. Every module that may use the key can read, not only the owner.
-- A read returns a frozen list. Each entry is a module contribution: the contribution and the id of the module that contributed it. The kernel does not copy or freeze the contributed value.
+- A read returns a frozen list. Each element is a module contribution: the contribution and the id of the module that contributed it. The kernel does not copy or freeze the contributed value.
 - Once the registering state is over, the list can no longer change.
 - The contributions are in the order they were added. `register` hooks run in module order, so it is module order first, then the order of contributions inside one module.
 - Kernel extension points, under `kernel.` keys, are declared by the host. Any module may contribute to them.
@@ -275,26 +275,26 @@ Every kernel error is an instance of `KernelError`, which extends `Error`. It ha
 
 `isKernelError(error, code)` tells a kernel error with that code from any other error and narrows its type. Check an error by its code and fields, not by the text of its message.
 
-| Code                            | When                                                                                   | Module id                             | Details                                                                    |
-| ------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------- |
-| `INVALID_ID`                    | a module id or a key id has an invalid format, or a module id is the reserved `kernel` | only for an invalid id in `dependsOn` |                                                                            |
-| `INVALID_MANIFEST`              | a module depends on itself, `dependsOn` has a duplicate, or the version is empty       | yes                                   |                                                                            |
-| `DUPLICATE_MODULE`              | two modules have the same id                                                           | yes                                   |                                                                            |
-| `MISSING_DEPENDENCY`            | a dependency is missing from the module list                                           | no                                    | `missingDependencies`: every missing pair of `moduleId` and `dependencyId` |
-| `DEPENDENCY_CYCLE`              | modules depend on each other in a cycle                                                | no                                    | `cyclePath`: the ids along the cycle                                       |
-| `KEY_NAMESPACE_MISMATCH`        | a module acts on a key it does not own, or the host on a key that is not a kernel key  | the acting module, none for the host  |                                                                            |
-| `SERVICE_NOT_FOUND`             | the service has not been provided                                                      | the acting module, none for the host  |                                                                            |
-| `DUPLICATE_SERVICE`             | a service is provided twice under the same key                                         | the acting module, none for the host  |                                                                            |
-| `SERVICE_ACCESS_DENIED`         | the owner of the service is not among the dependencies of the module                   | yes                                   |                                                                            |
-| `EXTENSION_POINT_NOT_FOUND`     | the extension point has not been declared                                              | the acting module, none for the host  |                                                                            |
-| `DUPLICATE_EXTENSION_POINT`     | an extension point is declared twice                                                   | the acting module, none for the host  |                                                                            |
-| `EXTENSION_POINT_ACCESS_DENIED` | a module contributes to or reads an extension point whose key it may not use           | yes                                   |                                                                            |
-| `EVENT_ACCESS_DENIED`           | a module subscribes to an event whose owner is not among its dependencies              | yes                                   |                                                                            |
-| `INVALID_STATE`                 | a kernel action or a move of the kernel state in a state that does not allow it        | no                                    |                                                                            |
-| `LIFECYCLE_FAILED`              | a `register` or `start` hook failed, or the context extension threw                    | yes                                   | `failures`: the failures of the rollback, empty after a `register` failure |
-| `STOP_FAILED`                   | one or more `stop` hooks failed                                                        | no                                    | `failures`: every failed module with its `cause`                           |
-| `MODULE_SOURCE_FAILED`          | the module source failed to return the module list                                     | no                                    |                                                                            |
-| `DUPLICATE_CONTEXT_FIELD`       | the context extension returns a base field                                             | yes                                   |                                                                            |
+| Code                            | When                                                                                                                           | Module id                             | Details                                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- | -------------------------------------------------------------------------- |
+| `INVALID_ID`                    | a module id or a key id has an invalid format, or a module id is the reserved `kernel`                                         | only for an invalid id in `dependsOn` |                                                                            |
+| `INVALID_MANIFEST`              | a module depends on itself, `dependsOn` has a duplicate, or the version is empty                                               | yes                                   |                                                                            |
+| `DUPLICATE_MODULE`              | two modules have the same id                                                                                                   | yes                                   |                                                                            |
+| `MISSING_DEPENDENCY`            | a dependency is missing from the module list                                                                                   | no                                    | `missingDependencies`: every missing pair of `moduleId` and `dependencyId` |
+| `DEPENDENCY_CYCLE`              | modules depend on each other in a cycle                                                                                        | no                                    | `cyclePath`: the ids along the cycle                                       |
+| `KEY_NAMESPACE_MISMATCH`        | a module declares, provides or publishes under a key it does not own, or the host does so under a key that is not a kernel key | the acting module, none for the host  |                                                                            |
+| `SERVICE_NOT_FOUND`             | the service has not been provided                                                                                              | the acting module, none for the host  |                                                                            |
+| `DUPLICATE_SERVICE`             | a service is provided twice under the same key                                                                                 | the acting module, none for the host  |                                                                            |
+| `SERVICE_ACCESS_DENIED`         | a module gets a service whose key it may not use                                                                               | yes                                   |                                                                            |
+| `EXTENSION_POINT_NOT_FOUND`     | the extension point has not been declared                                                                                      | the acting module, none for the host  |                                                                            |
+| `DUPLICATE_EXTENSION_POINT`     | an extension point is declared twice                                                                                           | the acting module, none for the host  |                                                                            |
+| `EXTENSION_POINT_ACCESS_DENIED` | a module contributes to or reads an extension point whose key it may not use                                                   | yes                                   |                                                                            |
+| `EVENT_ACCESS_DENIED`           | a module subscribes to an event whose key it may not use                                                                       | yes                                   |                                                                            |
+| `INVALID_STATE`                 | a kernel action or a move of the kernel state in a state that does not allow it                                                | no                                    |                                                                            |
+| `LIFECYCLE_FAILED`              | a `register` or `start` hook failed, or the context extension threw                                                            | yes                                   | `failures`: the failures of the rollback, empty after a `register` failure |
+| `STOP_FAILED`                   | one or more `stop` hooks failed                                                                                                | no                                    | `failures`: every failed module with its `cause`                           |
+| `MODULE_SOURCE_FAILED`          | the module source failed to return the module list                                                                             | no                                    |                                                                            |
+| `DUPLICATE_CONTEXT_FIELD`       | the context extension returns a base field                                                                                     | yes                                   |                                                                            |
 
 An element of `failures` is a failure: the `moduleId` and the `cause`.
 
