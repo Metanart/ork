@@ -92,6 +92,7 @@ When asked to collect, go through the specifications, the documents and the code
 ## Result
 
 When you are done, tell the user:
+
 - the documents created or changed, and where they are;
 - the decisions recorded, each with its status;
 - the contradictions found and how each was settled;

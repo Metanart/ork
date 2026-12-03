@@ -1,100 +1,104 @@
-import { KernelError } from "../errors/errors.js";
-import type { IKernelStateHolder } from "../kernel-state/kernel-state.js";
-import { assertHostKeyOwnership, assertKeyAccess, assertKeyOwnership } from "../key-access/key-access.js";
-import type { IActingModule } from "../key-access/key-access.js";
-import type { IExtensionPointKey, IKey } from "../keys/keys.js";
+import { KernelError } from '../errors/errors.js'
+import type { IKernelStateHolder } from '../kernel-state/kernel-state.js'
+import type { IActingModule } from '../key-access/key-access.js'
+import {
+  assertHostKeyOwnership,
+  assertKeyAccess,
+  assertKeyOwnership
+} from '../key-access/key-access.js'
+import type { IExtensionPointKey, IKey } from '../keys/keys.js'
 
 export interface IModuleContribution<GContribution> {
-  readonly moduleId: string;
-  readonly contribution: GContribution;
+  readonly moduleId: string
+  readonly contribution: GContribution
 }
 
 export interface IModuleExtensionPoints {
-  readonly declare: <GContribution>(key: IExtensionPointKey<GContribution>) => void;
+  readonly declare: <GContribution>(key: IExtensionPointKey<GContribution>) => void
   readonly contribute: <GContribution>(
     key: IExtensionPointKey<GContribution>,
-    contribution: NoInfer<GContribution>,
-  ) => void;
+    contribution: NoInfer<GContribution>
+  ) => void
   readonly read: <GContribution>(
-    key: IExtensionPointKey<GContribution>,
-  ) => readonly IModuleContribution<GContribution>[];
+    key: IExtensionPointKey<GContribution>
+  ) => readonly IModuleContribution<GContribution>[]
 }
 
 export interface IExtensionPointRegistryOptions {
-  readonly stateHolder: IKernelStateHolder;
+  readonly stateHolder: IKernelStateHolder
 }
 
 export interface IExtensionPointRegistry {
   readonly declareKernelExtensionPoint: <GContribution>(
-    key: IExtensionPointKey<GContribution>,
-  ) => void;
-  readonly createModuleExtensionPoints: (module: IActingModule) => IModuleExtensionPoints;
+    key: IExtensionPointKey<GContribution>
+  ) => void
+  readonly createModuleExtensionPoints: (module: IActingModule) => IModuleExtensionPoints
 }
 
 export function createExtensionPointRegistry(
-  options: IExtensionPointRegistryOptions,
+  options: IExtensionPointRegistryOptions
 ): IExtensionPointRegistry {
-  const { stateHolder } = options;
-  const contributionsByKeyId = new Map<string, IModuleContribution<unknown>[]>();
+  const { stateHolder } = options
+  const contributionsByKeyId = new Map<string, IModuleContribution<unknown>[]>()
 
   function declareExtensionPoint(key: IKey, moduleId?: string): void {
     if (contributionsByKeyId.has(key.id)) {
-      throw new KernelError("DUPLICATE_EXTENSION_POINT", {
+      throw new KernelError('DUPLICATE_EXTENSION_POINT', {
         message: `The extension point "${key.id}" is already declared`,
-        ...(moduleId === undefined ? {} : { moduleId }),
-      });
+        ...(moduleId === undefined ? {} : { moduleId })
+      })
     }
-    contributionsByKeyId.set(key.id, []);
+    contributionsByKeyId.set(key.id, [])
   }
 
   function getContributions(key: IKey, moduleId: string): IModuleContribution<unknown>[] {
-    const contributions = contributionsByKeyId.get(key.id);
+    const contributions = contributionsByKeyId.get(key.id)
     if (contributions === undefined) {
-      throw new KernelError("EXTENSION_POINT_NOT_FOUND", {
+      throw new KernelError('EXTENSION_POINT_NOT_FOUND', {
         message: `The extension point "${key.id}" is not declared`,
-        moduleId,
-      });
+        moduleId
+      })
     }
-    return contributions;
+    return contributions
   }
 
   return Object.freeze({
     declareKernelExtensionPoint: <GContribution>(key: IExtensionPointKey<GContribution>): void => {
-      stateHolder.assertActionAllowed("declare-kernel-extension-point");
-      assertHostKeyOwnership(key);
-      declareExtensionPoint(key);
+      stateHolder.assertActionAllowed('declare-kernel-extension-point')
+      assertHostKeyOwnership(key)
+      declareExtensionPoint(key)
     },
     createModuleExtensionPoints: (module: IActingModule): IModuleExtensionPoints => {
       const actingModule: IActingModule = Object.freeze({
         id: module.id,
-        dependsOn: Object.freeze([...module.dependsOn]),
-      });
+        dependsOn: Object.freeze([...module.dependsOn])
+      })
 
       return Object.freeze({
         declare: <GContribution>(key: IExtensionPointKey<GContribution>): void => {
-          stateHolder.assertActionAllowed("declare-extension-point");
-          assertKeyOwnership(actingModule, key);
-          declareExtensionPoint(key, actingModule.id);
+          stateHolder.assertActionAllowed('declare-extension-point')
+          assertKeyOwnership(actingModule, key)
+          declareExtensionPoint(key, actingModule.id)
         },
         contribute: <GContribution>(
           key: IExtensionPointKey<GContribution>,
-          contribution: NoInfer<GContribution>,
+          contribution: NoInfer<GContribution>
         ): void => {
-          stateHolder.assertActionAllowed("contribute-to-extension-point");
-          assertKeyAccess(actingModule, key);
+          stateHolder.assertActionAllowed('contribute-to-extension-point')
+          assertKeyAccess(actingModule, key)
           getContributions(key, actingModule.id).push(
-            Object.freeze({ moduleId: actingModule.id, contribution }),
-          );
+            Object.freeze({ moduleId: actingModule.id, contribution })
+          )
         },
         read: <GContribution>(
-          key: IExtensionPointKey<GContribution>,
+          key: IExtensionPointKey<GContribution>
         ): readonly IModuleContribution<GContribution>[] => {
-          stateHolder.assertActionAllowed("read-contributions");
-          assertKeyAccess(actingModule, key);
-          const contributions = Object.freeze([...getContributions(key, actingModule.id)]);
-          return contributions as readonly IModuleContribution<GContribution>[];
-        },
-      });
-    },
-  });
+          stateHolder.assertActionAllowed('read-contributions')
+          assertKeyAccess(actingModule, key)
+          const contributions = Object.freeze([...getContributions(key, actingModule.id)])
+          return contributions as readonly IModuleContribution<GContribution>[]
+        }
+      })
+    }
+  })
 }

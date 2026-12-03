@@ -1,8 +1,8 @@
 export function captureError(action: () => unknown): unknown {
   try {
-    action();
+    action()
   } catch (error) {
-    return error;
+    return error
   }
-  return undefined;
+  return undefined
 }

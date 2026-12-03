@@ -1,231 +1,232 @@
-import { describe, expect, it } from "vitest";
-import { captureError } from "../../test/fixtures/capture-error.js";
-import { isKernelError } from "../errors/errors.js";
-import { createKernelStateHolder } from "./kernel-state.js";
-import type { IKernelStateHolder, TKernelAction, TKernelState } from "./kernel-state.js";
+import { describe, expect, it } from 'vitest'
+
+import { captureError } from '../../test/fixtures/capture-error.js'
+import { isKernelError } from '../errors/errors.js'
+
+import type { IKernelStateHolder, TKernelAction, TKernelState } from './kernel-state.js'
+import { createKernelStateHolder } from './kernel-state.js'
 
 const states: readonly TKernelState[] = [
-  "created",
-  "registering",
-  "starting",
-  "running",
-  "stopping",
-  "stopped",
-  "failed",
-];
+  'created',
+  'registering',
+  'starting',
+  'running',
+  'stopping',
+  'stopped',
+  'failed'
+]
 
 const pathsToStates: Readonly<Record<TKernelState, readonly TKernelState[]>> = {
   created: [],
-  registering: ["registering"],
-  starting: ["registering", "starting"],
-  running: ["registering", "starting", "running"],
-  stopping: ["registering", "starting", "running", "stopping"],
-  stopped: ["registering", "starting", "running", "stopping", "stopped"],
-  failed: ["failed"],
-};
+  registering: ['registering'],
+  starting: ['registering', 'starting'],
+  running: ['registering', 'starting', 'running'],
+  stopping: ['registering', 'starting', 'running', 'stopping'],
+  stopped: ['registering', 'starting', 'running', 'stopping', 'stopped'],
+  failed: ['failed']
+}
 
 interface ITransition {
-  readonly from: TKernelState;
-  readonly to: TKernelState;
+  readonly from: TKernelState
+  readonly to: TKernelState
 }
 
 const allowedTransitions: readonly ITransition[] = [
-  { from: "created", to: "registering" },
-  { from: "registering", to: "starting" },
-  { from: "starting", to: "running" },
-  { from: "running", to: "stopping" },
-  { from: "stopping", to: "stopped" },
-  { from: "created", to: "failed" },
-  { from: "registering", to: "failed" },
-  { from: "starting", to: "failed" },
-];
+  { from: 'created', to: 'registering' },
+  { from: 'registering', to: 'starting' },
+  { from: 'starting', to: 'running' },
+  { from: 'running', to: 'stopping' },
+  { from: 'stopping', to: 'stopped' },
+  { from: 'created', to: 'failed' },
+  { from: 'registering', to: 'failed' },
+  { from: 'starting', to: 'failed' }
+]
 
 const rejectedTransitions: readonly ITransition[] = states.flatMap((from) =>
   states
     .filter(
-      (to) =>
-        !allowedTransitions.some((allowed) => allowed.from === from && allowed.to === to),
+      (to) => !allowedTransitions.some((allowed) => allowed.from === from && allowed.to === to)
     )
-    .map((to) => ({ from, to })),
-);
+    .map((to) => ({ from, to }))
+)
 
 interface IActionStates {
-  readonly action: TKernelAction;
-  readonly allowedIn: readonly TKernelState[];
+  readonly action: TKernelAction
+  readonly allowedIn: readonly TKernelState[]
 }
 
 const actionStates: readonly IActionStates[] = [
-  { action: "provide-service", allowedIn: ["registering"] },
-  { action: "provide-kernel-service", allowedIn: ["created", "registering"] },
-  { action: "get-service", allowedIn: ["registering", "starting", "running", "stopping"] },
-  { action: "declare-extension-point", allowedIn: ["registering"] },
-  { action: "declare-kernel-extension-point", allowedIn: ["created", "registering"] },
-  { action: "contribute-to-extension-point", allowedIn: ["registering"] },
-  { action: "read-contributions", allowedIn: ["starting", "running", "stopping"] },
-  { action: "subscribe-to-event", allowedIn: ["registering", "starting"] },
-  { action: "publish-event", allowedIn: ["starting", "running", "stopping"] },
-];
+  { action: 'provide-service', allowedIn: ['registering'] },
+  { action: 'provide-kernel-service', allowedIn: ['created', 'registering'] },
+  { action: 'get-service', allowedIn: ['registering', 'starting', 'running', 'stopping'] },
+  { action: 'declare-extension-point', allowedIn: ['registering'] },
+  { action: 'declare-kernel-extension-point', allowedIn: ['created', 'registering'] },
+  { action: 'contribute-to-extension-point', allowedIn: ['registering'] },
+  { action: 'read-contributions', allowedIn: ['starting', 'running', 'stopping'] },
+  { action: 'subscribe-to-event', allowedIn: ['registering', 'starting'] },
+  { action: 'publish-event', allowedIn: ['starting', 'running', 'stopping'] }
+]
 
 interface IActionInState {
-  readonly action: TKernelAction;
-  readonly state: TKernelState;
+  readonly action: TKernelAction
+  readonly state: TKernelState
 }
 
 const allowedActions: readonly IActionInState[] = actionStates.flatMap(({ action, allowedIn }) =>
-  allowedIn.map((state) => ({ action, state })),
-);
+  allowedIn.map((state) => ({ action, state }))
+)
 
 const rejectedActions: readonly IActionInState[] = actionStates.flatMap(({ action, allowedIn }) =>
-  states.filter((state) => !allowedIn.includes(state)).map((state) => ({ action, state })),
-);
+  states.filter((state) => !allowedIn.includes(state)).map((state) => ({ action, state }))
+)
 
 function holderIn(state: TKernelState): IKernelStateHolder {
-  const holder = createKernelStateHolder();
+  const holder = createKernelStateHolder()
   for (const next of pathsToStates[state]) {
-    holder.transitionTo(next);
+    holder.transitionTo(next)
   }
-  return holder;
+  return holder
 }
 
-describe("createKernelStateHolder", () => {
-  describe("states", () => {
-    it("starts a new state holder in the created state", () => {
-      const holder = createKernelStateHolder();
+describe('createKernelStateHolder', () => {
+  describe('states', () => {
+    it('starts a new state holder in the created state', () => {
+      const holder = createKernelStateHolder()
 
-      expect(holder.getState()).toBe("created");
-    });
+      expect(holder.getState()).toBe('created')
+    })
 
-    it("keeps the state of each holder separate", () => {
-      const first = createKernelStateHolder();
-      const second = createKernelStateHolder();
+    it('keeps the state of each holder separate', () => {
+      const first = createKernelStateHolder()
+      const second = createKernelStateHolder()
 
-      first.transitionTo("registering");
+      first.transitionTo('registering')
 
-      expect(second.getState()).toBe("created");
-    });
+      expect(second.getState()).toBe('created')
+    })
 
-    it("goes through the whole lifecycle from created to stopped", () => {
-      const holder = createKernelStateHolder();
+    it('goes through the whole lifecycle from created to stopped', () => {
+      const holder = createKernelStateHolder()
 
-      holder.transitionTo("registering");
-      holder.transitionTo("starting");
-      holder.transitionTo("running");
-      holder.transitionTo("stopping");
-      holder.transitionTo("stopped");
+      holder.transitionTo('registering')
+      holder.transitionTo('starting')
+      holder.transitionTo('running')
+      holder.transitionTo('stopping')
+      holder.transitionTo('stopped')
 
-      expect(holder.getState()).toBe("stopped");
-    });
-  });
+      expect(holder.getState()).toBe('stopped')
+    })
+  })
 
-  describe("allowed transitions", () => {
-    it.each(allowedTransitions)("moves from $from to $to", ({ from, to }) => {
-      const holder = holderIn(from);
+  describe('allowed transitions', () => {
+    it.each(allowedTransitions)('moves from $from to $to', ({ from, to }) => {
+      const holder = holderIn(from)
 
-      holder.transitionTo(to);
+      holder.transitionTo(to)
 
-      expect(holder.getState()).toBe(to);
-    });
-  });
+      expect(holder.getState()).toBe(to)
+    })
+  })
 
-  describe("rejected transitions", () => {
+  describe('rejected transitions', () => {
     it.each(rejectedTransitions)(
-      "rejects the transition from $from to $to with INVALID_STATE",
+      'rejects the transition from $from to $to with INVALID_STATE',
       ({ from, to }) => {
-        const holder = holderIn(from);
+        const holder = holderIn(from)
 
-        const error = captureError(() => holder.transitionTo(to));
+        const error = captureError(() => holder.transitionTo(to))
 
-        expect(isKernelError(error, "INVALID_STATE")).toBe(true);
-      },
-    );
+        expect(isKernelError(error, 'INVALID_STATE')).toBe(true)
+      }
+    )
 
     it.each(rejectedTransitions)(
-      "keeps the $from state when the transition to $to is rejected",
+      'keeps the $from state when the transition to $to is rejected',
       ({ from, to }) => {
-        const holder = holderIn(from);
+        const holder = holderIn(from)
 
-        captureError(() => holder.transitionTo(to));
+        captureError(() => holder.transitionTo(to))
 
-        expect(holder.getState()).toBe(from);
-      },
-    );
+        expect(holder.getState()).toBe(from)
+      }
+    )
 
-    it("rejects moving back from starting to registering with INVALID_STATE", () => {
-      const holder = holderIn("starting");
+    it('rejects moving back from starting to registering with INVALID_STATE', () => {
+      const holder = holderIn('starting')
 
-      const error = captureError(() => holder.transitionTo("registering"));
+      const error = captureError(() => holder.transitionTo('registering'))
 
-      expect(isKernelError(error, "INVALID_STATE")).toBe(true);
-    });
+      expect(isKernelError(error, 'INVALID_STATE')).toBe(true)
+    })
 
-    it("rejects skipping from created to starting with INVALID_STATE", () => {
-      const holder = holderIn("created");
+    it('rejects skipping from created to starting with INVALID_STATE', () => {
+      const holder = holderIn('created')
 
-      const error = captureError(() => holder.transitionTo("starting"));
+      const error = captureError(() => holder.transitionTo('starting'))
 
-      expect(isKernelError(error, "INVALID_STATE")).toBe(true);
-    });
+      expect(isKernelError(error, 'INVALID_STATE')).toBe(true)
+    })
 
-    it.each(states)("rejects leaving the stopped state for %s with INVALID_STATE", (to) => {
-      const holder = holderIn("stopped");
+    it.each(states)('rejects leaving the stopped state for %s with INVALID_STATE', (to) => {
+      const holder = holderIn('stopped')
 
-      const error = captureError(() => holder.transitionTo(to));
+      const error = captureError(() => holder.transitionTo(to))
 
-      expect(isKernelError(error, "INVALID_STATE")).toBe(true);
-    });
+      expect(isKernelError(error, 'INVALID_STATE')).toBe(true)
+    })
 
-    it.each(states)("rejects leaving the failed state for %s with INVALID_STATE", (to) => {
-      const holder = holderIn("failed");
+    it.each(states)('rejects leaving the failed state for %s with INVALID_STATE', (to) => {
+      const holder = holderIn('failed')
 
-      const error = captureError(() => holder.transitionTo(to));
+      const error = captureError(() => holder.transitionTo(to))
 
-      expect(isKernelError(error, "INVALID_STATE")).toBe(true);
-    });
+      expect(isKernelError(error, 'INVALID_STATE')).toBe(true)
+    })
 
-    it.each(["running", "stopping"] as const)(
-      "rejects failing from the %s state with INVALID_STATE",
+    it.each(['running', 'stopping'] as const)(
+      'rejects failing from the %s state with INVALID_STATE',
       (from) => {
-        const holder = holderIn(from);
+        const holder = holderIn(from)
 
-        const error = captureError(() => holder.transitionTo("failed"));
+        const error = captureError(() => holder.transitionTo('failed'))
 
-        expect(isKernelError(error, "INVALID_STATE")).toBe(true);
-      },
-    );
-  });
+        expect(isKernelError(error, 'INVALID_STATE')).toBe(true)
+      }
+    )
+  })
 
-  describe("states of actions", () => {
-    it.each(allowedActions)("allows $action in the $state state", ({ action, state }) => {
-      const holder = holderIn(state);
+  describe('states of actions', () => {
+    it.each(allowedActions)('allows $action in the $state state', ({ action, state }) => {
+      const holder = holderIn(state)
 
-      expect(() => holder.assertActionAllowed(action)).not.toThrow();
-    });
+      expect(() => holder.assertActionAllowed(action)).not.toThrow()
+    })
 
     it.each(rejectedActions)(
-      "rejects $action in the $state state with INVALID_STATE",
+      'rejects $action in the $state state with INVALID_STATE',
       ({ action, state }) => {
-        const holder = holderIn(state);
+        const holder = holderIn(state)
 
-        const error = captureError(() => holder.assertActionAllowed(action));
+        const error = captureError(() => holder.assertActionAllowed(action))
 
-        expect(isKernelError(error, "INVALID_STATE")).toBe(true);
-      },
-    );
+        expect(isKernelError(error, 'INVALID_STATE')).toBe(true)
+      }
+    )
 
-    it("does not change the state when an action is checked", () => {
-      const holder = holderIn("registering");
+    it('does not change the state when an action is checked', () => {
+      const holder = holderIn('registering')
 
-      holder.assertActionAllowed("provide-service");
+      holder.assertActionAllowed('provide-service')
 
-      expect(holder.getState()).toBe("registering");
-    });
+      expect(holder.getState()).toBe('registering')
+    })
 
-    it("does not change the state when an action is rejected", () => {
-      const holder = holderIn("running");
+    it('does not change the state when an action is rejected', () => {
+      const holder = holderIn('running')
 
-      captureError(() => holder.assertActionAllowed("provide-service"));
+      captureError(() => holder.assertActionAllowed('provide-service'))
 
-      expect(holder.getState()).toBe("running");
-    });
-  });
-});
+      expect(holder.getState()).toBe('running')
+    })
+  })
+})

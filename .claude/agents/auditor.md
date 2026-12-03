@@ -34,6 +34,7 @@ The task gives you the scope: the whole project or a part of it. It may narrow w
 ## Report
 
 Return:
+
 - a summary: how much drift there is and where it concentrates;
 - findings ordered by severity (blocker, should fix, nit), each with both sides as `file:line` or a section of a document, and the number of places it affects;
 - for each finding, the question it leaves to the reader: which side changes;

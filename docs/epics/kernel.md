@@ -18,6 +18,7 @@ The server kernel (`@ork/server-kernel`) and the web kernel (`@ork/web-kernel`) 
 ## Scope
 
 **In scope:**
+
 - module manifest and module definition;
 - module list resolution;
 - lifecycle;
@@ -30,6 +31,7 @@ The server kernel (`@ork/server-kernel`) and the web kernel (`@ork/web-kernel`) 
 - kernel errors.
 
 **Out of scope:**
+
 - configuration, logging implementation, HTTP, database, React, schema validation;
 - runtime module loading and module version compatibility checks;
 - hot reload, hook timeouts, multiple instances of one module;
@@ -98,26 +100,26 @@ This is a summary of the rules that the stories below verify. If a story and the
 
 Every kernel error has a code, a module id (where applicable) and the original cause.
 
-| Code | When |
-|---|---|
-| `INVALID_ID` | invalid module or key id format, a reserved id is used. Carries a module id only for an invalid id in `dependsOn` of a module whose own id is valid |
-| `INVALID_MANIFEST` | a module depends on itself, duplicates in `dependsOn`, empty version |
-| `DUPLICATE_MODULE` | two modules with the same id |
-| `MISSING_DEPENDENCY` | a dependency is missing from the module list; the error lists all missing dependencies |
-| `DEPENDENCY_CYCLE` | a dependency cycle; the error contains the cycle path |
-| `KEY_NAMESPACE_MISMATCH` | an action with a key the module does not own; for the host, a kernel action with a key that is not a kernel key |
-| `SERVICE_NOT_FOUND` | the service has not been provided |
-| `DUPLICATE_SERVICE` | a service is provided twice under the same key |
-| `SERVICE_ACCESS_DENIED` | the service owner is not among the module's dependencies |
-| `EXTENSION_POINT_NOT_FOUND` | the extension point has not been declared |
-| `DUPLICATE_EXTENSION_POINT` | an extension point is declared twice |
-| `EXTENSION_POINT_ACCESS_DENIED` | a contribution to an extension point, or a read of it, by a module that may not use its key |
-| `EVENT_ACCESS_DENIED` | a subscription to an event whose owner is not among the module's dependencies |
-| `INVALID_STATE` | an action in the wrong state: providing a service outside registering, a repeated `start`, etc. |
-| `LIFECYCLE_FAILED` | a `register` or `start` hook failed; contains the module id and the cause |
-| `STOP_FAILED` | errors during stopping; contains a list of modules and causes |
-| `MODULE_SOURCE_FAILED` | the module source failed to return the module list |
-| `DUPLICATE_CONTEXT_FIELD` | the context extension of the environment returns a field the base module context already has; contains the module id |
+| Code                            | When                                                                                                                                                |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INVALID_ID`                    | invalid module or key id format, a reserved id is used. Carries a module id only for an invalid id in `dependsOn` of a module whose own id is valid |
+| `INVALID_MANIFEST`              | a module depends on itself, duplicates in `dependsOn`, empty version                                                                                |
+| `DUPLICATE_MODULE`              | two modules with the same id                                                                                                                        |
+| `MISSING_DEPENDENCY`            | a dependency is missing from the module list; the error lists all missing dependencies                                                              |
+| `DEPENDENCY_CYCLE`              | a dependency cycle; the error contains the cycle path                                                                                               |
+| `KEY_NAMESPACE_MISMATCH`        | an action with a key the module does not own; for the host, a kernel action with a key that is not a kernel key                                     |
+| `SERVICE_NOT_FOUND`             | the service has not been provided                                                                                                                   |
+| `DUPLICATE_SERVICE`             | a service is provided twice under the same key                                                                                                      |
+| `SERVICE_ACCESS_DENIED`         | the service owner is not among the module's dependencies                                                                                            |
+| `EXTENSION_POINT_NOT_FOUND`     | the extension point has not been declared                                                                                                           |
+| `DUPLICATE_EXTENSION_POINT`     | an extension point is declared twice                                                                                                                |
+| `EXTENSION_POINT_ACCESS_DENIED` | a contribution to an extension point, or a read of it, by a module that may not use its key                                                         |
+| `EVENT_ACCESS_DENIED`           | a subscription to an event whose owner is not among the module's dependencies                                                                       |
+| `INVALID_STATE`                 | an action in the wrong state: providing a service outside registering, a repeated `start`, etc.                                                     |
+| `LIFECYCLE_FAILED`              | a `register` or `start` hook failed; contains the module id and the cause                                                                           |
+| `STOP_FAILED`                   | errors during stopping; contains a list of modules and causes                                                                                       |
+| `MODULE_SOURCE_FAILED`          | the module source failed to return the module list                                                                                                  |
+| `DUPLICATE_CONTEXT_FIELD`       | the context extension of the environment returns a field the base module context already has; contains the module id                                |
 
 ## TDD approach
 
@@ -166,10 +168,12 @@ Order:
 **Goal:** the package builds, tests run, shared TypeScript settings are in place.
 
 **Tests first:**
+
 - a smoke test in `packages/kernel` runs from the root and passes;
 - a smoke type test runs in typecheck mode.
 
 **Work:**
+
 - Package `packages/tsconfig` (`@ork/tsconfig`) with the base configuration:
   - `strict`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`;
   - ESM, `module: nodenext`;
@@ -186,6 +190,7 @@ Order:
   - for tests — with Vitest types.
 
 **Done when:**
+
 - `pnpm test` finds and passes the smoke tests;
 - `pnpm build` produces `dist/index.js` and `dist/index.d.ts`;
 - `pnpm typecheck` is green.
@@ -195,6 +200,7 @@ Order:
 **Goal:** a single error class used by all other stories.
 
 **Tests first:**
+
 - an error has a code, a message, an optional module id and the original cause;
 - an error is an instance of both `Error` and the kernel error class;
 - a helper check "this is a kernel error with code X" distinguishes it from ordinary errors and from errors with another code;
@@ -208,6 +214,7 @@ Order:
 **Goal:** id validation and three kinds of typed keys.
 
 **Tests first:**
+
 - **Valid module ids** are accepted. Rejected with `INVALID_ID`:
   - an empty string;
   - uppercase letters, spaces, dots;
@@ -237,6 +244,7 @@ Order:
 **Goal:** the module definition function validates the manifest and returns an immutable definition.
 
 **Tests first:**
+
 - a valid manifest is accepted;
 - an invalid module id or an invalid id in `dependsOn` → `INVALID_ID`;
 - self-dependency, a duplicate in `dependsOn`, an empty version → `INVALID_MANIFEST`;
@@ -251,6 +259,7 @@ Order:
 **Goal:** list validation and a deterministic topological order.
 
 **Tests first:**
+
 - **Order:**
   - an empty list → an empty order;
   - a chain, a diamond and unrelated modules produce the correct order;
@@ -273,6 +282,7 @@ Order:
 The registry is tested on its own: the state and the dependency graph are set directly in the test. The integration with the lifecycle is verified in K9.
 
 **Tests first:**
+
 - **Providing and obtaining:**
   - the owner provides, a module depending on the owner gets the same object;
   - a module gets its own service.
@@ -297,6 +307,7 @@ The registry is tested on its own: the state and the dependency graph are set di
 The scoped access of a module takes the acting module as id and `dependsOn`, like K5. The registry does not know the module order.
 
 **Tests first:**
+
 - **Main scenario:**
   - the owner declares an extension point, modules depending on the owner add contributions;
   - the owner reads the list with the source module id on each contribution;
@@ -319,6 +330,7 @@ The scoped access of a module takes the acting module as id and `dependsOn`, lik
 **Goal:** typed in-process events with permission checks and error isolation.
 
 **Tests first:**
+
 - **Delivery:**
   - the owner publishes, subscribers depending on the owner receive the payload in subscription order;
   - publishing completes only after all handlers, including asynchronous ones;
@@ -339,6 +351,7 @@ The scoped access of a module takes the acting module as id and `dependsOn`, lik
 **Goal:** assembling the module context and letting the environment extend it.
 
 **Tests first:**
+
 - **Module context** contains the id, the manifest, access to services, extension points and events scoped to this module, and the module child logger from K15.
 - **Context extension:**
   - an environment function receives the module and returns extra fields that are added to the context;
@@ -354,6 +367,7 @@ Tests use modules from the call journal.
 The kernel is created from a static list of module definitions; K10 replaces it with a module source. Until K11 lets the host set them, the kernel uses the console logger (K15) and no context extension. The kernel factory is exported from the package.
 
 **Tests first:**
+
 - **Happy path:**
   - a new kernel is in the "created" state;
   - each hook receives the module context of its module (K8);
@@ -385,6 +399,7 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 **Goal:** the kernel receives modules through an asynchronous source, and a static list is a special case.
 
 **Tests first:**
+
 - the kernel accepts a static list and preserves module order;
 - the kernel accepts an asynchronous source;
 - a source failure → `MODULE_SOURCE_FAILED` with the cause, the state is "failed".
@@ -394,6 +409,7 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 **Goal:** everything the host and the environments (server and web kernels) need to assemble the system.
 
 **Tests first:**
+
 - **Before start and during registering the host can:**
   - provide kernel services;
   - declare kernel extension points;
@@ -410,6 +426,7 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 **Goal:** verify the kernel as a whole and pin the public API.
 
 **Tests first:**
+
 - **End-to-end scenario** with four test modules: `users`, `billing` (depends on `users`), `notifications` (subscribed to `billing` events), `shell` (declares a menu extension point, the others add items to it). The scenario:
   - start;
   - obtaining services;
@@ -420,6 +437,7 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 - **Public API:** a test compares the package's export list with the approved one, so nothing extra leaks out by accident.
 
 **Work:**
+
 - The end-to-end scenario uses the browser test setup from K16.
 - `packages/kernel/README.md` with the kernel concepts and rules, without code examples.
 
@@ -430,6 +448,7 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 **Goal:** one unit that holds the kernel state, its allowed transitions and the states in which each kernel action is allowed.
 
 **Tests first:**
+
 - **States:** created, registering, starting, running, stopping, stopped, failed. A new state holder is in "created".
 - **Allowed transitions:**
   - created → registering → starting → running → stopping → stopped;
@@ -437,17 +456,17 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 - **Any other transition → `INVALID_STATE`**, including moving back, skipping a state and leaving "stopped" or "failed": a kernel instance is single-use.
 - **States of actions.** An action outside its states → `INVALID_STATE`:
 
-  | Action | Allowed in |
-  |---|---|
-  | providing a service | registering |
-  | providing a kernel service (host) | created, registering |
-  | obtaining a service | registering, starting, running, stopping |
-  | declaring an extension point | registering |
-  | declaring a kernel extension point (host) | created, registering |
-  | contributing to an extension point | registering |
-  | reading contributions | starting, running, stopping |
-  | subscribing to an event | registering, starting |
-  | publishing an event | starting, running, stopping |
+  | Action                                    | Allowed in                               |
+  | ----------------------------------------- | ---------------------------------------- |
+  | providing a service                       | registering                              |
+  | providing a kernel service (host)         | created, registering                     |
+  | obtaining a service                       | registering, starting, running, stopping |
+  | declaring an extension point              | registering                              |
+  | declaring a kernel extension point (host) | created, registering                     |
+  | contributing to an extension point        | registering                              |
+  | reading contributions                     | starting, running, stopping              |
+  | subscribing to an event                   | registering, starting                    |
+  | publishing an event                       | starting, running, stopping              |
 
 - **Type test:** states and actions are closed sets, an unknown state or action does not compile.
 
@@ -460,6 +479,7 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 The acting module is given as a minimal shape of id and `dependsOn`, so the unit does not wait for K3.
 
 **Tests first:**
+
 - **Ownership:**
   - a module owns the keys whose owner is its id;
   - a key of another module → `KEY_NAMESPACE_MISMATCH` with the acting module id;
@@ -476,6 +496,7 @@ The acting module is given as a minimal shape of id and `dependsOn`, so the unit
 **Goal:** the logger interface, the default `console` logger and the module child logger.
 
 **Tests first:**
+
 - **Interface:** levels debug, info, warn and error. Each takes a message and optional fields — a read-only record of values.
 - **Console logger:** each level writes the message and the fields to the `console` method of the same level. `console` is an external boundary and is replaced in tests.
 - **Module child logger:**
@@ -493,15 +514,18 @@ The sources still compile without Node and DOM types (K0).
 **Goal:** `pnpm test` runs selected kernel tests in a headless browser as well as in Node, so K12 only adds its scenario.
 
 **Tests first:**
+
 - a smoke test selected for both runtimes runs twice in `pnpm test`: once in Node and once in a headless browser, as two separate Vitest projects;
 - the smoke test proves its runtime: in the browser project a browser-only global is present, in the Node project it is absent;
 - other kernel tests keep running only in Node.
 
 **Work:**
+
 - Vitest browser mode with a headless browser provider; the provider is a dev dependency only.
 - Installing the headless browser, if it needs a separate step, is a package script, not a manual action.
 
 **Done when:**
+
 - `pnpm test` runs both projects and the coverage threshold still holds;
 - `pnpm typecheck` and `pnpm build` are green and the build output does not change;
 - `@ork/kernel` still has no runtime dependencies.
@@ -511,12 +535,14 @@ The sources still compile without Node and DOM types (K0).
 **Goal:** close the review findings left open by K3, K5, K6, K7 and K15 before K8 hands the units to modules.
 
 **Tests first:**
+
 - **Module child logger** (K15): the logger returned for a module is frozen, like the console logger.
 - **Error checks in existing tests:**
   - the event bus tests that check `moduleId` on a rejected promise also check the error code;
   - the test for a kernel service provided twice checks that the error carries no module id.
 
 **Work** (no behavior change; the existing tests stay green):
+
 - **One place for the module id rules.** The K3 check of an id in `dependsOn` repeats the format and reserved-id checks of the module id unit. It reuses that unit instead. `INVALID_ID` for an id in `dependsOn` still carries the id of the defined module.
 - **One log level type.** `TLogLevel` is declared once, in the logger unit, and the recording logger fixture uses it. The module child logger builds its four levels the same way the console logger does, without repeating them.
 - **Names** follow `.claude/rules/naming.md`:

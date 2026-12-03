@@ -21,6 +21,7 @@ All code with logic is written test-first.
 3. **Refactor.** Improve the code while all tests stay green.
 
 Rules:
+
 - Do not write implementation code unless a failing test requires it.
 - A bug fix starts with a test that reproduces the bug.
 - Tests verify behavior through the public API of a package or unit, not its internals. Errors are checked by code and fields, not by message text.

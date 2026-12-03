@@ -1,7 +1,7 @@
-export type TTestRuntime = "node" | "browser";
+export type TTestRuntime = 'node' | 'browser'
 
-declare module "vitest" {
+declare module 'vitest' {
   export interface ProvidedContext {
-    readonly testRuntime: TTestRuntime;
+    readonly testRuntime: TTestRuntime
   }
 }

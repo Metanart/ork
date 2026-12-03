@@ -1,303 +1,305 @@
-import { describe, expect, it } from "vitest";
-import { captureError } from "../../test/fixtures/capture-error.js";
-import { expectKernelError } from "../../test/fixtures/expect-kernel-error.js";
-import { isKernelError } from "../errors/errors.js";
-import type { TKernelErrorCode } from "../errors/errors.js";
-import { createEventKey, createExtensionPointKey, createServiceKey } from "../keys/keys.js";
-import type { IKey, TKeyKind } from "../keys/keys.js";
-import { assertHostKeyOwnership, assertKeyAccess, assertKeyOwnership } from "./key-access.js";
-import type { IActingModule } from "./key-access.js";
+import { describe, expect, it } from 'vitest'
+
+import { captureError } from '../../test/fixtures/capture-error.js'
+import { expectKernelError } from '../../test/fixtures/expect-kernel-error.js'
+import type { TKernelErrorCode } from '../errors/errors.js'
+import { isKernelError } from '../errors/errors.js'
+import type { IKey, TKeyKind } from '../keys/keys.js'
+import { createEventKey, createExtensionPointKey, createServiceKey } from '../keys/keys.js'
+
+import type { IActingModule } from './key-access.js'
+import { assertHostKeyOwnership, assertKeyAccess, assertKeyOwnership } from './key-access.js'
 
 interface IKeyKindCase {
-  readonly kind: TKeyKind;
-  readonly create: (keyId: string) => IKey;
-  readonly accessDeniedCode: TKernelErrorCode;
+  readonly kind: TKeyKind
+  readonly create: (keyId: string) => IKey
+  readonly accessDeniedCode: TKernelErrorCode
 }
 
 const keyKinds: readonly IKeyKindCase[] = [
   {
-    kind: "service",
+    kind: 'service',
     create: (keyId) => createServiceKey<unknown>(keyId),
-    accessDeniedCode: "SERVICE_ACCESS_DENIED",
+    accessDeniedCode: 'SERVICE_ACCESS_DENIED'
   },
   {
-    kind: "extension-point",
+    kind: 'extension-point',
     create: (keyId) => createExtensionPointKey<unknown>(keyId),
-    accessDeniedCode: "EXTENSION_POINT_ACCESS_DENIED",
+    accessDeniedCode: 'EXTENSION_POINT_ACCESS_DENIED'
   },
   {
-    kind: "event",
+    kind: 'event',
     create: (keyId) => createEventKey<unknown>(keyId),
-    accessDeniedCode: "EVENT_ACCESS_DENIED",
-  },
-];
+    accessDeniedCode: 'EVENT_ACCESS_DENIED'
+  }
+]
 
 function moduleOf(moduleId: string, ...dependsOn: string[]): IActingModule {
-  return { id: moduleId, dependsOn };
+  return { id: moduleId, dependsOn }
 }
 
-describe.each(keyKinds)("assertKeyOwnership with a $kind key", ({ create }) => {
-  it("accepts a key whose owner is the acting module", () => {
-    const module = moduleOf("users");
-    const key = create("users.repository");
+describe.each(keyKinds)('assertKeyOwnership with a $kind key', ({ create }) => {
+  it('accepts a key whose owner is the acting module', () => {
+    const module = moduleOf('users')
+    const key = create('users.repository')
 
-    expect(() => assertKeyOwnership(module, key)).not.toThrow();
-  });
+    expect(() => assertKeyOwnership(module, key)).not.toThrow()
+  })
 
-  it("accepts a key with a multi-segment name whose owner is the acting module", () => {
-    const module = moduleOf("billing");
-    const key = create("billing.invoice.paid");
+  it('accepts a key with a multi-segment name whose owner is the acting module', () => {
+    const module = moduleOf('billing')
+    const key = create('billing.invoice.paid')
 
-    expect(() => assertKeyOwnership(module, key)).not.toThrow();
-  });
+    expect(() => assertKeyOwnership(module, key)).not.toThrow()
+  })
 
-  it("rejects a key of another module with KEY_NAMESPACE_MISMATCH", () => {
-    const module = moduleOf("billing");
-    const key = create("users.repository");
+  it('rejects a key of another module with KEY_NAMESPACE_MISMATCH', () => {
+    const module = moduleOf('billing')
+    const key = create('users.repository')
 
-    const error = captureError(() => assertKeyOwnership(module, key));
+    const error = captureError(() => assertKeyOwnership(module, key))
 
-    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
-  });
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+  })
 
-  it("puts the acting module id on the KEY_NAMESPACE_MISMATCH error", () => {
-    const module = moduleOf("billing");
-    const key = create("users.repository");
+  it('puts the acting module id on the KEY_NAMESPACE_MISMATCH error', () => {
+    const module = moduleOf('billing')
+    const key = create('users.repository')
 
-    const error = captureError(() => assertKeyOwnership(module, key));
+    const error = captureError(() => assertKeyOwnership(module, key))
 
-    expect(error).toHaveProperty("moduleId", "billing");
-  });
+    expect(error).toHaveProperty('moduleId', 'billing')
+  })
 
-  it("rejects a key of a module from dependsOn with KEY_NAMESPACE_MISMATCH", () => {
-    const module = moduleOf("billing", "users");
-    const key = create("users.repository");
+  it('rejects a key of a module from dependsOn with KEY_NAMESPACE_MISMATCH', () => {
+    const module = moduleOf('billing', 'users')
+    const key = create('users.repository')
 
-    const error = captureError(() => assertKeyOwnership(module, key));
+    const error = captureError(() => assertKeyOwnership(module, key))
 
-    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
-    expect(error).toHaveProperty("moduleId", "billing");
-  });
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+    expect(error).toHaveProperty('moduleId', 'billing')
+  })
 
-  it("rejects a key whose owner only starts with the acting module id", () => {
-    const module = moduleOf("users");
-    const key = create("users-admin.repository");
+  it('rejects a key whose owner only starts with the acting module id', () => {
+    const module = moduleOf('users')
+    const key = create('users-admin.repository')
 
-    const error = captureError(() => assertKeyOwnership(module, key));
+    const error = captureError(() => assertKeyOwnership(module, key))
 
-    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
-    expect(error).toHaveProperty("moduleId", "users");
-  });
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+    expect(error).toHaveProperty('moduleId', 'users')
+  })
 
-  it("rejects a key whose owner is a prefix of the acting module id", () => {
-    const module = moduleOf("users-admin");
-    const key = create("users.repository");
+  it('rejects a key whose owner is a prefix of the acting module id', () => {
+    const module = moduleOf('users-admin')
+    const key = create('users.repository')
 
-    const error = captureError(() => assertKeyOwnership(module, key));
+    const error = captureError(() => assertKeyOwnership(module, key))
 
-    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
-    expect(error).toHaveProperty("moduleId", "users-admin");
-  });
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+    expect(error).toHaveProperty('moduleId', 'users-admin')
+  })
 
-  it("rejects a kernel key with KEY_NAMESPACE_MISMATCH", () => {
-    const module = moduleOf("users");
-    const key = create("kernel.logger");
+  it('rejects a kernel key with KEY_NAMESPACE_MISMATCH', () => {
+    const module = moduleOf('users')
+    const key = create('kernel.logger')
 
-    const error = captureError(() => assertKeyOwnership(module, key));
+    const error = captureError(() => assertKeyOwnership(module, key))
 
-    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
-    expect(error).toHaveProperty("moduleId", "users");
-  });
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+    expect(error).toHaveProperty('moduleId', 'users')
+  })
 
-  it("rejects a kernel key for a module whose id starts with kernel", () => {
-    const module = moduleOf("kernel-tools");
-    const key = create("kernel.logger");
+  it('rejects a kernel key for a module whose id starts with kernel', () => {
+    const module = moduleOf('kernel-tools')
+    const key = create('kernel.logger')
 
-    const error = captureError(() => assertKeyOwnership(module, key));
+    const error = captureError(() => assertKeyOwnership(module, key))
 
-    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
-    expect(error).toHaveProperty("moduleId", "kernel-tools");
-  });
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+    expect(error).toHaveProperty('moduleId', 'kernel-tools')
+  })
 
-  it("rejects a kernel key for a module whose id is kernel", () => {
-    const module = moduleOf("kernel");
-    const key = create("kernel.logger");
+  it('rejects a kernel key for a module whose id is kernel', () => {
+    const module = moduleOf('kernel')
+    const key = create('kernel.logger')
 
-    const error = captureError(() => assertKeyOwnership(module, key));
+    const error = captureError(() => assertKeyOwnership(module, key))
 
-    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
-    expect(error).toHaveProperty("moduleId", "kernel");
-  });
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+    expect(error).toHaveProperty('moduleId', 'kernel')
+  })
 
-  it("rejects a kernel key whose name repeats the acting module id", () => {
-    const module = moduleOf("users");
-    const key = create("kernel.users");
+  it('rejects a kernel key whose name repeats the acting module id', () => {
+    const module = moduleOf('users')
+    const key = create('kernel.users')
 
-    const error = captureError(() => assertKeyOwnership(module, key));
+    const error = captureError(() => assertKeyOwnership(module, key))
 
-    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
-    expect(error).toHaveProperty("moduleId", "users");
-  });
-});
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+    expect(error).toHaveProperty('moduleId', 'users')
+  })
+})
 
-describe.each(keyKinds)("assertHostKeyOwnership with a $kind key", ({ create }) => {
-  it("accepts a kernel key", () => {
-    const key = create("kernel.logger");
+describe.each(keyKinds)('assertHostKeyOwnership with a $kind key', ({ create }) => {
+  it('accepts a kernel key', () => {
+    const key = create('kernel.logger')
 
-    expect(() => assertHostKeyOwnership(key)).not.toThrow();
-  });
+    expect(() => assertHostKeyOwnership(key)).not.toThrow()
+  })
 
-  it("accepts a kernel key with a multi-segment name", () => {
-    const key = create("kernel.lifecycle.started");
+  it('accepts a kernel key with a multi-segment name', () => {
+    const key = create('kernel.lifecycle.started')
 
-    expect(() => assertHostKeyOwnership(key)).not.toThrow();
-  });
+    expect(() => assertHostKeyOwnership(key)).not.toThrow()
+  })
 
-  it("accepts a kernel key whose name repeats a module id", () => {
-    const key = create("kernel.users");
+  it('accepts a kernel key whose name repeats a module id', () => {
+    const key = create('kernel.users')
 
-    expect(() => assertHostKeyOwnership(key)).not.toThrow();
-  });
+    expect(() => assertHostKeyOwnership(key)).not.toThrow()
+  })
 
-  it("rejects a key of a module with KEY_NAMESPACE_MISMATCH", () => {
-    const key = create("users.repository");
+  it('rejects a key of a module with KEY_NAMESPACE_MISMATCH', () => {
+    const key = create('users.repository')
 
-    const error = captureError(() => assertHostKeyOwnership(key));
+    const error = captureError(() => assertHostKeyOwnership(key))
 
-    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
-  });
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+  })
 
-  it("rejects a key of a module with a multi-segment name with KEY_NAMESPACE_MISMATCH", () => {
-    const key = create("billing.invoice.paid");
+  it('rejects a key of a module with a multi-segment name with KEY_NAMESPACE_MISMATCH', () => {
+    const key = create('billing.invoice.paid')
 
-    const error = captureError(() => assertHostKeyOwnership(key));
+    const error = captureError(() => assertHostKeyOwnership(key))
 
-    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
-  });
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+  })
 
-  it("rejects a key whose owner only starts with kernel with KEY_NAMESPACE_MISMATCH", () => {
-    const key = create("kernel-tools.logger");
+  it('rejects a key whose owner only starts with kernel with KEY_NAMESPACE_MISMATCH', () => {
+    const key = create('kernel-tools.logger')
 
-    const error = captureError(() => assertHostKeyOwnership(key));
+    const error = captureError(() => assertHostKeyOwnership(key))
 
-    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
-  });
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+  })
 
-  it("rejects a key of a module whose name starts with kernel with KEY_NAMESPACE_MISMATCH", () => {
-    const key = create("users.kernel.logger");
+  it('rejects a key of a module whose name starts with kernel with KEY_NAMESPACE_MISMATCH', () => {
+    const key = create('users.kernel.logger')
 
-    const error = captureError(() => assertHostKeyOwnership(key));
+    const error = captureError(() => assertHostKeyOwnership(key))
 
-    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
-  });
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+  })
 
-  it("puts no module id on the KEY_NAMESPACE_MISMATCH error", () => {
-    const key = create("users.repository");
+  it('puts no module id on the KEY_NAMESPACE_MISMATCH error', () => {
+    const key = create('users.repository')
 
-    const error = captureError(() => assertHostKeyOwnership(key));
+    const error = captureError(() => assertHostKeyOwnership(key))
 
-    expectKernelError(error, "KEY_NAMESPACE_MISMATCH");
-    expect(error.moduleId).toBeUndefined();
-  });
-});
+    expectKernelError(error, 'KEY_NAMESPACE_MISMATCH')
+    expect(error.moduleId).toBeUndefined()
+  })
+})
 
-describe.each(keyKinds)("assertKeyAccess with a $kind key", ({ create, accessDeniedCode }) => {
-  it("allows a key of the acting module itself", () => {
-    const module = moduleOf("users");
-    const key = create("users.repository");
+describe.each(keyKinds)('assertKeyAccess with a $kind key', ({ create, accessDeniedCode }) => {
+  it('allows a key of the acting module itself', () => {
+    const module = moduleOf('users')
+    const key = create('users.repository')
 
-    expect(() => assertKeyAccess(module, key)).not.toThrow();
-  });
+    expect(() => assertKeyAccess(module, key)).not.toThrow()
+  })
 
-  it("allows a kernel key to a module without dependencies", () => {
-    const module = moduleOf("users");
-    const key = create("kernel.logger");
+  it('allows a kernel key to a module without dependencies', () => {
+    const module = moduleOf('users')
+    const key = create('kernel.logger')
 
-    expect(() => assertKeyAccess(module, key)).not.toThrow();
-  });
+    expect(() => assertKeyAccess(module, key)).not.toThrow()
+  })
 
-  it("allows a kernel key with a multi-segment name to a module with dependencies", () => {
-    const module = moduleOf("billing", "users");
-    const key = create("kernel.lifecycle.started");
+  it('allows a kernel key with a multi-segment name to a module with dependencies', () => {
+    const module = moduleOf('billing', 'users')
+    const key = create('kernel.lifecycle.started')
 
-    expect(() => assertKeyAccess(module, key)).not.toThrow();
-  });
+    expect(() => assertKeyAccess(module, key)).not.toThrow()
+  })
 
-  it("allows a key of a module in dependsOn", () => {
-    const module = moduleOf("billing", "users");
-    const key = create("users.repository");
+  it('allows a key of a module in dependsOn', () => {
+    const module = moduleOf('billing', 'users')
+    const key = create('users.repository')
 
-    expect(() => assertKeyAccess(module, key)).not.toThrow();
-  });
+    expect(() => assertKeyAccess(module, key)).not.toThrow()
+  })
 
-  it("allows a key of every module in dependsOn", () => {
-    const module = moduleOf("billing", "users", "shell", "audit");
+  it('allows a key of every module in dependsOn', () => {
+    const module = moduleOf('billing', 'users', 'shell', 'audit')
 
-    expect(() => assertKeyAccess(module, create("users.repository"))).not.toThrow();
-    expect(() => assertKeyAccess(module, create("shell.menu"))).not.toThrow();
-    expect(() => assertKeyAccess(module, create("audit.entry.written"))).not.toThrow();
-  });
+    expect(() => assertKeyAccess(module, create('users.repository'))).not.toThrow()
+    expect(() => assertKeyAccess(module, create('shell.menu'))).not.toThrow()
+    expect(() => assertKeyAccess(module, create('audit.entry.written'))).not.toThrow()
+  })
 
   it(`denies a key of a transitive dependency with ${accessDeniedCode}`, () => {
-    const module = moduleOf("app", "billing");
-    const key = create("users.repository");
+    const module = moduleOf('app', 'billing')
+    const key = create('users.repository')
 
-    const error = captureError(() => assertKeyAccess(module, key));
+    const error = captureError(() => assertKeyAccess(module, key))
 
-    expect(isKernelError(error, accessDeniedCode)).toBe(true);
-  });
+    expect(isKernelError(error, accessDeniedCode)).toBe(true)
+  })
 
   it(`denies a key of an unrelated module with ${accessDeniedCode}`, () => {
-    const module = moduleOf("billing");
-    const key = create("users.repository");
+    const module = moduleOf('billing')
+    const key = create('users.repository')
 
-    const error = captureError(() => assertKeyAccess(module, key));
+    const error = captureError(() => assertKeyAccess(module, key))
 
-    expect(isKernelError(error, accessDeniedCode)).toBe(true);
-  });
+    expect(isKernelError(error, accessDeniedCode)).toBe(true)
+  })
 
   it(`denies a key of an unrelated module to a module with other dependencies with ${accessDeniedCode}`, () => {
-    const module = moduleOf("billing", "shell", "audit");
-    const key = create("users.repository");
+    const module = moduleOf('billing', 'shell', 'audit')
+    const key = create('users.repository')
 
-    const error = captureError(() => assertKeyAccess(module, key));
+    const error = captureError(() => assertKeyAccess(module, key))
 
-    expect(isKernelError(error, accessDeniedCode)).toBe(true);
-  });
+    expect(isKernelError(error, accessDeniedCode)).toBe(true)
+  })
 
   it(`denies a key of a module that depends on the acting module with ${accessDeniedCode}`, () => {
-    const module = moduleOf("users");
-    const key = create("billing.invoice");
+    const module = moduleOf('users')
+    const key = create('billing.invoice')
 
-    const error = captureError(() => assertKeyAccess(module, key));
+    const error = captureError(() => assertKeyAccess(module, key))
 
-    expect(isKernelError(error, accessDeniedCode)).toBe(true);
-  });
+    expect(isKernelError(error, accessDeniedCode)).toBe(true)
+  })
 
   it(`denies a key whose owner only starts with a dependency id with ${accessDeniedCode}`, () => {
-    const module = moduleOf("billing", "users");
-    const key = create("users-admin.repository");
+    const module = moduleOf('billing', 'users')
+    const key = create('users-admin.repository')
 
-    const error = captureError(() => assertKeyAccess(module, key));
+    const error = captureError(() => assertKeyAccess(module, key))
 
-    expect(isKernelError(error, accessDeniedCode)).toBe(true);
-  });
+    expect(isKernelError(error, accessDeniedCode)).toBe(true)
+  })
 
-  it("puts the acting module id on the access error of a transitive dependency", () => {
-    const module = moduleOf("app", "billing");
-    const key = create("users.repository");
+  it('puts the acting module id on the access error of a transitive dependency', () => {
+    const module = moduleOf('app', 'billing')
+    const key = create('users.repository')
 
-    const error = captureError(() => assertKeyAccess(module, key));
+    const error = captureError(() => assertKeyAccess(module, key))
 
-    expect(error).toHaveProperty("moduleId", "app");
-  });
+    expect(error).toHaveProperty('moduleId', 'app')
+  })
 
-  it("puts the acting module id on the access error of an unrelated module", () => {
-    const module = moduleOf("billing");
-    const key = create("users.repository");
+  it('puts the acting module id on the access error of an unrelated module', () => {
+    const module = moduleOf('billing')
+    const key = create('users.repository')
 
-    const error = captureError(() => assertKeyAccess(module, key));
+    const error = captureError(() => assertKeyAccess(module, key))
 
-    expect(error).toHaveProperty("moduleId", "billing");
-  });
-});
+    expect(error).toHaveProperty('moduleId', 'billing')
+  })
+})

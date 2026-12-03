@@ -1,208 +1,209 @@
-import { assertType, describe, expectTypeOf, it } from "vitest";
-import { defineModule } from "./module-definition.js";
-import type { IModuleDefinition, IModuleManifest } from "./module-definition.js";
+import { assertType, describe, expectTypeOf, it } from 'vitest'
+
+import type { IModuleDefinition, IModuleManifest } from './module-definition.js'
+import { defineModule } from './module-definition.js'
 
 interface IServerContext {
-  readonly moduleId: string;
-  readonly http: { readonly route: (path: string) => void };
+  readonly moduleId: string
+  readonly http: { readonly route: (path: string) => void }
 }
 
 interface IWebContext {
-  readonly moduleId: string;
-  readonly router: { readonly navigate: (path: string) => void };
+  readonly moduleId: string
+  readonly router: { readonly navigate: (path: string) => void }
 }
 
-declare function acceptWebModule(definition: IModuleDefinition<IWebContext>): void;
+declare function acceptWebModule(definition: IModuleDefinition<IWebContext>): void
 
-describe("defineModule types", () => {
-  it("returns a module definition for the given context type", () => {
+describe('defineModule types', () => {
+  it('returns a module definition for the given context type', () => {
     const definition = defineModule<IServerContext>({
-      id: "billing",
-      version: "1.0.0",
+      id: 'billing',
+      version: '1.0.0',
       dependsOn: [],
-      register: () => {},
-    });
+      register: () => {}
+    })
 
-    expectTypeOf(definition).toEqualTypeOf<IModuleDefinition<IServerContext>>();
-  });
+    expectTypeOf(definition).toEqualTypeOf<IModuleDefinition<IServerContext>>()
+  })
 
-  it("passes the environment context type to the register hook", () => {
+  it('passes the environment context type to the register hook', () => {
     defineModule<IServerContext>({
-      id: "billing",
-      version: "1.0.0",
+      id: 'billing',
+      version: '1.0.0',
       dependsOn: [],
       register: (context) => {
-        expectTypeOf(context).toEqualTypeOf<IServerContext>();
-      },
-    });
-  });
+        expectTypeOf(context).toEqualTypeOf<IServerContext>()
+      }
+    })
+  })
 
-  it("passes the environment context type to the start hook", () => {
+  it('passes the environment context type to the start hook', () => {
     defineModule<IServerContext>({
-      id: "billing",
-      version: "1.0.0",
+      id: 'billing',
+      version: '1.0.0',
       dependsOn: [],
       register: () => {},
       start: (context) => {
-        expectTypeOf(context).toEqualTypeOf<IServerContext>();
-      },
-    });
-  });
+        expectTypeOf(context).toEqualTypeOf<IServerContext>()
+      }
+    })
+  })
 
-  it("passes the environment context type to the stop hook", () => {
+  it('passes the environment context type to the stop hook', () => {
     defineModule<IServerContext>({
-      id: "billing",
-      version: "1.0.0",
+      id: 'billing',
+      version: '1.0.0',
       dependsOn: [],
       register: () => {},
       stop: (context) => {
-        expectTypeOf(context).toEqualTypeOf<IServerContext>();
-      },
-    });
-  });
+        expectTypeOf(context).toEqualTypeOf<IServerContext>()
+      }
+    })
+  })
 
-  it("does not give hooks access to context fields outside the environment context type", () => {
+  it('does not give hooks access to context fields outside the environment context type', () => {
     defineModule<IServerContext>({
-      id: "billing",
-      version: "1.0.0",
+      id: 'billing',
+      version: '1.0.0',
       dependsOn: [],
       register: (context) => {
         // @ts-expect-error
-        context.router.navigate("/billing");
-      },
-    });
-  });
+        context.router.navigate('/billing')
+      }
+    })
+  })
 
-  it("does not accept a hook that requires a context type other than the environment one", () => {
+  it('does not accept a hook that requires a context type other than the environment one', () => {
     defineModule<IServerContext>({
-      id: "billing",
-      version: "1.0.0",
+      id: 'billing',
+      version: '1.0.0',
       dependsOn: [],
       // @ts-expect-error
       register: (context: IWebContext) => {
-        context.router.navigate("/billing");
-      },
-    });
-  });
+        context.router.navigate('/billing')
+      }
+    })
+  })
 
-  it("does not accept a module of one environment where a module of another is expected", () => {
+  it('does not accept a module of one environment where a module of another is expected', () => {
     const definition = defineModule<IServerContext>({
-      id: "billing",
-      version: "1.0.0",
+      id: 'billing',
+      version: '1.0.0',
       dependsOn: [],
       register: (context) => {
-        context.http.route("/billing");
-      },
-    });
+        context.http.route('/billing')
+      }
+    })
 
     // @ts-expect-error
-    acceptWebModule(definition);
-  });
+    acceptWebModule(definition)
+  })
 
-  it("lets an environment set its own context type through the definition type", () => {
+  it('lets an environment set its own context type through the definition type', () => {
     const definition: IModuleDefinition<IWebContext> = {
-      id: "shell",
-      version: "1.0.0",
+      id: 'shell',
+      version: '1.0.0',
       dependsOn: [],
       register: (context) => {
-        expectTypeOf(context).toEqualTypeOf<IWebContext>();
-      },
-    };
+        expectTypeOf(context).toEqualTypeOf<IWebContext>()
+      }
+    }
 
-    acceptWebModule(defineModule(definition));
-  });
+    acceptWebModule(defineModule(definition))
+  })
 
-  it("requires the register hook", () => {
+  it('requires the register hook', () => {
     // @ts-expect-error
-    defineModule<IServerContext>({ id: "billing", version: "1.0.0", dependsOn: [] });
-  });
+    defineModule<IServerContext>({ id: 'billing', version: '1.0.0', dependsOn: [] })
+  })
 
-  it("makes the start and stop hooks optional", () => {
+  it('makes the start and stop hooks optional', () => {
     assertType<IModuleDefinition<IServerContext>>(
       defineModule<IServerContext>({
-        id: "billing",
-        version: "1.0.0",
+        id: 'billing',
+        version: '1.0.0',
         dependsOn: [],
-        register: () => {},
-      }),
-    );
-  });
+        register: () => {}
+      })
+    )
+  })
 
-  it("accepts asynchronous hooks", () => {
+  it('accepts asynchronous hooks', () => {
     assertType<IModuleDefinition<IServerContext>>(
       defineModule<IServerContext>({
-        id: "billing",
-        version: "1.0.0",
+        id: 'billing',
+        version: '1.0.0',
         dependsOn: [],
         register: async () => {},
         start: async () => {},
-        stop: async () => {},
-      }),
-    );
-  });
+        stop: async () => {}
+      })
+    )
+  })
 
-  it("requires the module id", () => {
+  it('requires the module id', () => {
     // @ts-expect-error
-    defineModule<IServerContext>({ version: "1.0.0", dependsOn: [], register: () => {} });
-  });
+    defineModule<IServerContext>({ version: '1.0.0', dependsOn: [], register: () => {} })
+  })
 
-  it("requires the version", () => {
+  it('requires the version', () => {
     // @ts-expect-error
-    defineModule<IServerContext>({ id: "billing", dependsOn: [], register: () => {} });
-  });
+    defineModule<IServerContext>({ id: 'billing', dependsOn: [], register: () => {} })
+  })
 
-  it("requires the dependency list", () => {
+  it('requires the dependency list', () => {
     // @ts-expect-error
-    defineModule<IServerContext>({ id: "billing", version: "1.0.0", register: () => {} });
-  });
-});
+    defineModule<IServerContext>({ id: 'billing', version: '1.0.0', register: () => {} })
+  })
+})
 
-describe("IModuleDefinition types", () => {
-  it("is a module manifest", () => {
-    expectTypeOf<IModuleDefinition<IServerContext>>().toExtend<IModuleManifest>();
-  });
+describe('IModuleDefinition types', () => {
+  it('is a module manifest', () => {
+    expectTypeOf<IModuleDefinition<IServerContext>>().toExtend<IModuleManifest>()
+  })
 
-  it("types the manifest fields", () => {
+  it('types the manifest fields', () => {
     expectTypeOf<IModuleManifest>().toEqualTypeOf<{
-      readonly id: string;
-      readonly version: string;
-      readonly dependsOn: readonly string[];
-    }>();
-  });
+      readonly id: string
+      readonly version: string
+      readonly dependsOn: readonly string[]
+    }>()
+  })
 
-  it("does not allow the module id to be reassigned", () => {
+  it('does not allow the module id to be reassigned', () => {
     const definition = defineModule<IServerContext>({
-      id: "billing",
-      version: "1.0.0",
+      id: 'billing',
+      version: '1.0.0',
       dependsOn: [],
-      register: () => {},
-    });
+      register: () => {}
+    })
 
     // @ts-expect-error
-    definition.id = "users";
-  });
+    definition.id = 'users'
+  })
 
-  it("does not allow the dependency list to be changed", () => {
+  it('does not allow the dependency list to be changed', () => {
     const definition = defineModule<IServerContext>({
-      id: "billing",
-      version: "1.0.0",
+      id: 'billing',
+      version: '1.0.0',
       dependsOn: [],
-      register: () => {},
-    });
+      register: () => {}
+    })
 
     // @ts-expect-error
-    definition.dependsOn.push("users");
-  });
+    definition.dependsOn.push('users')
+  })
 
-  it("does not allow a hook to be replaced", () => {
+  it('does not allow a hook to be replaced', () => {
     const definition = defineModule<IServerContext>({
-      id: "billing",
-      version: "1.0.0",
+      id: 'billing',
+      version: '1.0.0',
       dependsOn: [],
-      register: () => {},
-    });
+      register: () => {}
+    })
 
     // @ts-expect-error
-    definition.register = () => {};
-  });
-});
+    definition.register = () => {}
+  })
+})

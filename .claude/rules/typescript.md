@@ -1,11 +1,11 @@
 ---
 paths:
-  - "packages/**/*.ts"
-  - "packages/**/*.tsx"
-  - "modules/**/*.ts"
-  - "modules/**/*.tsx"
-  - "apps/**/*.ts"
-  - "apps/**/*.tsx"
+  - 'packages/**/*.ts'
+  - 'packages/**/*.tsx'
+  - 'modules/**/*.ts'
+  - 'modules/**/*.tsx'
+  - 'apps/**/*.ts'
+  - 'apps/**/*.tsx'
 ---
 
 # TypeScript conventions

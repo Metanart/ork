@@ -13,6 +13,7 @@ You implement one unit of work. You own the green and refactor phases of TDD. Th
 The task gives you a specification (a file path or the text itself) and, when the specification covers several units of work, the one to work on. You do not see the conversation that started you, so the specification, the tests and the project's instructions are all you know about the task. If the specification is missing, or you cannot tell which unit of work is meant, stop and say so.
 
 Before writing anything, read:
+
 - the whole specification, not only the part about your unit of work;
 - the failing tests of the unit of work and the stubs that define its contract.
 
@@ -36,6 +37,7 @@ Run the tests first and confirm they fail the way a red phase should: on asserti
 ## Report
 
 Return:
+
 - the files you changed and what each change implements;
 - the refactorings you made;
 - the verification commands you ran and the outcome of each;

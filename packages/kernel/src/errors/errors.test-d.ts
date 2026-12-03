@@ -1,159 +1,160 @@
-import { assertType, describe, expectTypeOf, it } from "vitest";
-import { KernelError, isKernelError } from "./errors.js";
-import type { IMissingDependency, IStopFailure, TKernelErrorCode } from "./errors.js";
+import { assertType, describe, expectTypeOf, it } from 'vitest'
 
-describe("TKernelErrorCode", () => {
-  it("is the closed set of codes from the kernel error table", () => {
+import type { IMissingDependency, IStopFailure, TKernelErrorCode } from './errors.js'
+import { isKernelError, KernelError } from './errors.js'
+
+describe('TKernelErrorCode', () => {
+  it('is the closed set of codes from the kernel error table', () => {
     expectTypeOf<TKernelErrorCode>().toEqualTypeOf<
-      | "INVALID_ID"
-      | "INVALID_MANIFEST"
-      | "DUPLICATE_MODULE"
-      | "MISSING_DEPENDENCY"
-      | "DEPENDENCY_CYCLE"
-      | "KEY_NAMESPACE_MISMATCH"
-      | "SERVICE_NOT_FOUND"
-      | "DUPLICATE_SERVICE"
-      | "SERVICE_ACCESS_DENIED"
-      | "EXTENSION_POINT_NOT_FOUND"
-      | "DUPLICATE_EXTENSION_POINT"
-      | "EXTENSION_POINT_ACCESS_DENIED"
-      | "EVENT_ACCESS_DENIED"
-      | "INVALID_STATE"
-      | "LIFECYCLE_FAILED"
-      | "STOP_FAILED"
-      | "MODULE_SOURCE_FAILED"
-      | "DUPLICATE_CONTEXT_FIELD"
-    >();
-  });
+      | 'INVALID_ID'
+      | 'INVALID_MANIFEST'
+      | 'DUPLICATE_MODULE'
+      | 'MISSING_DEPENDENCY'
+      | 'DEPENDENCY_CYCLE'
+      | 'KEY_NAMESPACE_MISMATCH'
+      | 'SERVICE_NOT_FOUND'
+      | 'DUPLICATE_SERVICE'
+      | 'SERVICE_ACCESS_DENIED'
+      | 'EXTENSION_POINT_NOT_FOUND'
+      | 'DUPLICATE_EXTENSION_POINT'
+      | 'EXTENSION_POINT_ACCESS_DENIED'
+      | 'EVENT_ACCESS_DENIED'
+      | 'INVALID_STATE'
+      | 'LIFECYCLE_FAILED'
+      | 'STOP_FAILED'
+      | 'MODULE_SOURCE_FAILED'
+      | 'DUPLICATE_CONTEXT_FIELD'
+    >()
+  })
 
-  it("does not accept an unknown code", () => {
+  it('does not accept an unknown code', () => {
     // @ts-expect-error
-    assertType<TKernelErrorCode>("UNKNOWN_CODE");
-  });
-});
+    assertType<TKernelErrorCode>('UNKNOWN_CODE')
+  })
+})
 
-describe("KernelError types", () => {
-  it("does not compile with an unknown code", () => {
+describe('KernelError types', () => {
+  it('does not compile with an unknown code', () => {
     // @ts-expect-error
-    new KernelError("UNKNOWN_CODE", { message: "unknown" });
-  });
+    new KernelError('UNKNOWN_CODE', { message: 'unknown' })
+  })
 
-  it("infers the code type from the constructor argument", () => {
-    const error = new KernelError("INVALID_ID", { message: "invalid id" });
+  it('infers the code type from the constructor argument', () => {
+    const error = new KernelError('INVALID_ID', { message: 'invalid id' })
 
-    expectTypeOf(error.code).toEqualTypeOf<"INVALID_ID">();
-  });
+    expectTypeOf(error.code).toEqualTypeOf<'INVALID_ID'>()
+  })
 
-  it("types the module id as an optional string", () => {
-    const error = new KernelError("INVALID_ID", { message: "invalid id" });
+  it('types the module id as an optional string', () => {
+    const error = new KernelError('INVALID_ID', { message: 'invalid id' })
 
-    expectTypeOf(error.moduleId).toEqualTypeOf<string | undefined>();
-  });
+    expectTypeOf(error.moduleId).toEqualTypeOf<string | undefined>()
+  })
 
-  it("requires a message", () => {
+  it('requires a message', () => {
     // @ts-expect-error
-    new KernelError("INVALID_ID", { moduleId: "users" });
-  });
+    new KernelError('INVALID_ID', { moduleId: 'users' })
+  })
 
-  it("types the cycle path of a DEPENDENCY_CYCLE error", () => {
-    const error = new KernelError("DEPENDENCY_CYCLE", {
-      message: "dependency cycle",
-      details: { cyclePath: ["a", "b", "a"] },
-    });
+  it('types the cycle path of a DEPENDENCY_CYCLE error', () => {
+    const error = new KernelError('DEPENDENCY_CYCLE', {
+      message: 'dependency cycle',
+      details: { cyclePath: ['a', 'b', 'a'] }
+    })
 
-    expectTypeOf(error.details.cyclePath).toEqualTypeOf<readonly string[]>();
-  });
+    expectTypeOf(error.details.cyclePath).toEqualTypeOf<readonly string[]>()
+  })
 
-  it("types the missing dependencies of a MISSING_DEPENDENCY error", () => {
-    const error = new KernelError("MISSING_DEPENDENCY", {
-      message: "missing dependencies",
-      details: { missingDependencies: [{ moduleId: "billing", dependencyId: "users" }] },
-    });
+  it('types the missing dependencies of a MISSING_DEPENDENCY error', () => {
+    const error = new KernelError('MISSING_DEPENDENCY', {
+      message: 'missing dependencies',
+      details: { missingDependencies: [{ moduleId: 'billing', dependencyId: 'users' }] }
+    })
 
-    expectTypeOf(error.details.missingDependencies).toEqualTypeOf<readonly IMissingDependency[]>();
+    expectTypeOf(error.details.missingDependencies).toEqualTypeOf<readonly IMissingDependency[]>()
     expectTypeOf<IMissingDependency>().toEqualTypeOf<{
-      readonly moduleId: string;
-      readonly dependencyId: string;
-    }>();
-  });
+      readonly moduleId: string
+      readonly dependencyId: string
+    }>()
+  })
 
-  it("types the failures of a STOP_FAILED error", () => {
-    const error = new KernelError("STOP_FAILED", {
-      message: "stop failed",
-      details: { failures: [{ moduleId: "billing", cause: new Error("boom") }] },
-    });
+  it('types the failures of a STOP_FAILED error', () => {
+    const error = new KernelError('STOP_FAILED', {
+      message: 'stop failed',
+      details: { failures: [{ moduleId: 'billing', cause: new Error('boom') }] }
+    })
 
-    expectTypeOf(error.details.failures).toEqualTypeOf<readonly IStopFailure[]>();
+    expectTypeOf(error.details.failures).toEqualTypeOf<readonly IStopFailure[]>()
     expectTypeOf<IStopFailure>().toEqualTypeOf<{
-      readonly moduleId: string;
-      readonly cause: unknown;
-    }>();
-  });
+      readonly moduleId: string
+      readonly cause: unknown
+    }>()
+  })
 
-  it("types the rollback failures of a LIFECYCLE_FAILED error", () => {
-    const error = new KernelError("LIFECYCLE_FAILED", {
-      message: "start of app failed",
-      moduleId: "app",
-      details: { failures: [{ moduleId: "billing", cause: new Error("boom") }] },
-    });
+  it('types the rollback failures of a LIFECYCLE_FAILED error', () => {
+    const error = new KernelError('LIFECYCLE_FAILED', {
+      message: 'start of app failed',
+      moduleId: 'app',
+      details: { failures: [{ moduleId: 'billing', cause: new Error('boom') }] }
+    })
 
-    expectTypeOf(error.details.failures).toEqualTypeOf<readonly IStopFailure[]>();
-  });
+    expectTypeOf(error.details.failures).toEqualTypeOf<readonly IStopFailure[]>()
+  })
 
-  it("requires the rollback failures for a LIFECYCLE_FAILED error", () => {
+  it('requires the rollback failures for a LIFECYCLE_FAILED error', () => {
     // @ts-expect-error
-    new KernelError("LIFECYCLE_FAILED", { message: "start of app failed", moduleId: "app" });
-  });
+    new KernelError('LIFECYCLE_FAILED', { message: 'start of app failed', moduleId: 'app' })
+  })
 
-  it("has no details for a code without extra data", () => {
-    const error = new KernelError("INVALID_STATE", { message: "invalid state" });
+  it('has no details for a code without extra data', () => {
+    const error = new KernelError('INVALID_STATE', { message: 'invalid state' })
 
-    expectTypeOf(error.details).toEqualTypeOf<undefined>();
-  });
+    expectTypeOf(error.details).toEqualTypeOf<undefined>()
+  })
 
-  it("requires details for a code with extra data", () => {
+  it('requires details for a code with extra data', () => {
     // @ts-expect-error
-    new KernelError("DEPENDENCY_CYCLE", { message: "dependency cycle" });
-  });
+    new KernelError('DEPENDENCY_CYCLE', { message: 'dependency cycle' })
+  })
 
-  it("rejects details that belong to another code", () => {
-    new KernelError("DEPENDENCY_CYCLE", {
-      message: "dependency cycle",
+  it('rejects details that belong to another code', () => {
+    new KernelError('DEPENDENCY_CYCLE', {
+      message: 'dependency cycle',
       // @ts-expect-error
-      details: { failures: [] },
-    });
-  });
+      details: { failures: [] }
+    })
+  })
 
-  it("rejects details for a code without extra data", () => {
-    new KernelError("INVALID_STATE", {
-      message: "invalid state",
+  it('rejects details for a code without extra data', () => {
+    new KernelError('INVALID_STATE', {
+      message: 'invalid state',
       // @ts-expect-error
-      details: { cyclePath: ["a", "a"] },
-    });
-  });
+      details: { cyclePath: ['a', 'a'] }
+    })
+  })
 
-  it("is assignable to Error", () => {
-    const error = new KernelError("INVALID_ID", { message: "invalid id" });
+  it('is assignable to Error', () => {
+    const error = new KernelError('INVALID_ID', { message: 'invalid id' })
 
-    expectTypeOf(error).toExtend<Error>();
-  });
-});
+    expectTypeOf(error).toExtend<Error>()
+  })
+})
 
-describe("isKernelError types", () => {
-  it("does not compile with an unknown code", () => {
-    const error: unknown = new Error("boom");
+describe('isKernelError types', () => {
+  it('does not compile with an unknown code', () => {
+    const error: unknown = new Error('boom')
 
     // @ts-expect-error
-    isKernelError(error, "UNKNOWN_CODE");
-  });
+    isKernelError(error, 'UNKNOWN_CODE')
+  })
 
-  it("narrows an unknown value to a kernel error with the given code", () => {
-    const error: unknown = new Error("boom");
+  it('narrows an unknown value to a kernel error with the given code', () => {
+    const error: unknown = new Error('boom')
 
-    if (isKernelError(error, "DEPENDENCY_CYCLE")) {
-      expectTypeOf(error).toEqualTypeOf<KernelError<"DEPENDENCY_CYCLE">>();
-      expectTypeOf(error.code).toEqualTypeOf<"DEPENDENCY_CYCLE">();
-      expectTypeOf(error.details.cyclePath).toEqualTypeOf<readonly string[]>();
+    if (isKernelError(error, 'DEPENDENCY_CYCLE')) {
+      expectTypeOf(error).toEqualTypeOf<KernelError<'DEPENDENCY_CYCLE'>>()
+      expectTypeOf(error.code).toEqualTypeOf<'DEPENDENCY_CYCLE'>()
+      expectTypeOf(error.details.cyclePath).toEqualTypeOf<readonly string[]>()
     }
-  });
-});
+  })
+})

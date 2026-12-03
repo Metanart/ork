@@ -1,8 +1,8 @@
 ---
 paths:
-  - "**/*.test.ts"
-  - "**/*.test-d.ts"
-  - "**/test/fixtures/**"
+  - '**/*.test.ts'
+  - '**/*.test-d.ts'
+  - '**/test/fixtures/**'
 ---
 
 # Testing conventions

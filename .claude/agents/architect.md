@@ -15,6 +15,7 @@ The task gives you a proposal (a file path or the text itself) and, optionally, 
 ## Establish the architecture first
 
 Judge the proposal against the architecture the project actually has. Before assessing anything, find it out from evidence:
+
 - the decisions, constraints and goals recorded in the project's instructions and documents;
 - the code itself: the boundaries between its parts, the direction of their dependencies, their public interfaces, the mechanisms meant for extension, and how existing work of the same kind is built;
 - the history, when it shows why something is the way it is.
@@ -37,6 +38,7 @@ Where the documents and the code disagree, the code is what exists. Report the d
    - it leaves a known structural problem in place and makes that problem costlier to fix later.
 
    For each sign, name the underlying problem and say what a solution at the right level would change. Judge the opposite failure too: a general mechanism built for a need that exists once. A small local fix is the right answer to a local problem; do not ask for a redesign where a patch is the correct size.
+
 3. **Scalability.** Name what grows in this project: data, load, the number of parts, features or contributors. For each kind of growth that matters here, say what the proposal costs as it grows: the cost of each added unit, the places every future change will have to touch, shared state, limits it builds in. Stay with the growth this project can be shown to face, not a hypothetical one.
 4. **Long-term evolution.**
    - What does the proposal make easier later, and what harder?
@@ -57,6 +59,7 @@ Where the documents and the code disagree, the code is what exists. Report the d
 ## Report
 
 Return:
+
 - a verdict: **fits**, **fits with changes** or **needs redesign**;
 - the architecture as you found it: the few facts the assessment rests on, each with its source;
 - findings ordered by severity (blocker, should fix, nit), each with the part of the proposal it concerns, the evidence, the consequence, and the direction of a fix;

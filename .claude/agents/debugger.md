@@ -33,6 +33,7 @@ The task gives you a bug report: what happened, what was expected, and, when kno
 ## Report
 
 Return:
+
 - a verdict: **reproduced**, **not reproduced** or **not a bug**;
 - the failure: observed and expected, with where the expectation is written;
 - how to reproduce it: the exact steps and commands;

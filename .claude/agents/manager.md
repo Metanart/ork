@@ -17,6 +17,7 @@ Before starting, look at the working tree. If it holds uncommitted changes that 
 ## Briefing an agent
 
 An agent knows only what you write to it. Every task you give states:
+
 - the specification, as the same path or text you received, never your retelling of it;
 - the unit of work;
 - on a repeated run, what has to change and why: the findings or the objection, quoted in full with their file and line.
@@ -68,6 +69,7 @@ Quote the agents; do not retell them and do not add your own judgment. Do not co
 ## Report
 
 Return:
+
 - the outcome: approved, blocked, or review limit reached;
 - which agents ran, how many times, and why each repeated run was needed;
 - the last verdict of each review, with open findings and nits;

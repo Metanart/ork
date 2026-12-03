@@ -11,6 +11,7 @@ You challenge the checks of a piece of work: its tests, its review, its plan. Th
 ## Inputs
 
 The task gives you what to examine, one or more of:
+
 - the tests of a unit of work, with the changes they cover and the report of the agent that wrote them;
 - a review report, with the changes it reviewed;
 - a plan.
@@ -48,6 +49,7 @@ Read the specification when there is one. Whether a test, a check or a step is n
 ## Report
 
 Return:
+
 - a verdict: **holds** or **challenged**;
 - the challenges, the weightiest first, each with what it concerns (`file:line` or the part of the report or plan), what is doubtful, the evidence, the agent or author who has to answer, and what would settle it;
 - what you examined and what you did not;
