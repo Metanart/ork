@@ -351,9 +351,12 @@ The scoped access of a module takes the acting module as id and `dependsOn`, lik
 
 Tests use modules from the call journal.
 
+The kernel is created from a static list of module definitions; K10 replaces it with a module source. Until K11 lets the host set them, the kernel uses the console logger (K15) and no context extension. The kernel factory is exported from the package.
+
 **Tests first:**
 - **Happy path:**
   - a new kernel is in the "created" state;
+  - each hook receives the module context of its module (K8);
   - start: all `register` calls run in topological order before the first `start`, then all `start` calls in the same order; the state is "running";
   - asynchronous hooks run strictly one after another.
 - **Stopping:**
@@ -363,7 +366,7 @@ Tests use modules from the call journal.
 - **Hook failures:**
   - a `register` failure of module X → no `start` is called, the state is "failed", `LIFECYCLE_FAILED` with id X and the original cause;
   - a `start` failure of module N → previously started modules are stopped in reverse order, `stop` of module N is not called, the state is "failed", `LIFECYCLE_FAILED`;
-  - if the rollback also fails, its errors are attached to the error.
+  - if the rollback also fails, its failures are attached to `LIFECYCLE_FAILED` as typed details: a list of module ids and causes, like the one of `STOP_FAILED`.
 - **Stop errors:** errors in `stop` do not prevent stopping the remaining modules, `STOP_FAILED` with the list of modules is thrown, the state is "stopped".
 - **Invalid state** — `INVALID_STATE`:
   - a repeated `start`;
@@ -371,6 +374,7 @@ Tests use modules from the call journal.
   - `stop` before `start`;
   - `start` after stopping.
 - **State rules in integration:**
+  - in its `register` hook a module gets the services its dependencies provided in their `register` hooks, even when the modules were passed in another order;
   - a service cannot be provided from `start`;
   - contributions cannot be read during registering and are frozen after it;
   - contributions come in module order, then in contribution order within a module, even when modules were passed in another order;
@@ -394,6 +398,7 @@ Tests use modules from the call journal.
   - provide kernel services;
   - declare kernel extension points;
   - set the logger and the context extension function.
+- **Context extension failure:** if the context extension throws for module X, the start fails as a `register` failure of X: `LIFECYCLE_FAILED` with id X and the original cause, the state is "failed".
 - **After registering:**
   - the host reads any service and the contributions of any extension point without dependency checks;
   - the host publishes kernel events.
