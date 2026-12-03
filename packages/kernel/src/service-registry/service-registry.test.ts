@@ -472,6 +472,34 @@ describe("createServiceRegistry", () => {
       expectKernelError(error, "DUPLICATE_SERVICE");
     });
 
+    it("lets the host provide a kernel service in the created state", () => {
+      const stateHolder = createKernelStateHolder();
+      const registry = createServiceRegistry({ stateHolder });
+      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const key = createServiceKey<IClock>("kernel.clock");
+      const clock = createClock();
+
+      registry.provideKernelService(key, clock);
+      stateHolder.transitionTo("registering");
+
+      expect(usersServices.get(key)).toBe(clock);
+    });
+
+    it.each<TKernelState>(["starting", "running", "stopping", "stopped", "failed"])(
+      "rejects the host providing a kernel service in the %s state with INVALID_STATE",
+      (state) => {
+        const stateHolder = createKernelStateHolder();
+        moveStateHolderTo(stateHolder, state);
+        const registry = createServiceRegistry({ stateHolder });
+        const key = createServiceKey<IClock>("kernel.clock");
+
+        const error = captureError(() => registry.provideKernelService(key, createClock()));
+
+        expectKernelError(error, "INVALID_STATE");
+        expect(error.moduleId).toBeUndefined();
+      },
+    );
+
     it("rejects getting a kernel service the host has not provided with SERVICE_NOT_FOUND", () => {
       const { registry } = createRegisteringRegistry();
       const usersServices = registry.createModuleServices(moduleOf("users"));

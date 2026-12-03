@@ -1,6 +1,10 @@
 import { KernelError } from "../errors/errors.js";
 import type { IKernelStateHolder } from "../kernel-state/kernel-state.js";
-import { assertKeyAccess, assertKeyOwnership } from "../key-access/key-access.js";
+import {
+  assertHostKeyOwnership,
+  assertKeyAccess,
+  assertKeyOwnership,
+} from "../key-access/key-access.js";
 import type { IActingModule } from "../key-access/key-access.js";
 import type { IServiceKey } from "../keys/keys.js";
 
@@ -67,11 +71,8 @@ export function createServiceRegistry(options: IServiceRegistryOptions): IServic
 
   return Object.freeze({
     provideKernelService: <GService>(key: IServiceKey<GService>, service: GService): void => {
-      if (!key.isKernel) {
-        throw new KernelError("KEY_NAMESPACE_MISMATCH", {
-          message: `The host cannot provide the service "${key.id}" of a module`,
-        });
-      }
+      stateHolder.assertActionAllowed("provide-kernel-service");
+      assertHostKeyOwnership(key);
       storeService(key, service, undefined);
     },
     createModuleServices,
