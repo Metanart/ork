@@ -1,9 +1,9 @@
 name: Auto-assign PR author
 
-# pull_request_target so PRs from forks also get a write token.
-# Safe here: the job never checks out or runs code from the PR.
+# Plain pull_request: GitHub blocks pull_request_target on public repos by default.
+# Fork PRs only get a read-only token here, so they are skipped.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened]
 
 permissions:
@@ -11,7 +11,9 @@ permissions:
 
 jobs:
   assign:
-    if: github.event.pull_request.user.type != 'Bot'
+    if: >-
+      github.event.pull_request.user.type != 'Bot' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
