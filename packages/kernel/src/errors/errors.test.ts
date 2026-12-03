@@ -375,6 +375,13 @@ describe('isKernelError across copies of the package', () => {
     expect(secondCopy.isKernelError(error, 'SERVICE_NOT_FOUND')).toBe(true)
   })
 
+  it('recognizes an error that carries the mark every version of the package shares', () => {
+    const error = Object.assign(new Error('service not found'), { code: 'SERVICE_NOT_FOUND' })
+    Object.defineProperty(error, Symbol.for('@metanart/kernel.KernelError'), { value: true })
+
+    expect(isKernelError(error, 'SERVICE_NOT_FOUND')).toBe(true)
+  })
+
   it('returns false for a plain object with the fields of a kernel error', () => {
     const value = {
       name: 'KernelError',
