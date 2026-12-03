@@ -12,6 +12,7 @@ The server kernel (`@ork/server-kernel`) and the web kernel (`@ork/web-kernel`) 
 - **Own service registry** with typed keys, no DI libraries or decorators.
 - **Modules are connected at build time**, Module Federation is not used. The kernel does not know where a module came from, so runtime module loading can be added later without changing the kernel or the modules.
 - **No runtime dependencies**, no Node or DOM APIs: the package works the same on the server, in the browser and in both Electron processes.
+- **Language target ES2022**: supported by Node 24, the Chromium inside Electron and modern browsers.
 - **API reference point** — the Backstage backend system: typed service references, explicit dependencies, extension points.
 
 ## Scope
@@ -132,6 +133,7 @@ Every kernel error has a code, a module id (where applicable) and the original c
 - All stories K0–K12 are done.
 - `pnpm build`, `pnpm typecheck` and `pnpm test` pass from the repository root, the coverage threshold is met.
 - `@ork/kernel` has no runtime dependencies. Its sources compile without Node and DOM types.
+- The end-to-end scenario passes both in Node and in a real browser.
 - The public API is pinned by a test and described in `packages/kernel/README.md`.
 
 ## Stories
@@ -159,7 +161,7 @@ Order: K0 → K1 → K2 → K3 → K4 → (K5, K6, K7 — in any order) → K8 �
   - `"type": "module"`, the `exports` field points to `dist` together with types, the `files` field;
   - Vitest configuration with typecheck and the coverage threshold.
 - Two TypeScript configurations for the kernel:
-  - for sources — only the ES standard library, no DOM, and an empty `types` list, so any use of Node or DOM APIs fails to compile;
+  - for sources — `target` ES2022, only the ES2022 standard library, no DOM, and an empty `types` list, so any use of Node or DOM APIs, or of library APIs newer than ES2022, fails to compile;
   - for tests — with Vitest types.
 
 **Done when:**
@@ -381,9 +383,12 @@ Tests use modules from the call journal.
   - publishing and receiving events;
   - reading the menu;
   - stop.
+- **Browser run:** the end-to-end scenario also runs in Vitest browser mode in a headless browser.
 - **Public API:** a test compares the package's export list with the approved one, so nothing extra leaks out by accident.
 
-**Work:** `packages/kernel/README.md` with the kernel concepts and rules, without code examples.
+**Work:**
+- Vitest browser mode with a headless browser provider for the end-to-end scenario; the provider is a dev dependency only.
+- `packages/kernel/README.md` with the kernel concepts and rules, without code examples.
 
 **Done when:** the conditions of "Epic definition of done" are met.
 
