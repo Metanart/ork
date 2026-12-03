@@ -1,0 +1,30 @@
+{
+  "name": "@ork/browser-testing",
+  "version": "0.0.0",
+  "private": true,
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@playwright/test": "^1.65.2",
+    "dotenv": "^18.0.10",
+    "playwright": "^1.65.2"
+  },
+  "devDependencies": {
+    "@ork/tsconfig": "workspace:*",
+    "@types/node": "^26.6.11"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "e2e": "playwright test"
+  }
+}

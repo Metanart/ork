@@ -1,0 +1,10 @@
+{
+  "extends": "@ork/tsconfig/base.json",
+  "compilerOptions": {
+    "lib": ["es2022", "dom"],
+    "types": ["node"],
+    "composite": false,
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts", "playwright.config.ts"]
+}

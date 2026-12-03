@@ -8,6 +8,7 @@ import { createConsoleLogger } from '../logger/logger.js'
 import type { IModuleContext } from '../module-context/module-context.js'
 import { createModuleContext } from '../module-context/module-context.js'
 import type { IModuleDefinition } from '../module-definition/module-definition.js'
+import { assertManifest } from '../module-definition/module-definition.js'
 import { resolveModuleOrder } from '../resolution/resolution.js'
 import { createServiceRegistry } from '../service-registry/service-registry.js'
 
@@ -35,6 +36,9 @@ export function createKernel(options: IKernelOptions): IKernel {
   let contextsByDefinition: TContextsByDefinition = new Map()
 
   function createContextsByDefinition(): TContextsByDefinition {
+    for (const definition of modules) {
+      assertManifest(definition)
+    }
     return new Map(
       resolveModuleOrder(modules).map((definition) => [
         definition,
@@ -79,6 +83,16 @@ export function createKernel(options: IKernelOptions): IKernel {
     return failures
   }
 
+  function unsubscribeUnstartedModuleHandlers(
+    startedContextsByDefinition: TContextsByDefinition
+  ): void {
+    for (const definition of contextsByDefinition.keys()) {
+      if (!startedContextsByDefinition.has(definition)) {
+        eventBus.unsubscribeModuleHandlers(definition.id)
+      }
+    }
+  }
+
   async function registerModules(): Promise<void> {
     for (const [definition, context] of contextsByDefinition) {
       try {
@@ -95,6 +109,7 @@ export function createKernel(options: IKernelOptions): IKernel {
       try {
         await definition.start?.(context)
       } catch (cause) {
+        unsubscribeUnstartedModuleHandlers(startedContextsByDefinition)
         const failures = await stopModules(startedContextsByDefinition)
         throw createLifecycleError('start', definition, cause, failures)
       }
