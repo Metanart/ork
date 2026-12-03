@@ -1,394 +1,394 @@
-# Эпик: `@ork/kernel` — микроядро
+# Epic: `@ork/kernel` — microkernel
 
-## Цель
+## Goal
 
-Написать `@ork/kernel` — общее микроядро ork. Оно отвечает за три вещи: принять модули, определить порядок их запуска и организовать их взаимодействие. Бизнес-логики в ядре нет: она живёт в модулях.
+Build `@ork/kernel`, the shared microkernel of ork. It does three things: accepts modules, determines their start order and organizes how they interact. The kernel contains no business logic: that lives in modules.
 
-Серверное ядро (`@ork/server-kernel`) и клиентское (`@ork/web-kernel`) строятся поверх этого пакета и добавляют в контекст модуля то, что есть только в их окружении. Работа ведётся по TDD: тест пишется раньше кода.
+The server kernel (`@ork/server-kernel`) and the web kernel (`@ork/web-kernel`) are built on top of this package and add to the module context whatever exists only in their environment. The work follows TDD: tests are written before code.
 
-## Принятые решения
+## Decisions
 
-- **Микроядро.** Ядро только подключает модули и организует их работу.
-- **Свой реестр сервисов** с типизированными ключами, без DI-библиотек и декораторов.
-- **Модули подключаются при сборке**, Module Federation не используется. Ядро не знает, откуда пришёл модуль, поэтому загрузку модулей во время работы можно добавить позже, не меняя ядро и модули.
-- **Нет зависимостей во время работы**, нет API Node и DOM: пакет одинаково работает на сервере, в браузере и в обоих процессах Electron.
-- **Ориентир для API** — backend system Backstage: типизированные ссылки на сервисы, явные зависимости, точки расширения.
+- **Microkernel.** The kernel only connects modules and organizes their work.
+- **Own service registry** with typed keys, no DI libraries or decorators.
+- **Modules are connected at build time**, Module Federation is not used. The kernel does not know where a module came from, so runtime module loading can be added later without changing the kernel or the modules.
+- **No runtime dependencies**, no Node or DOM APIs: the package works the same on the server, in the browser and in both Electron processes.
+- **API reference point** — the Backstage backend system: typed service references, explicit dependencies, extension points.
 
-## Границы эпика
+## Scope
 
-**Входит:**
-- манифест и определение модуля;
-- разбор списка модулей;
-- жизненный цикл;
-- реестр сервисов;
-- точки расширения;
-- шина событий;
-- контекст модуля и логгер;
-- источник модулей;
-- API для приложения;
-- ошибки ядра.
+**In scope:**
+- module manifest and module definition;
+- module list resolution;
+- lifecycle;
+- service registry;
+- extension points;
+- event bus;
+- module context and logger;
+- module source;
+- host API;
+- kernel errors.
 
-**Не входит:**
-- конфигурация, реализация логирования, HTTP, база данных, React, проверка данных схемами;
-- загрузка модулей во время работы и проверка совместимости версий;
-- горячая перезагрузка, таймауты хуков, несколько экземпляров одного модуля;
-- `@ork/contracts`, `@ork/api`, `@ork/database`, `@ork/server-kernel`, `@ork/web-kernel` — у них свои эпики.
+**Out of scope:**
+- configuration, logging implementation, HTTP, database, React, schema validation;
+- runtime module loading and module version compatibility checks;
+- hot reload, hook timeouts, multiple instances of one module;
+- `@ork/contracts`, `@ork/api`, `@ork/database`, `@ork/server-kernel`, `@ork/web-kernel` — they have their own epics.
 
-## Правила ядра
+## Kernel rules
 
-Это сводка правил, которые проверяют истории ниже. Если история и сводка расходятся, правильна сводка; историю нужно поправить.
+This is a summary of the rules that the stories below verify. If a story and the summary disagree, the summary is correct and the story must be fixed.
 
-### Модули
+### Modules
 
-- **id модуля:** строчная латиница, цифры и дефисы, начинается с буквы, без двойных дефисов и дефиса в конце. id `kernel` зарезервирован.
-- **Манифест:** id, версия (непустая строка), `dependsOn` — список id. Модуль не может зависеть от себя, повторы в `dependsOn` запрещены.
-- **Определение модуля:** манифест и хуки `register` (обязательный), `start` и `stop` (необязательные). Хуки могут быть асинхронными.
-- **Контекст хуков** обобщён: базовую часть даёт ядро, а дополнительные поля добавляет окружение (серверное или клиентское ядро).
+- **Module id:** lowercase Latin letters, digits and hyphens, starts with a letter, no double hyphens and no trailing hyphen. The id `kernel` is reserved.
+- **Manifest:** id, version (non-empty string), `dependsOn` — a list of ids. A module cannot depend on itself, duplicates in `dependsOn` are forbidden.
+- **Module definition:** the manifest plus hooks `register` (required), `start` and `stop` (optional). Hooks may be asynchronous.
+- **Hook context** is generic: the kernel provides the base part, and the environment (server or web kernel) adds extra fields.
 
-### Ключи
+### Keys
 
-- **Виды ключей:** сервис, точка расширения, событие. Каждый ключ — типизированный неизменяемый объект с id.
-- **Формат id ключа:** `<id владельца>.<имя>`. Владелец определяется по префиксу. Ключи с префиксом `kernel.` принадлежат ядру, их объявляет приложение.
-- **Совпадение пространства имён.** Объявлять ключ, публиковать по нему сервис и публиковать событие может только владелец.
+- **Key kinds:** service, extension point, event. Each key is a typed immutable object with an id.
+- **Key id format:** `<owner id>.<name>`. The owner is derived from the prefix. Keys with the `kernel.` prefix belong to the kernel and are declared by the host.
+- **Namespace ownership.** Only the owner may declare a key, provide a service under it or publish an event with it.
 
-### Доступ
+### Access
 
-- **Модуль может пользоваться ключом**, если его владелец — ядро, сам модуль или модуль из его `dependsOn`.
-- **Транзитивные зависимости доступа не дают:** если A зависит от B, а B от C, A не может обращаться к ключам C.
+- **A module may use a key** if its owner is the kernel, the module itself or a module from its `dependsOn`.
+- **Transitive dependencies grant no access:** if A depends on B and B depends on C, A cannot use C's keys.
 
-### Фазы
+### Phases
 
-- **Состояния ядра:** создано → регистрация → запуск → работает → остановка → остановлено, плюс «сбой».
-- **Экземпляр ядра одноразовый:** после остановки или сбоя повторно его не запустить.
-- **Сервисы:**
-  - публикуются только в фазе регистрации;
-  - во время регистрации можно получить сервис модуля, который уже зарегистрирован.
-- **Точки расширения:**
-  - объявляются и пополняются вкладами только в фазе регистрации;
-  - читаются только после неё;
-  - после фазы регистрации список вкладов заморожен.
-- **События:**
-  - подписка — в фазах регистрации и запуска;
-  - публикация — начиная с фазы запуска.
+- **Kernel states:** created → registering → starting → running → stopping → stopped, plus "failed".
+- **A kernel instance is single-use:** after stopping or failing it cannot be started again.
+- **Services:**
+  - are provided only during the registering phase;
+  - during registering, a service can be obtained only from a module that has already registered.
+- **Extension points:**
+  - are declared and receive contributions only during the registering phase;
+  - are read only after it;
+  - their contribution lists are frozen once the registering phase ends.
+- **Events:**
+  - subscribing — during the registering and starting phases;
+  - publishing — from the starting phase on.
 
-### Порядок
+### Order
 
-- **Порядок модулей** — топологический по `dependsOn`. При равенстве модули идут в том порядке, в котором их передали, поэтому результат детерминирован.
-- **Запуск:** сначала `register` всех модулей, затем `start` всех модулей, оба раза в этом порядке.
-- **Остановка:** `stop` вызывается в обратном порядке и только для запущенных модулей.
-- **Вклады в точку расширения** упорядочены сначала по порядку модулей, затем по порядку добавления внутри модуля.
-- **Подписчики события** вызываются в порядке подписки.
+- **Module order** is topological by `dependsOn`. Ties keep the order in which modules were passed in, so the result is deterministic.
+- **Start:** first `register` of all modules, then `start` of all modules, both in this order.
+- **Stop:** `stop` is called in reverse order and only for started modules.
+- **Contributions to an extension point** are ordered by module order first, then by contribution order within a module.
+- **Event subscribers** are called in subscription order.
 
-### Ошибки и события
+### Errors and events
 
-- **Сбой в `register`** — запуск прерывается, ни один модуль не запускается, ядро переходит в «сбой».
-- **Сбой в `start` модуля N** — уже запущенные модули останавливаются в обратном порядке, ядро переходит в «сбой».
-- **Ошибки в `stop`** — остановка остальных модулей продолжается, ошибки собираются в одну общую.
-- **Публикация события** завершается, когда отработали все обработчики.
-- **Ошибка обработчика события** уходит в логгер и не влияет ни на издателя, ни на других подписчиков.
-- **При остановке модуля** все его подписки снимаются автоматически.
+- **A `register` failure** aborts the start: no module is started, the kernel goes to "failed".
+- **A `start` failure of module N** — already started modules are stopped in reverse order, the kernel goes to "failed".
+- **Errors in `stop`** — the remaining modules are still stopped, the errors are collected into one aggregate error.
+- **Publishing an event** completes when all handlers have finished.
+- **An event handler error** goes to the logger and affects neither the publisher nor other subscribers.
+- **When a module stops**, all its subscriptions are removed automatically.
 
-### Коды ошибок
+### Error codes
 
-У каждой ошибки ядра есть код, id модуля (если применимо) и исходная причина.
+Every kernel error has a code, a module id (where applicable) and the original cause.
 
-| Код | Когда |
+| Code | When |
 |---|---|
-| `INVALID_ID` | неверный формат id модуля или ключа, использован зарезервированный id |
-| `INVALID_MANIFEST` | модуль зависит от себя, повторы в `dependsOn`, пустая версия |
-| `DUPLICATE_MODULE` | два модуля с одним id |
-| `MISSING_DEPENDENCY` | зависимости нет в списке модулей; ошибка перечисляет все отсутствующие зависимости |
-| `DEPENDENCY_CYCLE` | цикл зависимостей; ошибка содержит путь цикла |
-| `KEY_NAMESPACE_MISMATCH` | действие с ключом, которым модуль не владеет |
-| `SERVICE_NOT_FOUND` | сервис не опубликован |
-| `DUPLICATE_SERVICE` | повторная публикация сервиса по тому же ключу |
-| `SERVICE_ACCESS_DENIED` | владельца сервиса нет в зависимостях модуля |
-| `EXTENSION_POINT_NOT_FOUND` | точка расширения не объявлена |
-| `DUPLICATE_EXTENSION_POINT` | повторное объявление точки расширения |
-| `EXTENSION_ACCESS_DENIED` | вклад в точку, владельца которой нет в зависимостях модуля |
-| `EVENT_ACCESS_DENIED` | подписка на событие, владельца которого нет в зависимостях модуля |
-| `INVALID_STATE` | действие в неподходящей фазе: публикация сервиса вне регистрации, повторный `start` и т.п. |
-| `LIFECYCLE_FAILED` | сбой хука `register` или `start`; содержит id модуля и причину |
-| `STOP_FAILED` | ошибки при остановке; содержит список модулей и причин |
-| `MODULE_SOURCE_FAILED` | источник модулей не смог отдать список |
+| `INVALID_ID` | invalid module or key id format, a reserved id is used |
+| `INVALID_MANIFEST` | a module depends on itself, duplicates in `dependsOn`, empty version |
+| `DUPLICATE_MODULE` | two modules with the same id |
+| `MISSING_DEPENDENCY` | a dependency is missing from the module list; the error lists all missing dependencies |
+| `DEPENDENCY_CYCLE` | a dependency cycle; the error contains the cycle path |
+| `KEY_NAMESPACE_MISMATCH` | an action with a key the module does not own |
+| `SERVICE_NOT_FOUND` | the service has not been provided |
+| `DUPLICATE_SERVICE` | a service is provided twice under the same key |
+| `SERVICE_ACCESS_DENIED` | the service owner is not among the module's dependencies |
+| `EXTENSION_POINT_NOT_FOUND` | the extension point has not been declared |
+| `DUPLICATE_EXTENSION_POINT` | an extension point is declared twice |
+| `EXTENSION_ACCESS_DENIED` | a contribution to a point whose owner is not among the module's dependencies |
+| `EVENT_ACCESS_DENIED` | a subscription to an event whose owner is not among the module's dependencies |
+| `INVALID_STATE` | an action in the wrong phase: providing a service outside registering, a repeated `start`, etc. |
+| `LIFECYCLE_FAILED` | a `register` or `start` hook failed; contains the module id and the cause |
+| `STOP_FAILED` | errors during stopping; contains a list of modules and causes |
+| `MODULE_SOURCE_FAILED` | the module source failed to return the module list |
 
-## Подход TDD
+## TDD approach
 
-- **Цикл «красный → зелёный → рефакторинг».**
-  - Сначала пишется тест. Его запускают и убеждаются, что он падает именно по ожидаемой причине, а не из-за опечатки или импорта.
-  - Затем пишется минимальный код, который делает тест зелёным.
-  - Потом выполняется рефакторинг при зелёных тестах.
-- **Тесты проверяют поведение**, а не внутреннее устройство: через публичное API пакета или через API внутреннего блока (разбор графа, реестр сервисов). Приватные функции напрямую не тестируются.
-- **Ошибки проверяются по коду** и полям (id модуля, путь цикла), а не по тексту сообщения.
-- **Типы тоже под тестами.** Тесты типов (`*.test-d.ts`, режим typecheck в Vitest) проверяют:
-  - вывод типа сервиса, вклада и данных события по ключу;
-  - ошибку компиляции при неверном типе.
-- **Журнал вызовов.** Тестовые модули создаются фабриками из `packages/kernel/test/fixtures`. Каждая фабрика пишет в общий журнал, какой хук какого модуля вызван, — так проверяется порядок.
-- **Порог покрытия** — 90% строк и ветвей для пакета. Проверяется командой `pnpm test`.
-- **Одна история — один коммит.** История закрыта, когда тесты, `typecheck` и `build` зелёные.
+- **Red → green → refactor cycle.**
+  - The test is written first. It is run to make sure it fails for exactly the expected reason, not because of a typo or an import.
+  - Then the minimal code that makes the test green is written.
+  - Then the code is refactored while the tests stay green.
+- **Tests verify behavior**, not internals: through the public API of the package or through the API of an internal unit (graph resolution, service registry). Private functions are not tested directly.
+- **Errors are checked by code** and fields (module id, cycle path), not by message text.
+- **Types are tested too.** Type tests (`*.test-d.ts`, Vitest typecheck mode) verify:
+  - inference of the service, contribution and event payload type from a key;
+  - a compile error for a wrong type.
+- **Call journal.** Test modules are created by factories in `packages/kernel/test/fixtures`. Each factory writes to a shared journal which hook of which module was called — this is how order is verified.
+- **Coverage threshold** — 90% of lines and branches for the package. Enforced by `pnpm test`.
+- **One story — one commit.** A story is done when tests, `typecheck` and `build` are green.
 
-## Готовность эпика
+## Epic definition of done
 
-- Все истории K0–K12 закрыты.
-- `pnpm build`, `pnpm typecheck` и `pnpm test` проходят из корня репозитория, порог покрытия соблюдён.
-- `@ork/kernel` не имеет зависимостей во время работы. Его исходники компилируются без типов Node и DOM.
-- Публичное API зафиксировано тестом и описано в `packages/kernel/README.md`.
+- All stories K0–K12 are done.
+- `pnpm build`, `pnpm typecheck` and `pnpm test` pass from the repository root, the coverage threshold is met.
+- `@ork/kernel` has no runtime dependencies. Its sources compile without Node and DOM types.
+- The public API is pinned by a test and described in `packages/kernel/README.md`.
 
-## Истории
+## Stories
 
-Порядок: K0 → K1 → K2 → K3 → K4 → (K5, K6, K7 — в любом порядке) → K8 → K9 → K10 → K11 → K12.
+Order: K0 → K1 → K2 → K3 → K4 → (K5, K6, K7 — in any order) → K8 → K9 → K10 → K11 → K12.
 
-### K0. Инфраструктура
+### K0. Infrastructure
 
-**Цель:** пакет собирается, тесты запускаются, общие настройки TypeScript готовы.
+**Goal:** the package builds, tests run, shared TypeScript settings are in place.
 
-**Сначала тесты:**
-- пробный тест в `packages/kernel` запускается из корня и проходит;
-- пробный тест типов запускается в режиме typecheck.
+**Tests first:**
+- a smoke test in `packages/kernel` runs from the root and passes;
+- a smoke type test runs in typecheck mode.
 
-**Работа:**
-- Пакет `packages/tsconfig` (`@ork/tsconfig`) с базовой конфигурацией:
-  - строгий режим;
+**Work:**
+- Package `packages/tsconfig` (`@ork/tsconfig`) with the base configuration:
+  - strict mode;
   - ESM, `module: nodenext`;
-  - `composite` для project references.
-- Корень репозитория:
-  - `tsconfig.json` со ссылками на пакеты;
-  - скрипты `build` (`tsc -b`), `typecheck`, `test`, `test:watch`;
-  - в devDependencies корня TypeScript, Vitest и `@vitest/coverage-v8`.
-- Пакет `packages/kernel` (`@ork/kernel`):
-  - `"type": "module"`, поле `exports` указывает на `dist` вместе с типами, поле `files`;
-  - конфигурация Vitest с typecheck и порогом покрытия.
-- Две конфигурации TypeScript для ядра:
-  - для исходников — только стандартная библиотека ES, без DOM, и пустой список `types`, так что использование API Node или DOM не скомпилируется;
-  - для тестов — с типами Vitest.
+  - `composite` for project references.
+- Repository root:
+  - `tsconfig.json` with references to the packages;
+  - scripts `build` (`tsc -b`), `typecheck`, `test`, `test:watch`;
+  - TypeScript, Vitest and `@vitest/coverage-v8` in the root devDependencies.
+- Package `packages/kernel` (`@ork/kernel`):
+  - `"type": "module"`, the `exports` field points to `dist` together with types, the `files` field;
+  - Vitest configuration with typecheck and the coverage threshold.
+- Two TypeScript configurations for the kernel:
+  - for sources — only the ES standard library, no DOM, and an empty `types` list, so any use of Node or DOM APIs fails to compile;
+  - for tests — with Vitest types.
 
-**Готово, когда:**
-- `pnpm test` находит и проходит пробные тесты;
-- `pnpm build` создаёт `dist/index.js` и `dist/index.d.ts`;
-- `pnpm typecheck` зелёный.
+**Done when:**
+- `pnpm test` finds and passes the smoke tests;
+- `pnpm build` produces `dist/index.js` and `dist/index.d.ts`;
+- `pnpm typecheck` is green.
 
-### K1. Ошибки ядра
+### K1. Kernel errors
 
-**Цель:** единый класс ошибок, который используют все остальные истории.
+**Goal:** a single error class used by all other stories.
 
-**Сначала тесты:**
-- у ошибки есть код, сообщение, необязательный id модуля и исходная причина;
-- ошибка является экземпляром и `Error`, и класса ошибок ядра;
-- вспомогательная проверка «это ошибка ядра с кодом X» отличает её от обычных ошибок и от ошибок с другим кодом;
-- дополнительные данные (путь цикла, список отсутствующих зависимостей, список ошибок остановки) доступны как типизированные поля;
-- тест типов: код ошибки — закрытый набор, неизвестный код не компилируется.
+**Tests first:**
+- an error has a code, a message, an optional module id and the original cause;
+- an error is an instance of both `Error` and the kernel error class;
+- a helper check "this is a kernel error with code X" distinguishes it from ordinary errors and from errors with another code;
+- extra data (cycle path, list of missing dependencies, list of stop errors) is available as typed fields;
+- type test: the error code is a closed set, an unknown code does not compile.
 
-**Готово, когда:** все коды из таблицы объявлены, у каждого есть тест создания.
+**Done when:** all codes from the table are declared and each has a creation test.
 
-### K2. Идентификаторы и ключи
+### K2. Identifiers and keys
 
-**Цель:** проверка id и три вида типизированных ключей.
+**Goal:** id validation and three kinds of typed keys.
 
-**Сначала тесты:**
-- **Корректные id модулей** принимаются. Отклоняются с `INVALID_ID`:
-  - пустая строка;
-  - заглавные буквы, пробелы, точки;
-  - цифра в начале;
-  - дефис в конце;
-  - двойной дефис;
-  - зарезервированный `kernel`.
-- **id ключа:**
-  - нужен формат `<владелец>.<имя>`, иначе `INVALID_ID`;
-  - владелец ключа определяется по префиксу;
-  - ключи с префиксом `kernel.` помечаются как ключи ядра.
-- **Созданные ключи неизменяемы.**
-- **Тесты типов:**
-  - ключ сервиса несёт тип сервиса, ключ точки — тип вклада, ключ события — тип данных;
-  - ключ одного вида нельзя передать туда, где ожидается ключ другого вида.
+**Tests first:**
+- **Valid module ids** are accepted. Rejected with `INVALID_ID`:
+  - an empty string;
+  - uppercase letters, spaces, dots;
+  - a leading digit;
+  - a trailing hyphen;
+  - a double hyphen;
+  - the reserved `kernel`.
+- **Key id:**
+  - must have the `<owner>.<name>` format, otherwise `INVALID_ID`;
+  - the key owner is derived from the prefix;
+  - keys with the `kernel.` prefix are marked as kernel keys.
+- **Created keys are immutable.**
+- **Type tests:**
+  - a service key carries the service type, a point key carries the contribution type, an event key carries the payload type;
+  - a key of one kind cannot be passed where a key of another kind is expected.
 
-**Готово, когда:** все три фабрики ключей экспортируются из пакета.
+**Done when:** all three key factories are exported from the package.
 
-### K3. Манифест и определение модуля
+### K3. Manifest and module definition
 
-**Цель:** функция определения модуля проверяет манифест и возвращает неизменяемое определение.
+**Goal:** the module definition function validates the manifest and returns an immutable definition.
 
-**Сначала тесты:**
-- корректный манифест принимается;
-- неверный id модуля или неверный id в `dependsOn` → `INVALID_ID`;
-- зависимость от себя, повтор в `dependsOn`, пустая версия → `INVALID_MANIFEST`;
-- `register` обязателен, `start` и `stop` необязательны;
-- результат неизменяем;
-- тест типов: тип контекста в хуках задаётся параметром окружения, а лишние поля контекста недоступны.
+**Tests first:**
+- a valid manifest is accepted;
+- an invalid module id or an invalid id in `dependsOn` → `INVALID_ID`;
+- self-dependency, a duplicate in `dependsOn`, an empty version → `INVALID_MANIFEST`;
+- `register` is required, `start` and `stop` are optional;
+- the result is immutable;
+- type test: the hook context type is set by the environment parameter, and context fields outside it are not accessible.
 
-**Готово, когда:** определение модуля экспортируется из пакета, а окружение может задать свой тип контекста.
+**Done when:** the module definition is exported from the package and an environment can set its own context type.
 
-### K4. Разбор списка модулей
+### K4. Module list resolution
 
-**Цель:** проверка списка и детерминированный топологический порядок.
+**Goal:** list validation and a deterministic topological order.
 
-**Сначала тесты:**
-- **Порядок:**
-  - пустой список → пустой порядок;
-  - цепочка, ромб, несвязанные модули дают правильный порядок;
-  - несвязанные модули сохраняют порядок, в котором их передали;
-  - тот же вход всегда даёт тот же выход.
-- **Ошибки:**
-  - повторяющийся id → `DUPLICATE_MODULE` с этим id;
-  - отсутствующие зависимости → `MISSING_DEPENDENCY`, в ошибке перечислены все пары «модуль → чего не хватает», а не только первая;
-  - цикл → `DEPENDENCY_CYCLE` с путём вида `a → b → c → a`; при нескольких циклах сообщается хотя бы один.
-- **Нагрузка:** цепочка из 10 000 модулей разбирается без переполнения стека.
+**Tests first:**
+- **Order:**
+  - an empty list → an empty order;
+  - a chain, a diamond and unrelated modules produce the correct order;
+  - unrelated modules keep the order in which they were passed in;
+  - the same input always produces the same output.
+- **Errors:**
+  - a duplicate id → `DUPLICATE_MODULE` with that id;
+  - missing dependencies → `MISSING_DEPENDENCY`, the error lists all "module → what is missing" pairs, not just the first one;
+  - a cycle → `DEPENDENCY_CYCLE` with a path like `a → b → c → a`; with several cycles at least one is reported.
+- **Load:** a chain of 10,000 modules is resolved without a stack overflow.
 
-**Работа:** итеративный алгоритм Кана с очередью, упорядоченной по исходным позициям.
+**Work:** an iterative Kahn's algorithm with a queue ordered by the original positions.
 
-**Готово, когда:** блок разбора используется ядром как единственный источник порядка.
+**Done when:** the resolution unit is the kernel's only source of module order.
 
-### K5. Реестр сервисов
+### K5. Service registry
 
-**Цель:** публикация и получение сервисов с проверкой владения, доступа и фазы.
+**Goal:** providing and obtaining services with ownership, access and phase checks.
 
-Реестр тестируется отдельно: фаза и граф зависимостей задаются в тесте напрямую. Связка с жизненным циклом проверяется в K9.
+The registry is tested on its own: the phase and the dependency graph are set directly in the test. The integration with the lifecycle is verified in K9.
 
-**Сначала тесты:**
-- **Публикация и получение:**
-  - владелец публикует, модуль с зависимостью от владельца получает тот же объект;
-  - модуль получает собственный сервис.
-- **Отказы:**
-  - публикация по чужому ключу → `KEY_NAMESPACE_MISMATCH`;
-  - повторная публикация → `DUPLICATE_SERVICE`;
-  - получение без зависимости от владельца → `SERVICE_ACCESS_DENIED`, даже если сервис опубликован;
-  - транзитивная зависимость не даёт доступа;
-  - получение неопубликованного сервиса → `SERVICE_NOT_FOUND`;
-  - публикация вне фазы регистрации → `INVALID_STATE`.
-- **Сервисы ядра** (ключи `kernel.*`) публикует приложение, они доступны любому модулю.
-- **Изоляция:** у каждого модуля свой ограниченный доступ, который знает id модуля, и один модуль не может действовать от имени другого.
-- **Тесты типов:**
-  - тип получаемого сервиса выводится по ключу;
-  - публикация объекта неверного типа не компилируется.
+**Tests first:**
+- **Providing and obtaining:**
+  - the owner provides, a module depending on the owner gets the same object;
+  - a module gets its own service.
+- **Rejections:**
+  - providing under someone else's key → `KEY_NAMESPACE_MISMATCH`;
+  - providing twice → `DUPLICATE_SERVICE`;
+  - getting without a dependency on the owner → `SERVICE_ACCESS_DENIED`, even if the service is provided;
+  - a transitive dependency grants no access;
+  - getting a service that has not been provided → `SERVICE_NOT_FOUND`;
+  - providing outside the registering phase → `INVALID_STATE`.
+- **Kernel services** (`kernel.*` keys) are provided by the host and available to any module.
+- **Isolation:** each module has its own scoped access that knows the module id, and one module cannot act on behalf of another.
+- **Type tests:**
+  - the type of the obtained service is inferred from the key;
+  - providing an object of the wrong type does not compile.
 
-### K6. Точки расширения
+### K6. Extension points
 
-**Цель:** объявление точек, вклады и чтение вкладов.
+**Goal:** declaring points, contributing and reading contributions.
 
-**Сначала тесты:**
-- **Основной сценарий:**
-  - владелец объявляет точку, модули с зависимостью от владельца добавляют вклады;
-  - владелец читает список с id модуля-источника у каждого вклада;
-  - порядок вкладов — по порядку модулей, внутри модуля — по порядку добавления.
-- **Отказы:**
-  - объявление чужого ключа → `KEY_NAMESPACE_MISMATCH`;
-  - повторное объявление → `DUPLICATE_EXTENSION_POINT`;
-  - вклад без зависимости от владельца → `EXTENSION_ACCESS_DENIED`;
-  - вклад в необъявленную точку → `EXTENSION_POINT_NOT_FOUND`.
-- **Фазы:**
-  - вклад после фазы регистрации → `INVALID_STATE`;
-  - чтение до её окончания → `INVALID_STATE`;
-  - возвращаемый список неизменяем.
-- **Точки ядра** (`kernel.*`) объявляет приложение, вклады в них может добавлять любой модуль.
-- **Тест типов:** вклад неверного типа не компилируется.
+**Tests first:**
+- **Main scenario:**
+  - the owner declares a point, modules depending on the owner add contributions;
+  - the owner reads the list with the source module id on each contribution;
+  - contributions are ordered by module order, and within a module by contribution order.
+- **Rejections:**
+  - declaring someone else's key → `KEY_NAMESPACE_MISMATCH`;
+  - declaring twice → `DUPLICATE_EXTENSION_POINT`;
+  - contributing without a dependency on the owner → `EXTENSION_ACCESS_DENIED`;
+  - contributing to an undeclared point → `EXTENSION_POINT_NOT_FOUND`.
+- **Phases:**
+  - contributing after the registering phase → `INVALID_STATE`;
+  - reading before it ends → `INVALID_STATE`;
+  - the returned list is immutable.
+- **Kernel points** (`kernel.*`) are declared by the host, any module may contribute to them.
+- **Type test:** a contribution of the wrong type does not compile.
 
-### K7. Шина событий
+### K7. Event bus
 
-**Цель:** типизированные события внутри процесса с проверкой прав и изоляцией ошибок.
+**Goal:** typed in-process events with permission checks and error isolation.
 
-**Сначала тесты:**
-- **Доставка:**
-  - владелец публикует, подписчики с зависимостью от владельца получают данные в порядке подписки;
-  - публикация завершается только после всех обработчиков, включая асинхронные;
-  - публикация без подписчиков завершается успешно.
-- **Ошибки обработчиков:** если один обработчик бросает ошибку или возвращает отклонённый промис, остальные всё равно вызываются, публикация завершается успешно, а ошибка попадает в логгер с id события и id модуля-подписчика.
-- **Отказы:**
-  - публикация чужого события → `KEY_NAMESPACE_MISMATCH`;
-  - подписка без зависимости от владельца → `EVENT_ACCESS_DENIED`.
-- **Фазы:** публикация до фазы запуска → `INVALID_STATE`.
-- **Отписка:**
-  - функция отписки снимает обработчик;
-  - снятие всех подписок модуля разом работает.
-- **События ядра** (`kernel.*`) публикует приложение, подписаться на них может любой модуль.
-- **Тест типов:** тип данных события выводится по ключу.
+**Tests first:**
+- **Delivery:**
+  - the owner publishes, subscribers depending on the owner receive the payload in subscription order;
+  - publishing completes only after all handlers, including asynchronous ones;
+  - publishing with no subscribers completes successfully.
+- **Handler errors:** if one handler throws or returns a rejected promise, the others are still called, publishing completes successfully, and the error goes to the logger with the event id and the subscriber module id.
+- **Rejections:**
+  - publishing someone else's event → `KEY_NAMESPACE_MISMATCH`;
+  - subscribing without a dependency on the owner → `EVENT_ACCESS_DENIED`.
+- **Phases:** publishing before the starting phase → `INVALID_STATE`.
+- **Unsubscribing:**
+  - the unsubscribe function removes the handler;
+  - removing all subscriptions of a module at once works.
+- **Kernel events** (`kernel.*`) are published by the host, any module may subscribe to them.
+- **Type test:** the event payload type is inferred from the key.
 
-### K8. Контекст модуля и логгер
+### K8. Module context and logger
 
-**Цель:** сборка контекста модуля и расширение контекста окружением.
+**Goal:** assembling the module context and letting the environment extend it.
 
-**Сначала тесты:**
-- **Логгер:**
-  - интерфейс с уровнями debug, info, warn, error;
-  - реализация по умолчанию пишет в `console`;
-  - дочерний логгер модуля добавляет к каждой записи id модуля (проверяется на тестовом логгере, который собирает записи).
-- **Контекст модуля** содержит id, манифест, ограниченный этим модулем доступ к сервисам, точкам расширения и событиям, логгер.
-- **Расширение контекста:**
-  - функция окружения получает модуль и возвращает дополнительные поля, которые попадают в контекст;
-  - попытка переопределить базовое поле → ошибка.
-- **Тест типов:** в хуках модуля видны поля, добавленные окружением.
+**Tests first:**
+- **Logger:**
+  - an interface with debug, info, warn and error levels;
+  - the default implementation writes to `console`;
+  - a module child logger adds the module id to every record (verified with a test logger that collects records).
+- **Module context** contains the id, the manifest, access to services, extension points and events scoped to this module, and the logger.
+- **Context extension:**
+  - an environment function receives the module and returns extra fields that are added to the context;
+  - an attempt to override a base field → an error.
+- **Type test:** fields added by the environment are visible in module hooks.
 
-### K9. Ядро и жизненный цикл
+### K9. Kernel and lifecycle
 
-**Цель:** создание ядра, запуск и остановка со всеми правилами фаз, отката и ошибок.
+**Goal:** creating the kernel, starting and stopping it with all phase, rollback and error rules.
 
-Тесты используют модули из журнала вызовов.
+Tests use modules from the call journal.
 
-**Сначала тесты:**
-- **Успешный сценарий:**
-  - новое ядро в состоянии «создано»;
-  - запуск: все `register` выполняются в топологическом порядке раньше первого `start`, затем все `start` в том же порядке; состояние «работает»;
-  - асинхронные хуки выполняются строго по очереди.
-- **Остановка:**
-  - `stop` вызывается в обратном порядке; состояние «остановлено»;
-  - подписки модулей сняты: событие, опубликованное после остановки модуля, его обработчик не получает.
-- **Ошибки разбора** (K4) при запуске переводят ядро в «сбой».
-- **Сбои хуков:**
-  - сбой `register` модуля X → ни один `start` не вызван, состояние «сбой», `LIFECYCLE_FAILED` с id X и исходной причиной;
-  - сбой `start` модуля N → ранее запущенные модули остановлены в обратном порядке, `stop` модуля N не вызван, состояние «сбой», `LIFECYCLE_FAILED`;
-  - если и откат завершился с ошибками, они приложены к ошибке.
-- **Ошибки остановки:** ошибки в `stop` не мешают остановить остальные модули, наружу уходит `STOP_FAILED` со списком модулей, состояние «остановлено».
-- **Неверное состояние** — `INVALID_STATE`:
-  - повторный `start`;
-  - одновременный второй `start`;
-  - `stop` до `start`;
-  - `start` после остановки.
-- **Правила фаз в связке:**
-  - сервис нельзя опубликовать из `start`;
-  - вклады недоступны для чтения во время регистрации и заморожены после неё;
-  - событие нельзя опубликовать из `register`.
+**Tests first:**
+- **Happy path:**
+  - a new kernel is in the "created" state;
+  - start: all `register` calls run in topological order before the first `start`, then all `start` calls in the same order; the state is "running";
+  - asynchronous hooks run strictly one after another.
+- **Stopping:**
+  - `stop` is called in reverse order; the state is "stopped";
+  - module subscriptions are removed: an event published after a module has stopped does not reach its handler.
+- **Resolution errors** (K4) during start move the kernel to "failed".
+- **Hook failures:**
+  - a `register` failure of module X → no `start` is called, the state is "failed", `LIFECYCLE_FAILED` with id X and the original cause;
+  - a `start` failure of module N → previously started modules are stopped in reverse order, `stop` of module N is not called, the state is "failed", `LIFECYCLE_FAILED`;
+  - if the rollback also fails, its errors are attached to the error.
+- **Stop errors:** errors in `stop` do not prevent stopping the remaining modules, `STOP_FAILED` with the list of modules is thrown, the state is "stopped".
+- **Invalid state** — `INVALID_STATE`:
+  - a repeated `start`;
+  - a concurrent second `start`;
+  - `stop` before `start`;
+  - `start` after stopping.
+- **Phase rules in integration:**
+  - a service cannot be provided from `start`;
+  - contributions cannot be read during registering and are frozen after it;
+  - an event cannot be published from `register`.
 
-### K10. Источник модулей
+### K10. Module source
 
-**Цель:** ядро получает модули через асинхронный источник, а статический список — частный случай.
+**Goal:** the kernel receives modules through an asynchronous source, and a static list is a special case.
 
-**Сначала тесты:**
-- ядро принимает статический список, порядок модулей сохраняется;
-- ядро принимает асинхронный источник;
-- сбой источника → `MODULE_SOURCE_FAILED` с причиной, состояние «сбой».
+**Tests first:**
+- the kernel accepts a static list and preserves module order;
+- the kernel accepts an asynchronous source;
+- a source failure → `MODULE_SOURCE_FAILED` with the cause, the state is "failed".
 
-### K11. API для приложения
+### K11. Host API
 
-**Цель:** всё, что нужно приложению и окружениям (серверному и клиентскому ядру), чтобы собрать систему.
+**Goal:** everything the host and the environments (server and web kernels) need to assemble the system.
 
-**Сначала тесты:**
-- **До запуска приложение может:**
-  - опубликовать сервисы ядра;
-  - объявить точки расширения ядра;
-  - задать логгер и функцию расширения контекста.
-- **После регистрации:**
-  - приложение читает любой сервис и вклады любой точки без проверки зависимостей;
-  - приложение публикует события ядра.
-- **Состояние ядра** доступно для чтения.
-- **Изоляция:** у модулей нет доступа к API приложения — в контексте модуля его нет.
+**Tests first:**
+- **Before start the host can:**
+  - provide kernel services;
+  - declare kernel extension points;
+  - set the logger and the context extension function.
+- **After registering:**
+  - the host reads any service and the contributions of any point without dependency checks;
+  - the host publishes kernel events.
+- **Kernel state** is readable.
+- **Isolation:** modules have no access to the host API — it is not in the module context.
 
-### K12. Сквозной сценарий и публичное API
+### K12. End-to-end scenario and public API
 
-**Цель:** проверить ядро целиком и зафиксировать публичное API.
+**Goal:** verify the kernel as a whole and pin the public API.
 
-**Сначала тесты:**
-- **Сквозной сценарий** с четырьмя тестовыми модулями: `users`, `billing` (зависит от `users`), `notifications` (подписан на события `billing`), `shell` (объявляет точку меню, остальные добавляют в неё пункты). Сценарий:
-  - запуск;
-  - получение сервисов;
-  - публикация и получение событий;
-  - чтение меню;
-  - остановка.
-- **Публичное API:** тест сверяет список экспортов пакета с утверждённым, чтобы лишнее не попало наружу случайно.
+**Tests first:**
+- **End-to-end scenario** with four test modules: `users`, `billing` (depends on `users`), `notifications` (subscribed to `billing` events), `shell` (declares a menu point, the others add items to it). The scenario:
+  - start;
+  - obtaining services;
+  - publishing and receiving events;
+  - reading the menu;
+  - stop.
+- **Public API:** a test compares the package's export list with the approved one, so nothing extra leaks out by accident.
 
-**Работа:** `packages/kernel/README.md` с понятиями и правилами ядра, без примеров кода.
+**Work:** `packages/kernel/README.md` with the kernel concepts and rules, without code examples.
 
-**Готово, когда:** выполнены условия «Готовность эпика».
+**Done when:** the conditions of "Epic definition of done" are met.
 
-## Отложено
+## Deferred
 
-- **Необязательные зависимости (`optionalDependsOn`)** — отдельная история после решения. Затронет разбор, правила доступа и порядок.
-- **Сервисы через фабрику** (создание при первом запросе) — в первой версии сервис публикуется готовым объектом.
-- **Таймауты хуков, проверка совместимости версий модулей, загрузка модулей во время работы, горячая перезагрузка.**
+- **Optional dependencies (`optionalDependsOn`)** — a separate story once decided. Affects resolution, access rules and order.
+- **Service factories** (created on first request) — in the first version a service is provided as a ready object.
+- **Hook timeouts, module version compatibility checks, runtime module loading, hot reload.**
