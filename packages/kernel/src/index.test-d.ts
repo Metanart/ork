@@ -1,8 +1,30 @@
 import { describe, expectTypeOf, it } from "vitest";
 import * as kernel from "./index.js";
 
+interface IUsersService {
+  readonly findName: (userId: string) => string;
+}
+
 describe("@ork/kernel entry point types", () => {
   it("exposes the entry point as an object type", () => {
     expectTypeOf(kernel).toBeObject();
+  });
+
+  it("exports the service key type", () => {
+    expectTypeOf(kernel.createServiceKey<IUsersService>).returns.toEqualTypeOf<
+      kernel.IServiceKey<IUsersService>
+    >();
+  });
+
+  it("exports the extension point key type", () => {
+    expectTypeOf(kernel.createExtensionPointKey<IUsersService>).returns.toEqualTypeOf<
+      kernel.IExtensionPointKey<IUsersService>
+    >();
+  });
+
+  it("exports the event key type", () => {
+    expectTypeOf(kernel.createEventKey<IUsersService>).returns.toEqualTypeOf<
+      kernel.IEventKey<IUsersService>
+    >();
   });
 });
