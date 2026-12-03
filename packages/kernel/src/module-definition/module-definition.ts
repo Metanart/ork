@@ -48,7 +48,7 @@ function assertDependencies(moduleId: string, dependsOn: readonly string[]): voi
   }
 }
 
-function assertManifest(manifest: IModuleManifest): void {
+export function assertManifest(manifest: IModuleManifest): void {
   assertModuleId(manifest.id)
   assertDependencies(manifest.id, manifest.dependsOn)
   if (manifest.version === '') {

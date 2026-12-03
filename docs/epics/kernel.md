@@ -10,7 +10,8 @@ The server kernel (`@ork/server-kernel`) and the web kernel (`@ork/web-kernel`) 
 
 - **Microkernel.** The kernel only connects modules and organizes their work.
 - **Own service registry** with typed keys, no DI libraries or decorators.
-- **Modules are connected at build time**, Module Federation is not used. The kernel does not know where a module came from, so runtime module loading can be added later without changing the kernel or the modules.
+- **Modules are connected at build time**, Module Federation is not used. The kernel does not know where a module came from, so loading modules at run time, before the kernel starts, can be added later without changing the kernel or the modules. Adding a module to a kernel that has already started is not covered by this: see the next decision.
+- **Kernel actions are allowed by the kernel state, not by the phase of the acting module.** All modules pass through each kernel state together, and the kernel does not track which hook of which module is running. A module is trusted to act only from its own hooks. Reason: modules are connected at build time, so one state for the whole kernel is enough, and a phase for each module would add state to every kernel unit with no present use. Consequence: adding a module to a started kernel, or switching one module off, needs a phase for each module and is a change of the kernel.
 - **No runtime dependencies**, no Node or DOM APIs: the package works the same on the server, in the browser and in both Electron processes.
 - **Language target ES2022**: supported by Node 24, the Chromium inside Electron and modern browsers.
 - **API reference point** — the Backstage backend system: typed service references, explicit dependencies, extension points.
@@ -46,6 +47,7 @@ This is a summary of the rules that the stories below verify. If a story and the
 - **Module id:** lowercase Latin letters, digits and hyphens, starts with a letter, no double hyphens and no trailing hyphen. The id `kernel` is reserved.
 - **Manifest:** id, version (non-empty string), `dependsOn` — a list of ids. A module cannot depend on itself, duplicates in `dependsOn` are forbidden.
 - **Module definition:** the manifest plus hooks `register` (required), `start` and `stop` (optional). Hooks may be asynchronous.
+- **Module definitions are checked at start**, before the module order is resolved, by the same manifest rules as `defineModule`, whether or not the definition came from `defineModule`. An invalid definition rejects `start` with the error `defineModule` throws for it, the kernel moves to "failed" and no hook is called.
 - **Module context** is generic: the kernel provides the base part, and the environment (server or web kernel) adds extra fields.
 
 ### Keys
@@ -420,6 +422,10 @@ The kernel is created from a static list of module definitions; K10 replaces it 
   - the host publishes kernel events.
 - **Kernel state** is readable.
 - **Isolation:** modules have no access to the host API — it is not in the module context.
+- **Type test:**
+  - a kernel given a context extension accepts module definitions whose hooks take the base module context together with the fields the context extension returns;
+  - a module definition whose hooks need a field the context extension does not return does not compile;
+  - a kernel without a context extension accepts only module definitions whose hooks take the base module context.
 
 ### K12. End-to-end scenario and public API
 
