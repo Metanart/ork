@@ -12,6 +12,10 @@ Do not add comments to code and do not write documentation unless explicitly ask
 
 Do not add `Co-Authored-By` or any other co-author or attribution lines to commit messages.
 
+## Pull requests
+
+Write the PR description from the template in `.github/PULL_REQUEST_TEMPLATE/` that matches the branch type: `feature/` and `feat/` use `feature.md`, `bugfix/` and `fix/` use `bugfix.md`, `hotfix/` uses `hotfix.md`, `release/` uses `release.md`, `chore/` uses `chore.md`. For agent branches (`ai/`, `claude/`, `copilot/`, `cursor/`, `codex/`) pick the template by the nature of the change. Fill every section and remove the HTML comments.
+
 ## TDD
 
 All code with logic is written test-first.
