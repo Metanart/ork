@@ -13,7 +13,7 @@ No other options were recorded.
 
 ## Decision
 
-- `@ork/kernel` has no runtime dependencies and uses no Node or DOM APIs.
+- `@metanart/kernel` has no runtime dependencies and uses no Node or DOM APIs.
 - The language target is ES2022, supported by Node 24, the Chromium inside Electron and modern browsers.
 - The kernel sources compile with only the ES2022 standard library and without Node or DOM types, so any use of those APIs fails to compile.
 - The kernel's end-to-end scenario also runs in a real browser.
@@ -21,7 +21,7 @@ No other options were recorded.
 ## Consequences
 
 - Easier: one build of the kernel for every runtime.
-- Harder: no Node or browser conveniences inside the kernel; anything runtime-specific belongs to `@ork/server-kernel` or `@ork/web-kernel`.
+- Harder: no Node or browser conveniences inside the kernel; anything runtime-specific belongs to `@metanart/server-kernel` or `@metanart/web-kernel`.
 
 ## Reopen if
 

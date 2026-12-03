@@ -30,4 +30,4 @@ paths:
 
 ## Enforced by the compiler
 
-The shared `@ork/tsconfig` enables `strict`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. Do not disable them in a package; fix the code instead.
+The shared `@metanart/tsconfig` enables `strict`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. Do not disable them in a package; fix the code instead.

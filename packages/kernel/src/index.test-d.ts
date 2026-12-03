@@ -24,7 +24,7 @@ declare const extensionPoints: kernel.IModuleExtensionPoints
 declare const menuKey: kernel.IExtensionPointKey<IMenuContribution>
 declare const eventBus: kernel.IModuleEventBus
 
-describe('@ork/kernel entry point types', () => {
+describe('@metanart/kernel entry point types', () => {
   it('exposes the entry point as an object type', () => {
     expectTypeOf(kernel).toBeObject()
   })

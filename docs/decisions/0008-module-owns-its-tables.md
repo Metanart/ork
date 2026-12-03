@@ -16,7 +16,7 @@ Modules must not couple through data, and a module has to be extractable into a 
 
 ## Decision
 
-- `@ork/database` provides only infrastructure: the connection, the dialects and a migration runner with a separate migration table for each module.
+- `@metanart/database` provides only infrastructure: the connection, the dialects and a migration runner with a separate migration table for each module.
 - Each module keeps the types of its tables, its migrations and its queries.
 - Table names start with the module id.
 - No joins and no foreign keys between tables of different modules. Another module's data is reached only through its services or API and linked by ids.

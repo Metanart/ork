@@ -1,5 +1,5 @@
 {
-  "name": "@ork/design-system",
+  "name": "@metanart/design-system",
   "version": "0.0.0",
   "private": true,
   "license": "ISC",
@@ -14,7 +14,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@ork/tsconfig": "workspace:*",
+    "@metanart/tsconfig": "workspace:*",
     "@typescript/native": "npm:typescript@^7.0.2",
     "@storybook/react-vite": "^11.0.2",
     "@types/react": "^19.3.3",

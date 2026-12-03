@@ -17,7 +17,7 @@ importers:
       '@commitlint/config-conventional':
         specifier: ^21.3.0
         version: 21.3.0
-      '@ork/eslint-config':
+      '@metanart/eslint-config':
         specifier: workspace:*
         version: link:packages/eslint-config
       '@vitest/browser-playwright':
@@ -63,7 +63,7 @@ importers:
         specifier: ^1.65.2
         version: 1.65.2
     devDependencies:
-      '@ork/tsconfig':
+      '@metanart/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       '@types/node':
@@ -85,7 +85,7 @@ importers:
 
   packages/design-system:
     devDependencies:
-      '@ork/tsconfig':
+      '@metanart/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       '@storybook/react-vite':
@@ -155,7 +155,7 @@ importers:
 
   packages/kernel:
     devDependencies:
-      '@ork/tsconfig':
+      '@metanart/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
 

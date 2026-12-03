@@ -1,5 +1,5 @@
 {
-  "name": "@ork/eslint-config",
+  "name": "@metanart/eslint-config",
   "version": "0.0.0",
   "private": true,
   "license": "ISC",
