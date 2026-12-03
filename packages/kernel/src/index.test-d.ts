@@ -37,4 +37,12 @@ describe("@ork/kernel entry point types", () => {
       kernel.TModuleHook<IUsersService>
     >();
   });
+
+  it("exports the logger interface", () => {
+    expectTypeOf(kernel.createConsoleLogger).returns.toEqualTypeOf<kernel.ILogger>();
+  });
+
+  it("exports the log fields type", () => {
+    expectTypeOf<kernel.ILogger["info"]>().parameter(1).toEqualTypeOf<kernel.TLogFields | undefined>();
+  });
 });

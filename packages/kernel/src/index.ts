@@ -15,3 +15,5 @@ export type {
   IModuleManifest,
   TModuleHook,
 } from "./module-definition/module-definition.js";
+export { createConsoleLogger } from "./logger/logger.js";
+export type { ILogger, TLogFields } from "./logger/logger.js";
