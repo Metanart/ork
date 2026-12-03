@@ -150,7 +150,7 @@ Order: K0 → K1 → K2 → K3 → K4 → (K5, K6, K7 — in any order) → K8 �
 
 **Work:**
 - Package `packages/tsconfig` (`@ork/tsconfig`) with the base configuration:
-  - strict mode;
+  - `strict`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`;
   - ESM, `module: nodenext`;
   - `composite` for project references.
 - Repository root:
