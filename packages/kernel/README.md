@@ -22,7 +22,7 @@ The kernel does not do the following. Each item belongs to the code around it or
 
 The package works the same on the server, in the browser and in both Electron processes. It has no runtime dependencies, uses no Node or DOM APIs, and its sources compile against the ES2022 standard library only. See [0007](../../docs/decisions/0007-runtime-agnostic-kernel.md).
 
-`@metanart/kernel` is a private workspace package. Its `exports` field points to `dist`, so `pnpm build` has to run before another package uses it.
+`@metanart/kernel` is published to GitHub Packages. Its `exports` field points to `dist`, so `pnpm build` has to run before another package of the workspace uses it.
 
 ## Concepts
 

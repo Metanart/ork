@@ -19,6 +19,7 @@
     "lint:branch": "node scripts/validate-branch-name.mjs",
     "changeset": "changeset",
     "version-packages": "changeset version && pnpm install --lockfile-only",
+    "release": "changeset publish",
     "prepare": "husky"
   },
   "keywords": [],

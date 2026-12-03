@@ -1,8 +1,15 @@
 {
   "name": "@metanart/eslint-config",
   "version": "0.0.0",
-  "private": true,
   "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Metanart/ork.git",
+    "directory": "packages/eslint-config"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
   "type": "module",
   "main": "index.mjs",
   "exports": {
