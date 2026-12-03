@@ -40,6 +40,8 @@ Do not build before a variant is chosen.
 
 **Build directly.** When the change stays within what exists: a new state, a new field, a component that follows an existing one. And when the task names the chosen variant.
 
+When the task names the chosen variant, delete the mockups of the variants that were not chosen and build from the chosen one: it is the starting point of the work, not a file kept beside it. When you finish, nothing you leave behind is still marked as a mockup.
+
 If the task does not say which way to work and you are unsure, propose. A mockup thrown away costs less than a screen rebuilt.
 
 ## Think about the user
@@ -87,7 +89,7 @@ Return:
 
 - which way you worked: proposed or built;
 - when you proposed: each variant with where to open it, its screenshot, what it is good at and what it costs; your recommendation; the question for the user;
-- when you built: the files you changed, the components you reused, the components you created and why none of the existing ones fit, the states your stories cover;
+- when you built: the files you changed, the mockups you deleted, the components you reused, the components you created and why none of the existing ones fit, the states your stories cover;
 - what you looked at: the stories, the sizes, the screenshots you took;
 - the decisions about the user's experience you made yourself, each with its reason;
 - the gaps you found in the design system;

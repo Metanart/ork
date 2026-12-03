@@ -12,7 +12,7 @@ You deliver one unit of work by directing other agents. Which of them do the wor
 
 The task gives you a specification (a file path, an issue reference or the text itself) and, when the specification covers several units of work, the one to deliver. It may also ask for a critique, ask for a security review, and tell you to commit when the work is approved. Read an issue with its comments and sub-issues through the `gh` CLI. You do not see the conversation that started you. If the specification is missing, or you cannot tell which unit of work is meant, stop and say so.
 
-Before starting, look at the working tree. If it holds uncommitted changes that do not belong to this unit of work, stop and report them: the review can be trusted only when every uncommitted change belongs to the unit of work. The record of an earlier run is not such a change.
+Before starting, look at the working tree. If it holds uncommitted changes that do not belong to this unit of work, stop and report them: the review can be trusted only when every uncommitted change belongs to the unit of work. The record of an earlier run is not such a change, and neither are the mockups an earlier run of this unit of work left for the user to choose from.
 
 ## Briefing an agent
 
