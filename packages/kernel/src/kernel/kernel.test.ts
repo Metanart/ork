@@ -1011,6 +1011,249 @@ describe('createKernel', () => {
       ])
       expect(kernel.getState()).toBe('failed')
     })
+
+    it('does not deliver an event published during the rollback to the module whose start hook failed when it subscribed in its register hook', async () => {
+      const journal = createCallJournal()
+      const receivingModuleIds: string[] = []
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            register: (context) => {
+              context.eventBus.subscribe(userRemovedKey, () => {
+                receivingModuleIds.push('users')
+              })
+            },
+            stop: async (context) => {
+              await context.eventBus.publish(userRemovedKey, 'published in rollback')
+            }
+          }),
+          journal.defineModule({
+            id: 'billing',
+            dependsOn: ['users'],
+            register: (context) => {
+              context.eventBus.subscribe(userRemovedKey, () => {
+                receivingModuleIds.push('billing')
+              })
+            },
+            start: () => {
+              throw new Error('billing start failed')
+            }
+          }),
+          journal.defineModule({ id: 'audit', dependsOn: ['users'] })
+        ]
+      })
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(receivingModuleIds).toEqual(['users'])
+    })
+
+    it('does not deliver an event published during the rollback to the module whose start hook failed when it subscribed in that start hook', async () => {
+      const journal = createCallJournal()
+      const receivingModuleIds: string[] = []
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            register: (context) => {
+              context.eventBus.subscribe(userRemovedKey, () => {
+                receivingModuleIds.push('users')
+              })
+            },
+            stop: async (context) => {
+              await context.eventBus.publish(userRemovedKey, 'published in rollback')
+            }
+          }),
+          journal.defineModule({
+            id: 'billing',
+            dependsOn: ['users'],
+            start: (context) => {
+              context.eventBus.subscribe(userRemovedKey, () => {
+                receivingModuleIds.push('billing')
+              })
+              throw new Error('billing start failed')
+            }
+          }),
+          journal.defineModule({ id: 'audit', dependsOn: ['users'] })
+        ]
+      })
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(receivingModuleIds).toEqual(['users'])
+    })
+
+    it('does not deliver an event published during the rollback to a module that was not started', async () => {
+      const journal = createCallJournal()
+      const receivingModuleIds: string[] = []
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            register: (context) => {
+              context.eventBus.subscribe(userRemovedKey, () => {
+                receivingModuleIds.push('users')
+              })
+            },
+            stop: async (context) => {
+              await context.eventBus.publish(userRemovedKey, 'published in rollback')
+            }
+          }),
+          journal.defineModule({
+            id: 'billing',
+            dependsOn: ['users'],
+            start: () => {
+              throw new Error('billing start failed')
+            }
+          }),
+          journal.defineModule({
+            id: 'audit',
+            dependsOn: ['users'],
+            register: (context) => {
+              context.eventBus.subscribe(userRemovedKey, () => {
+                receivingModuleIds.push('audit')
+              })
+            }
+          })
+        ]
+      })
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(receivingModuleIds).toEqual(['users'])
+    })
+
+    it('delivers an event published during the rollback to a started module that is not stopped yet', async () => {
+      const journal = createCallJournal()
+      const receivedPayloads: string[] = []
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            register: (context) => {
+              context.eventBus.subscribe(userRemovedKey, (payload) => {
+                receivedPayloads.push(payload)
+              })
+            },
+            stop: async (context) => {
+              await context.eventBus.publish(userRemovedKey, 'published in rollback')
+            }
+          }),
+          journal.defineModule({
+            id: 'billing',
+            dependsOn: ['users'],
+            start: () => {
+              throw new Error('billing start failed')
+            }
+          }),
+          journal.defineModule({ id: 'audit', dependsOn: ['users'] })
+        ]
+      })
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(receivedPayloads).toEqual(['published in rollback'])
+    })
+
+    it('is in the starting state while stop hooks run during the rollback', async () => {
+      const journal = createCallJournal()
+      const observedStates: TKernelState[] = []
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            stop: () => {
+              observedStates.push(kernel.getState())
+            }
+          }),
+          journal.defineModule({
+            id: 'billing',
+            dependsOn: ['users'],
+            start: () => {
+              throw new Error('billing start failed')
+            }
+          }),
+          journal.defineModule({ id: 'audit', dependsOn: ['users'] })
+        ]
+      })
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(observedStates).toEqual(['starting'])
+    })
+
+    it('rejects start with LIFECYCLE_FAILED carrying the id of the failed module when an event is published during the rollback', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            stop: async (context) => {
+              await context.eventBus.publish(userRemovedKey, 'published in rollback')
+            }
+          }),
+          journal.defineModule({
+            id: 'billing',
+            dependsOn: ['users'],
+            register: (context) => {
+              context.eventBus.subscribe(userRemovedKey, () => {})
+            },
+            start: () => {
+              throw new Error('billing start failed')
+            }
+          }),
+          journal.defineModule({
+            id: 'audit',
+            dependsOn: ['users'],
+            register: (context) => {
+              context.eventBus.subscribe(userRemovedKey, () => {})
+            }
+          })
+        ]
+      })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'LIFECYCLE_FAILED')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
+      await expect(starting).rejects.toHaveProperty('details.failures', [])
+    })
+
+    it('is in the failed state after a rollback during which an event is published', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            stop: async (context) => {
+              await context.eventBus.publish(userRemovedKey, 'published in rollback')
+            }
+          }),
+          journal.defineModule({
+            id: 'billing',
+            dependsOn: ['users'],
+            register: (context) => {
+              context.eventBus.subscribe(userRemovedKey, () => {})
+            },
+            start: () => {
+              throw new Error('billing start failed')
+            }
+          }),
+          journal.defineModule({
+            id: 'audit',
+            dependsOn: ['users'],
+            register: (context) => {
+              context.eventBus.subscribe(userRemovedKey, () => {})
+            }
+          })
+        ]
+      })
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(kernel.getState()).toBe('failed')
+    })
   })
 
   describe('stop errors', () => {

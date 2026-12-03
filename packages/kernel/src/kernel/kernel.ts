@@ -83,6 +83,16 @@ export function createKernel(options: IKernelOptions): IKernel {
     return failures
   }
 
+  function unsubscribeUnstartedModuleHandlers(
+    startedContextsByDefinition: TContextsByDefinition
+  ): void {
+    for (const definition of contextsByDefinition.keys()) {
+      if (!startedContextsByDefinition.has(definition)) {
+        eventBus.unsubscribeModuleHandlers(definition.id)
+      }
+    }
+  }
+
   async function registerModules(): Promise<void> {
     for (const [definition, context] of contextsByDefinition) {
       try {
@@ -99,6 +109,7 @@ export function createKernel(options: IKernelOptions): IKernel {
       try {
         await definition.start?.(context)
       } catch (cause) {
+        unsubscribeUnstartedModuleHandlers(startedContextsByDefinition)
         const failures = await stopModules(startedContextsByDefinition)
         throw createLifecycleError('start', definition, cause, failures)
       }
