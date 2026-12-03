@@ -12,8 +12,12 @@ import { assertManifest } from '../module-definition/module-definition.js'
 import { resolveModuleOrder } from '../resolution/resolution.js'
 import { createServiceRegistry } from '../service-registry/service-registry.js'
 
+export type TModuleSource =
+  | readonly IModuleDefinition<IModuleContext>[]
+  | (() => Promise<readonly IModuleDefinition<IModuleContext>[]>)
+
 export interface IKernelOptions {
-  readonly modules: readonly IModuleDefinition<IModuleContext>[]
+  readonly modules: TModuleSource
 }
 
 export interface IKernel {
@@ -27,7 +31,9 @@ type TContextsByDefinition = ReadonlyMap<IModuleDefinition<IModuleContext>, IMod
 type TStartHookName = 'register' | 'start'
 
 export function createKernel(options: IKernelOptions): IKernel {
-  const modules = [...options.modules]
+  const moduleSource =
+    typeof options.modules === 'function' ? options.modules : [...options.modules]
+  let modules: readonly IModuleDefinition<IModuleContext>[] = []
   const logger = createConsoleLogger()
   const stateHolder = createKernelStateHolder()
   const serviceRegistry = createServiceRegistry({ stateHolder })
@@ -117,7 +123,22 @@ export function createKernel(options: IKernelOptions): IKernel {
     }
   }
 
+  async function loadModules(): Promise<readonly IModuleDefinition<IModuleContext>[]> {
+    if (typeof moduleSource !== 'function') {
+      return moduleSource
+    }
+    try {
+      return [...(await moduleSource())]
+    } catch (cause) {
+      throw new KernelError('MODULE_SOURCE_FAILED', {
+        message: 'The module source failed to return the module list',
+        cause
+      })
+    }
+  }
+
   async function runStart(): Promise<void> {
+    modules = await loadModules()
     contextsByDefinition = createContextsByDefinition()
     await registerModules()
     stateHolder.transitionTo('starting')

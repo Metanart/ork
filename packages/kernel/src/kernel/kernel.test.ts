@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TJournalHookName } from '../../test/fixtures/call-journal.js'
 import { createCallJournal } from '../../test/fixtures/call-journal.js'
 import { expectKernelErrorRejection } from '../../test/fixtures/expect-kernel-error.js'
+import { KernelError } from '../errors/errors.js'
 import type { TKernelState } from '../kernel-state/kernel-state.js'
 import { createEventKey, createExtensionPointKey, createServiceKey } from '../keys/keys.js'
 import type { TLogLevel } from '../logger/logger.js'
@@ -505,6 +506,317 @@ describe('createKernel', () => {
       await kernel.stop()
 
       expect(receivedPayloads).toEqual(['published in start'])
+    })
+  })
+
+  describe('module source', () => {
+    it('starts the modules of a static list and keeps the order in which they were passed in when they do not depend on each other', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({ id: 'shell' }),
+          journal.defineModule({ id: 'users' }),
+          journal.defineModule({ id: 'audit' })
+        ]
+      })
+
+      await kernel.start()
+
+      expect(journal.entries).toEqual([
+        'register shell',
+        'register users',
+        'register audit',
+        'start shell',
+        'start users',
+        'start audit'
+      ])
+    })
+
+    it('is in the created state when it is created with an asynchronous module source', () => {
+      const journal = createCallJournal()
+
+      const kernel = createKernel({
+        modules: async () => [journal.defineModule({ id: 'users' })]
+      })
+
+      expect(kernel.getState()).toBe('created')
+    })
+
+    it('does not call the asynchronous module source when it is created', () => {
+      const moduleSource = vi.fn(async () => [])
+
+      createKernel({ modules: moduleSource })
+
+      expect(moduleSource).not.toHaveBeenCalled()
+    })
+
+    it('calls the asynchronous module source once when it starts', async () => {
+      const journal = createCallJournal()
+      const moduleSource = vi.fn(async () => [journal.defineModule({ id: 'users' })])
+      const kernel = createKernel({ modules: moduleSource })
+
+      await kernel.start()
+
+      expect(moduleSource).toHaveBeenCalledTimes(1)
+    })
+
+    it('starts the modules an asynchronous module source returns in module order', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: async () => [
+          journal.defineModule({ id: 'billing', dependsOn: ['users'] }),
+          journal.defineModule({ id: 'users' })
+        ]
+      })
+
+      await kernel.start()
+
+      expect(journal.entries).toEqual([
+        'register users',
+        'register billing',
+        'start users',
+        'start billing'
+      ])
+    })
+
+    it('is in the running state after it starts with an asynchronous module source', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: async () => [journal.defineModule({ id: 'users' })]
+      })
+
+      await kernel.start()
+
+      expect(kernel.getState()).toBe('running')
+    })
+
+    it('keeps the order in which an asynchronous module source returns modules that do not depend on each other', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: async () => [
+          journal.defineModule({ id: 'shell' }),
+          journal.defineModule({ id: 'users' }),
+          journal.defineModule({ id: 'audit' })
+        ]
+      })
+
+      await kernel.start()
+
+      expect(journal.entries).toEqual([
+        'register shell',
+        'register users',
+        'register audit',
+        'start shell',
+        'start users',
+        'start audit'
+      ])
+    })
+
+    it('waits for the asynchronous module source before it calls the first register hook', async () => {
+      const journal = createCallJournal()
+      const sourceReturned = createDeferred()
+      const kernel = createKernel({
+        modules: async () => {
+          await sourceReturned.promise
+          return [journal.defineModule({ id: 'users' })]
+        }
+      })
+
+      const starting = kernel.start()
+      await flushMicrotasks()
+      const entriesBeforeSourceReturned = [...journal.entries]
+      sourceReturned.resolve()
+      await starting
+
+      expect(entriesBeforeSourceReturned).toEqual([])
+      expect(journal.entries).toEqual(['register users', 'start users'])
+    })
+
+    it('stops the modules an asynchronous module source returned in reverse module order', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: async () => [
+          journal.defineModule({ id: 'billing', dependsOn: ['users'] }),
+          journal.defineModule({ id: 'users' })
+        ]
+      })
+      await kernel.start()
+
+      await kernel.stop()
+
+      expect(journal.entries.slice(-2)).toEqual(['stop billing', 'stop users'])
+    })
+
+    it('rejects a concurrent second start with INVALID_STATE while the asynchronous module source has not returned', async () => {
+      const journal = createCallJournal()
+      const sourceReturned = createDeferred()
+      const kernel = createKernel({
+        modules: async () => {
+          await sourceReturned.promise
+          return [journal.defineModule({ id: 'users' })]
+        }
+      })
+
+      const firstStarting = kernel.start()
+      await flushMicrotasks()
+      const secondStarting = kernel.start()
+
+      await expectKernelErrorRejection(secondStarting, 'INVALID_STATE')
+      sourceReturned.resolve()
+      await firstStarting
+    })
+
+    it('calls the asynchronous module source once when a concurrent second start is rejected', async () => {
+      const journal = createCallJournal()
+      const sourceReturned = createDeferred()
+      const moduleSource = vi.fn(async () => {
+        await sourceReturned.promise
+        return [journal.defineModule({ id: 'users' })]
+      })
+      const kernel = createKernel({ modules: moduleSource })
+
+      const firstStarting = kernel.start()
+      const secondStarting = kernel.start()
+      await expect(secondStarting).rejects.toThrow()
+      sourceReturned.resolve()
+      await firstStarting
+
+      expect(moduleSource).toHaveBeenCalledTimes(1)
+    })
+
+    it('rejects start with MODULE_SOURCE_FAILED carrying the original cause when the module source rejects', async () => {
+      const cause = new Error('module source rejected')
+      const kernel = createKernel({
+        modules: async () => {
+          await Promise.resolve()
+          throw cause
+        }
+      })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'MODULE_SOURCE_FAILED')
+      await expect(starting).rejects.toHaveProperty('cause', cause)
+    })
+
+    it('rejects start with MODULE_SOURCE_FAILED carrying the original cause when the module source throws', async () => {
+      const cause = new Error('module source threw')
+      const kernel = createKernel({
+        modules: () => {
+          throw cause
+        }
+      })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'MODULE_SOURCE_FAILED')
+      await expect(starting).rejects.toHaveProperty('cause', cause)
+    })
+
+    it('rejects start with MODULE_SOURCE_FAILED carrying no module id', async () => {
+      const kernel = createKernel({
+        modules: async () => {
+          throw new Error('module source rejected')
+        }
+      })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'MODULE_SOURCE_FAILED')
+      await expect(starting).rejects.toHaveProperty('moduleId', undefined)
+    })
+
+    it('rejects start with MODULE_SOURCE_FAILED carrying the original kernel error when the module source rejects with one', async () => {
+      const cause = new KernelError('INVALID_ID', { message: 'module source rejected' })
+      const kernel = createKernel({
+        modules: async () => {
+          throw cause
+        }
+      })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'MODULE_SOURCE_FAILED')
+      await expect(starting).rejects.toHaveProperty('cause', cause)
+    })
+
+    it('is in the failed state after the module source fails', async () => {
+      const kernel = createKernel({
+        modules: async () => {
+          throw new Error('module source rejected')
+        }
+      })
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(kernel.getState()).toBe('failed')
+    })
+
+    it('rejects start after the module source failed with INVALID_STATE', async () => {
+      const kernel = createKernel({
+        modules: async () => {
+          throw new Error('module source rejected')
+        }
+      })
+      await expect(kernel.start()).rejects.toThrow()
+
+      await expectKernelErrorRejection(kernel.start(), 'INVALID_STATE')
+    })
+
+    it('does not call the module source again when start is rejected after the module source failed', async () => {
+      const moduleSource = vi.fn(async () => {
+        throw new Error('module source rejected')
+      })
+      const kernel = createKernel({ modules: moduleSource })
+      await expect(kernel.start()).rejects.toThrow()
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(moduleSource).toHaveBeenCalledTimes(1)
+    })
+
+    it('rejects start with DUPLICATE_MODULE, not MODULE_SOURCE_FAILED, when the asynchronous module source returns two modules with the same id', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: async () => [
+          journal.defineModule({ id: 'users' }),
+          journal.defineModule({ id: 'users' })
+        ]
+      })
+
+      await expectKernelErrorRejection(kernel.start(), 'DUPLICATE_MODULE')
+    })
+
+    it('rejects start with INVALID_MANIFEST carrying the module id when the asynchronous module source returns an invalid plain definition', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: async () => [journal.createDefinition({ id: 'billing', version: '' })]
+      })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'INVALID_MANIFEST')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
+    })
+
+    it('rejects start with LIFECYCLE_FAILED, not MODULE_SOURCE_FAILED, when a register hook of a module from the asynchronous module source fails', async () => {
+      const journal = createCallJournal()
+      const cause = new Error('users register failed')
+      const kernel = createKernel({
+        modules: async () => [
+          journal.defineModule({
+            id: 'users',
+            register: () => {
+              throw cause
+            }
+          })
+        ]
+      })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'LIFECYCLE_FAILED')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'users')
     })
   })
 

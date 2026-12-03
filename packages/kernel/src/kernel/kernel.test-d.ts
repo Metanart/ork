@@ -2,9 +2,10 @@ import { describe, expectTypeOf, it } from 'vitest'
 
 import type { TKernelState } from '../kernel-state/kernel-state.js'
 import type { IModuleContext } from '../module-context/module-context.js'
+import type { IModuleDefinition } from '../module-definition/module-definition.js'
 import { defineModule } from '../module-definition/module-definition.js'
 
-import type { IKernel, IKernelOptions } from './kernel.js'
+import type { IKernel, IKernelOptions, TModuleSource } from './kernel.js'
 import { createKernel } from './kernel.js'
 
 interface IServerContext {
@@ -26,10 +27,59 @@ describe('createKernel types', () => {
     expectTypeOf<IKernel['stop']>().returns.toEqualTypeOf<Promise<void>>()
   })
 
-  it('passes the base module context to the hooks of its modules', () => {
-    expectTypeOf<IKernelOptions['modules'][number]['register']>()
+  it('takes its modules from a module source', () => {
+    expectTypeOf<IKernelOptions['modules']>().toEqualTypeOf<TModuleSource>()
+  })
+
+  it('accepts a static list or an asynchronous function that returns the list as a module source', () => {
+    expectTypeOf<TModuleSource>().toEqualTypeOf<
+      | readonly IModuleDefinition<IModuleContext>[]
+      | (() => Promise<readonly IModuleDefinition<IModuleContext>[]>)
+    >()
+  })
+
+  it('passes the base module context to the hooks of the modules of a static list', () => {
+    expectTypeOf<Extract<TModuleSource, readonly unknown[]>[number]['register']>()
       .parameter(0)
       .toEqualTypeOf<IModuleContext>()
+  })
+
+  it('passes the base module context to the hooks of the modules an asynchronous module source returns', () => {
+    expectTypeOf<Awaited<ReturnType<Extract<TModuleSource, () => unknown>>>[number]['register']>()
+      .parameter(0)
+      .toEqualTypeOf<IModuleContext>()
+  })
+
+  it('accepts an asynchronous module source that returns modules whose hooks use the base module context', () => {
+    const definition = defineModule<IModuleContext>({
+      id: 'users',
+      version: '1.0.0',
+      dependsOn: [],
+      register: (context) => {
+        context.logger.info('registered')
+      }
+    })
+
+    createKernel({ modules: async () => [definition] })
+  })
+
+  it('does not accept an asynchronous module source that returns modules whose hooks need fields of an environment', () => {
+    const definition = defineModule<IModuleContext & IServerContext>({
+      id: 'users',
+      version: '1.0.0',
+      dependsOn: [],
+      register: (context) => {
+        context.http.route('/users')
+      }
+    })
+
+    // @ts-expect-error
+    createKernel({ modules: async () => [definition] })
+  })
+
+  it('does not accept a module source that returns something other than module definitions', () => {
+    // @ts-expect-error
+    createKernel({ modules: async () => ['users'] })
   })
 
   it('accepts a module whose hooks use the base module context', () => {
