@@ -3,7 +3,7 @@ import { defineProject } from 'vitest/config'
 export default defineProject({
   test: {
     name: 'kernel',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'test/integration/**/*.test.ts'],
     provide: { testRuntime: 'node' },
     typecheck: {
       enabled: true,

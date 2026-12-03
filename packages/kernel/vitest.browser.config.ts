@@ -4,7 +4,7 @@ import { playwright } from '@vitest/browser-playwright'
 export default defineProject({
   test: {
     name: 'kernel-browser',
-    include: ['src/**/*.isomorphic.test.ts'],
+    include: ['src/**/*.isomorphic.test.ts', 'test/integration/**/*.isomorphic.test.ts'],
     provide: { testRuntime: 'browser' },
     browser: {
       enabled: true,
