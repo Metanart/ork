@@ -34,4 +34,4 @@ Applications planned on ork serve callers with different roles. In the first of 
 
 ## Reopen if
 
-Not set by the owner yet. Proposed: a policy needs knowledge of the data of a module that the module cannot express through the permissions it declares.
+A policy needs knowledge of the data of a module that the module cannot express through the permissions it declares.

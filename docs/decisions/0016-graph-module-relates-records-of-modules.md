@@ -87,8 +87,6 @@ The question was whether to relax 0008 for such data, and if not, how records of
 
 ## Reopen if
 
-Not set by the owner yet. Proposed:
-
 - the graph module starts to collect business logic of the modules or becomes a bottleneck;
 - summaries regularly fall out of step with the data of their modules;
 - operations are refused on held nodes so often that retries become a problem.

@@ -44,4 +44,4 @@ arch, another project of the owner, has a Tasks domain that does this for one pr
 
 ## Reopen if
 
-Not set by the owner yet. Proposed: work that needs the queue cannot run on SQLite in several processes, or needs a separate server anyway.
+Work that needs the queue cannot run on SQLite in several processes, or needs a separate server anyway.
