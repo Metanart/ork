@@ -1,6 +1,6 @@
 # 0017. Access control is a module of ork: modules declare permissions, a policy decides
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-03
 
 ## Context
