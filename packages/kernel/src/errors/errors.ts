@@ -15,7 +15,8 @@ export type TKernelErrorCode =
   | "INVALID_STATE"
   | "LIFECYCLE_FAILED"
   | "STOP_FAILED"
-  | "MODULE_SOURCE_FAILED";
+  | "MODULE_SOURCE_FAILED"
+  | "DUPLICATE_CONTEXT_FIELD";
 
 export interface IMissingDependency {
   readonly moduleId: string;

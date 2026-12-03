@@ -22,6 +22,7 @@ const codesWithoutDetails: readonly TCodeWithoutDetails[] = [
   "INVALID_STATE",
   "LIFECYCLE_FAILED",
   "MODULE_SOURCE_FAILED",
+  "DUPLICATE_CONTEXT_FIELD",
 ];
 
 describe("KernelError", () => {

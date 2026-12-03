@@ -36,6 +36,8 @@ A name is part of the design. A reader must be able to tell from a name alone wh
 | module definition | the manifest plus the hooks; what `defineModule` returns | `definition`, `IModuleDefinition` | spec, descriptor |
 | hook | a lifecycle function of a module: `register`, `start`, `stop` | `hook`, `TModuleHook` | callback, handler |
 | module context | the object the kernel passes to the hooks of a module | `context` | ctx, hook context, api |
+| base field | a field the kernel puts in every module context: `moduleId`, `manifest`, `services`, `extensionPoints`, `eventBus`, `logger` | `baseContext`, `IBaseModuleContextOptions` (the options without the context extension) | core field, default field |
+| context extension | the function the host gives the kernel for an environment; it returns the environment fields added to the module context and must not return a base field | `contextExtension`, `TContextExtension` | context factory, context enricher, context provider |
 | dependency | a module listed in another module's `dependsOn` | `dependency`, `dependencyId` | requirement, parent |
 | dependent | a module that lists this one in its `dependsOn` | `dependent` | child, consumer |
 | module order | the order in which modules are registered and started | `order` | sequence |
