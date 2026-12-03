@@ -92,7 +92,7 @@ This is a summary of the rules that the stories below verify. If a story and the
 ### Errors and events
 
 - **A `register` failure** aborts the start: no module is started, the kernel goes to "failed".
-- **A `start` failure of module N** — already started modules are stopped in reverse order, the kernel goes to "failed".
+- **A `start` failure of module N** — first the subscriptions of module N and of every module that was not started are removed, then the already started modules are stopped in reverse order, the kernel goes to "failed". A started module keeps its subscriptions until its own `stop` has finished.
 - **Errors in `stop`** — the remaining modules are still stopped, the errors are collected into one aggregate error.
 - **Publishing an event** completes when all handlers have finished.
 - **An event handler error** goes to the logger and affects neither the publisher nor other subscribers.
@@ -381,7 +381,7 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 - **Resolution errors** (K4) during start move the kernel to "failed".
 - **Hook failures:**
   - a `register` failure of module X → no `start` is called, the state is "failed", `LIFECYCLE_FAILED` with id X and the original cause;
-  - a `start` failure of module N → previously started modules are stopped in reverse order, `stop` of module N is not called, the state is "failed", `LIFECYCLE_FAILED`;
+  - a `start` failure of module N → the subscriptions of module N and of every module that was not started are removed before the first `stop` of the rollback, then previously started modules are stopped in reverse order, `stop` of module N is not called, the state is "failed", `LIFECYCLE_FAILED`;
   - if the rollback also fails, its failures are attached to `LIFECYCLE_FAILED` as typed details: a list of module ids and causes, like the one of `STOP_FAILED`.
 - **Stop errors:** errors in `stop` do not prevent stopping the remaining modules, `STOP_FAILED` with the list of modules is thrown, the state is "stopped".
 - **Invalid state** — `INVALID_STATE`:
