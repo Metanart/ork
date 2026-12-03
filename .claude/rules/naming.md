@@ -89,7 +89,7 @@ Some verbs are fixed by the specification and are used only with their own objec
 
 | Verb                        | Object                                  |
 | --------------------------- | --------------------------------------- |
-| `provide`, `get`            | a service                               |
+| `provide`                   | a service                               |
 | `declare`                   | an extension point                      |
 | `contribute`                | a contribution to an extension point    |
 | `read`                      | the contributions of an extension point |
@@ -97,6 +97,8 @@ Some verbs are fixed by the specification and are used only with their own objec
 | `publish`                   | an event                                |
 | `register`, `start`, `stop` | a module, through its hooks             |
 | `transition`                | the kernel state                        |
+
+A provided service is read with `get`, which keeps the meaning it has in the first table and is not limited to services.
 
 Opposites come in fixed pairs: `start` and `stop`, `subscribe` and `unsubscribe`. Do not pair a verb with a different opposite.
 
@@ -114,14 +116,25 @@ In test fixtures: `expect…` asserts inside a test, `capture…` runs code and 
 - An exported primitive constant is in UPPER_SNAKE_CASE: `KERNEL_ID`. Every other constant is in camelCase. A regular expression ends with `Pattern`.
 - A string literal of a closed set is in kebab-case: `"extension-point"`. An action reads as verb and object: `"provide-service"`.
 - An error code is in UPPER_SNAKE_CASE and reads as an English phrase: `DUPLICATE_SERVICE`, `SERVICE_NOT_FOUND`.
-- No abbreviations. The only one allowed is `id`.
+- No abbreviations. The only ones allowed are `id`, the names of the layers `ui`, `api` and `repo`, and the terms the section on components names.
 - No single-letter names, not even in a callback.
 - `data`, `info`, `item`, `value`, `result`, `object`, `manager`, `helper`, `util`, `handle` and `process` are not names. They are allowed only in code that is generic over what it handles.
+
+## Components
+
+A component is a function that returns what the user sees. Its names follow the terms of the UI library, and these forms replace the ones above where the two differ:
+
+- A component is a noun in PascalCase that says what it is, not what it does: `PaymentForm`. Its file is in kebab-case like any other: `payment-form.tsx`.
+- `props` and `ref` are terms of the library and are allowed as names.
+- The type of the props of a component is `I<Component>Props`: `IPaymentFormProps`.
+- A prop that takes a function to call on a user action is `on<Action>`: `onSubmit`. The function passed to it is named as any other function, by what it does.
+- A hook is `use` plus what it provides: `usePaymentStatus`.
+- A boolean prop that the component defines starts with `is`, `has` or `can`, as any boolean. A native attribute that the component passes through keeps its own name: `disabled`.
 
 ## Files and directories
 
 - File and directory names are in kebab-case.
-- A unit lives in a directory named after its concept, a singular noun from the glossary. A plural is used only for a family of sibling things: `keys`.
-- The main file of a unit has the name of its directory: `module-id/module-id.ts`.
+- In a package a unit lives in a directory named after its concept, a singular noun from the glossary. A plural is used only for a family of sibling things: `keys`. The main file of the unit has the name of its directory: `module-id/module-id.ts`.
+- In a module or an application a unit is a file in a layer directory and has no directory of its own: the structure of modules and applications allows no level below the layer.
 - A file is named after the concept it holds, never after the technical kind of its contents. No `types.ts`, `utils.ts`, `helpers.ts`, `common.ts`, `constants.ts` or `misc.ts`, and no `index.ts` other than the entry point of a package, a domain or a feature.
 - A fixture file is named after what it provides: `recording-logger.ts`.

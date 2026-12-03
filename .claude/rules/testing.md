@@ -11,8 +11,9 @@ paths:
 
 ## Layout
 
-- Tests live next to the code they test: `src/<unit>/<unit>.test.ts` and `src/<unit>/<unit>.test-d.ts`.
+- The tests of a unit live next to the code they test. In a package that is `src/<unit>/<unit>.test.ts` and `src/<unit>/<unit>.test-d.ts`. In a module or an application, where a unit is a file in a layer directory, it is `<file>.test.ts` and `<file>.test-d.ts` next to `<file>.ts`.
 - Each unit has its own test file. Do not collect the tests of several units in one file. A test file next to a package entry point covers only the entry point itself.
+- A test of behavior that no single unit has is not a unit test. It is laid out as the section on integration and e2e tests describes.
 - Shared fixtures live in `test/fixtures` of the package.
 - Test files are excluded from the build output.
 
@@ -38,6 +39,16 @@ paths:
 
 - Type tests use Vitest `expectTypeOf` and `assertType`.
 - Expected compile errors use `@ts-expect-error` directives. They are compiler directives, not comments, and are allowed in type tests.
+
+## Integration and e2e tests
+
+Integration and e2e tests check behavior that no single unit has: several units working together, several packages or modules, or the whole system in a real runtime.
+
+- A test that stays inside one package, module or application lives in its `test/integration` directory, next to `test/fixtures`.
+- A test that crosses packages or modules lives in a workspace package of its own and uses the others only through their public entry points.
+- A file is named after the scenario it checks, never after a unit: `<scenario>.test.ts`.
+- They add to unit tests and never replace them. A behavior of one unit is tested by the tests of that unit, whether or not an integration test passes through it.
+- The other conventions hold: one behavior per test, real implementations of the project's own code, and only external boundaries replaced. In an e2e test nothing is replaced that the real runtime provides.
 
 ## Visual regression tests
 

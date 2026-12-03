@@ -42,6 +42,7 @@ Every new task is done in its own git worktree, on its own branch, and is delive
 - A new worktree has no installed dependencies. Install them before the first commit: the git hooks need them.
 - When the work is done, push the branch and open a pull request for it.
 - A follow-up to a task whose pull request is still open, such as a fix after a review, is not a new task. It continues in the worktree and the pull request of that task.
+- After the pull request of a task is merged, remove its worktree. Before removing it, make sure it holds no uncommitted changes and no commits that were not pushed.
 - An agent started by another agent works in the worktree of the agent that started it.
 - A task that changes no files, such as a question, a review or an investigation, needs no worktree.
 
