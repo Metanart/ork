@@ -10,6 +10,7 @@ paths:
 ## Layout
 
 - Tests live next to the code they test: `src/<unit>/<unit>.test.ts` and `src/<unit>/<unit>.test-d.ts`.
+- Each unit has its own test file. Do not collect the tests of several units in one file. A test file next to a package entry point covers only the entry point itself.
 - Shared fixtures live in `test/fixtures` of the package.
 - Test files are excluded from the build output.
 
