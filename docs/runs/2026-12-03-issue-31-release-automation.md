@@ -21,22 +21,22 @@
 
 ### Round 1, code review (verdict: changes requested)
 
-- Should fix, `.github/workflows/release.yml:25` and `:38`: "contain YAML comments the task did not ask for. Line 25 copies the comment from `pr-quality.yml`. Line 38 is a new comment explaining `CHANGESET_TOKEN`. Rule broken: CLAUDE.md \"Comments and documentation: Do not add comments to code … unless explicitly asked to\" (also DR 0015). The older workflows do carry comments, so \"follow the existing conventions\" pulls the other way. The written rule is explicit, though, and the reason for the token is already recorded in DR 0016."
+- Should fix, `.github/workflows/release.yml:25` and `:38`: "contain YAML comments the task did not ask for. Line 25 copies the comment from `pr-quality.yml`. Line 38 is a new comment explaining `CHANGESET_TOKEN`. Rule broken: CLAUDE.md \"Comments and documentation: Do not add comments to code … unless explicitly asked to\" (also DR 0015). The older workflows do carry comments, so \"follow the existing conventions\" pulls the other way. The written rule is explicit, though, and the reason for the token is already recorded in DR 0018."
   - Outcome: fixed by `infra-developer` (run 2).
 - Should fix, delivery level: "Issue #31 has `delivery:auto-merge`. This diff touches `.github/workflows/`, the root and package `package.json` files, `docs/decisions/` and `docs/project/intent.md`. Each of these fails the auto-merge condition \"only new test files and documentation … except `CLAUDE.md` and `docs/project/intent.md`\". Rule: CLAUDE.md \"Delivery level\". The agent has to replace `delivery:auto-merge` with `delivery:pr-review` on the issue and the PR, and say in the PR which condition failed. Lowering the level does not remove `owner:approved`."
   - Outcome: still open. It is a label change, which the caller makes; the agents of this run do not change labels.
 - Nit, `packages/kernel/package.json:20-23` and `packages/browser-testing/package.json:29-32`: "the tarballs ship `*.js.map` and `*.d.ts.map`, but those files point to `../src/*.ts`, which is not shipped (`sourceMap` and `declarationMap` in `packages/tsconfig/base.json`). The result is dangling maps and a \"go to definition\" that leads nowhere for consumers. Either ship `src` or drop the maps from `files`."
   - Outcome: still open.
-- Nit, `docs/decisions/0016-publish-to-github-packages-with-changesets.md:31`: "gives the wrong reason the branch check does not fire. It says the branch check of the git hooks \"does not run\" in CI. In fact husky 9 does install the hooks in CI [...] The check is avoided because `changesets/action@v2` commits and pushes tags through the GitHub API (`push-with-git-cli` defaults to `false`), so no local `git commit` or `git push` runs. If `push-with-git-cli: true` were ever set, the pre-commit hook would reject `changeset-release/main`."
+- Nit, `docs/decisions/0018-publish-to-github-packages-with-changesets.md:31`: "gives the wrong reason the branch check does not fire. It says the branch check of the git hooks \"does not run\" in CI. In fact husky 9 does install the hooks in CI [...] The check is avoided because `changesets/action@v2` commits and pushes tags through the GitHub API (`push-with-git-cli` defaults to `false`), so no local `git commit` or `git push` runs. If `push-with-git-cli: true` were ever set, the pre-commit hook would reject `changeset-release/main`."
   - Outcome: still open.
-- Info: "tags are pushed by the action with `github-token`, which is `CHANGESET_TOKEN`, not `GITHUB_TOKEN`. That token therefore needs Contents write for tags as well as for the Version PR. DR 0016:22 mentions it only for the Version PR."
+- Info: "tags are pushed by the action with `github-token`, which is `CHANGESET_TOKEN`, not `GITHUB_TOKEN`. That token therefore needs Contents write for tags as well as for the Version PR. DR 0018:22 mentions it only for the Version PR."
   - Outcome: still open.
 
 ### Round 2, code review (verdict: changes requested)
 
 - Should fix, `packages/kernel/README.md:25`: "still says \"`@metanart/kernel` is a private workspace package.\" This change removes `private` from `packages/kernel/package.json` and publishes the package. The sentence is now false. It also ships to every consumer: `package/README.md` is inside `metanart-kernel-0.0.0.tgz`."
   - Outcome: fixed by `infra-developer` (run 3).
-- Nit, `docs/decisions/0016-publish-to-github-packages-with-changesets.md:31`: the same point as the round 1 nit: "That reason is not accurate. [...] The record would be more accurate if it named that dependency."
+- Nit, `docs/decisions/0018-publish-to-github-packages-with-changesets.md:31`: the same point as the round 1 nit: "That reason is not accurate. [...] The record would be more accurate if it named that dependency."
   - Outcome: still open.
 - Nit: "The kernel and browser-testing tarballs ship `*.js.map` and `*.d.ts.map` files whose `sources` point to `../src/*.ts`. The `src` folder is not packed, so the maps lead nowhere. Cause: `declarationMap` and `sourceMap` in `packages/tsconfig/base.json:18-19`. That setting predates this change."
   - Outcome: still open.
@@ -73,7 +73,7 @@ None.
 
 - Security review round 1: two should-fix findings and one nit, quoted above.
 - The delivery level: issue #31 has `delivery:auto-merge`, and the diff fails its conditions.
-- Code review nits: the source maps in the kernel and browser-testing tarballs, and the stated reason in DR 0016 line 31 why the branch check does not run. Also the info item about the token that pushes the tags.
+- Code review nits: the source maps in the kernel and browser-testing tarballs, and the stated reason in DR 0018 line 31 why the branch check does not run. Also the info item about the token that pushes the tags.
 
 ## After the run
 
@@ -81,7 +81,7 @@ The calling session fixed the findings of security review round 1 and two items 
 
 - `pnpm/action-setup` and `changesets/action` are pinned to the commit SHAs of `v6.1.1` and `v2.1.2`, without trailing comments, because of the rule against comments in code.
 - The build runs in its own step before the changesets step, the `release` script only runs `changeset publish`, checkout has `persist-credentials: false`, and the job has no pnpm cache.
-- DR 0016 gives the real reason the branch name check does not fire, and says that `CHANGESET_TOKEN` also creates the tags.
+- DR 0018 gives the real reason the branch name check does not fire, and says that `CHANGESET_TOKEN` also creates the tags.
 - The source maps that point to the missing `src` were left as they are.
 
 A second security review of the fixed work approved it with nits and info items only.
