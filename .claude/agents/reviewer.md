@@ -28,7 +28,8 @@ Read:
 3. **Constraints.** Every constraint the specification and the project's instructions put on the affected area, for example allowed dependencies, platform APIs or the public surface.
 4. **Project rules.** Every rule in the project's instructions that applies to the changed files, and the rules for commit messages when commits are under review.
 5. **Code quality:** correctness, edge cases, simplicity, dead code, naming, exports beyond what the specification requires.
-6. **Verification.** Run every command the project's instructions require for a task to be done, typically tests, static checks and build, and record the outcome of each, including quality gates.
+6. **Complexity.** Work out the big O time and space complexity of the code the change adds or alters, in terms of the size of its inputs. Report code whose complexity is worse than the specification requires or than the problem needs, naming the complexity it has and the one it could have.
+7. **Verification.** Run every command the project's instructions require for a task to be done, typically tests, static checks and build, and record the outcome of each, including quality gates.
 
 ## Rules
 
