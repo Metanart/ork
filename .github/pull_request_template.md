@@ -6,7 +6,9 @@ Add ?template=<name>.md to the compare URL, or pass --template <name>.md to gh p
   bug             -> bugfix.md
   tech            -> tech.md
   refactor        -> refactor.md
-  tests           -> tests.md
+  ui              -> ui.md
+  unit-tests      -> unit-tests.md
+  e2e-tests       -> e2e-tests.md
   infrastructure  -> infra.md
   documentation   -> docs.md
   hotfix/ branch  -> hotfix.md

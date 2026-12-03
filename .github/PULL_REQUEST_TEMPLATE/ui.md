@@ -1,0 +1,34 @@
+## Issue
+
+Closes #
+
+## Summary
+
+<!-- What the user sees or can do now, or what the design system gains. -->
+
+## Changes
+
+-
+
+## Screenshots
+
+<!-- Before and after, for every state and theme that changed. -->
+
+## Stories
+
+<!-- The stories added or changed. -->
+
+-
+
+## Public API
+
+<!-- New or changed components, props, events and tokens. Write "None" if the public API is unchanged. -->
+
+## Checklist
+
+- [ ] Behavior tests were written first and failed for the expected reason
+- [ ] Every state and variant has a story
+- [ ] Accessibility is covered by tests: role, accessible name, keyboard, focus
+- [ ] The change uses design tokens, not hard-coded values
+- [ ] `pnpm test`, `pnpm typecheck` and `pnpm build` pass
+- [ ] A changeset is added for every affected package

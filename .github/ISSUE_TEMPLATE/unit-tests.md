@@ -1,8 +1,8 @@
 ---
-name: Tests
-about: New tests for behavior that already exists and is not covered
+name: Unit tests
+about: New unit tests for behavior of one unit that already exists and is not covered
 title: ''
-labels: tests
+labels: unit-tests
 ---
 
 ## Goal
@@ -11,7 +11,7 @@ labels: tests
 
 ## Scope
 
-<!-- The package or unit under test, and what is left out. -->
+<!-- The unit under test, its package, and what is left out. -->
 
 ## Test scenarios
 
