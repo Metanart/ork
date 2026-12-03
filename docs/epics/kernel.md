@@ -65,10 +65,12 @@ This is a summary of the rules that the stories below verify. If a story and the
 - **Kernel states:** created → registering → starting → running → stopping → stopped, plus "failed".
 - **A kernel instance is single-use:** after stopping or failing it cannot be started again.
 - **Services:**
-  - are provided only in the registering state;
+  - modules provide services only in the registering state;
+  - the host provides kernel services in the created and registering states;
   - during registering, a service can be obtained only from a module that has already registered.
 - **Extension points:**
-  - are declared and receive contributions only in the registering state;
+  - modules declare extension points and contribute only in the registering state;
+  - the host declares kernel extension points in the created and registering states;
   - are read only after it;
   - their contribution lists are frozen once the registering state ends.
 - **Events:**
@@ -80,7 +82,7 @@ This is a summary of the rules that the stories below verify. If a story and the
 - **Module order** is topological by `dependsOn`. Ties keep the order in which modules were passed in, so the result is deterministic.
 - **Start:** first `register` of all modules, then `start` of all modules, both in this order.
 - **Stop:** `stop` is called in reverse order and only for started modules.
-- **Contributions to an extension point** are ordered by module order first, then by contribution order within a module.
+- **Contributions to an extension point** keep the order in which they were added. `register` hooks run in module order, so this is module order first, then contribution order within a module.
 - **Event subscribers** are called in subscription order.
 
 ### Errors and events
@@ -103,13 +105,13 @@ Every kernel error has a code, a module id (where applicable) and the original c
 | `DUPLICATE_MODULE` | two modules with the same id |
 | `MISSING_DEPENDENCY` | a dependency is missing from the module list; the error lists all missing dependencies |
 | `DEPENDENCY_CYCLE` | a dependency cycle; the error contains the cycle path |
-| `KEY_NAMESPACE_MISMATCH` | an action with a key the module does not own |
+| `KEY_NAMESPACE_MISMATCH` | an action with a key the module does not own; for the host, a kernel action with a key that is not a kernel key |
 | `SERVICE_NOT_FOUND` | the service has not been provided |
 | `DUPLICATE_SERVICE` | a service is provided twice under the same key |
 | `SERVICE_ACCESS_DENIED` | the service owner is not among the module's dependencies |
 | `EXTENSION_POINT_NOT_FOUND` | the extension point has not been declared |
 | `DUPLICATE_EXTENSION_POINT` | an extension point is declared twice |
-| `EXTENSION_POINT_ACCESS_DENIED` | a contribution to an extension point whose owner is not among the module's dependencies |
+| `EXTENSION_POINT_ACCESS_DENIED` | a contribution to an extension point, or a read of it, by a module that may not use its key |
 | `EVENT_ACCESS_DENIED` | a subscription to an event whose owner is not among the module's dependencies |
 | `INVALID_STATE` | an action in the wrong state: providing a service outside registering, a repeated `start`, etc. |
 | `LIFECYCLE_FAILED` | a `register` or `start` hook failed; contains the module id and the cause |
@@ -280,6 +282,7 @@ The registry is tested on its own: the state and the dependency graph are set di
   - getting a service that has not been provided → `SERVICE_NOT_FOUND`;
   - providing outside the registering state → `INVALID_STATE`.
 - **Kernel services** (`kernel.*` keys) are provided by the host and available to any module.
+- **Host state:** the host provides kernel services in the created and registering states, later → `INVALID_STATE`.
 - **Isolation:** each module has its own scoped access that knows the module id, and one module cannot act on behalf of another.
 - **Type tests:**
   - the type of the obtained service is inferred from the key;
@@ -289,11 +292,13 @@ The registry is tested on its own: the state and the dependency graph are set di
 
 **Goal:** declaring extension points, contributing to them and reading contributions.
 
+The scoped access of a module takes the acting module as id and `dependsOn`, like K5. The registry does not know the module order.
+
 **Tests first:**
 - **Main scenario:**
   - the owner declares an extension point, modules depending on the owner add contributions;
   - the owner reads the list with the source module id on each contribution;
-  - contributions are ordered by module order, and within a module by contribution order.
+  - contributions keep the order in which they were added, across modules and within a module.
 - **Rejections:**
   - declaring someone else's key → `KEY_NAMESPACE_MISMATCH`;
   - declaring twice → `DUPLICATE_EXTENSION_POINT`;
@@ -304,6 +309,7 @@ The registry is tested on its own: the state and the dependency graph are set di
   - reading before it ends → `INVALID_STATE`;
   - the returned list is immutable.
 - **Kernel extension points** (`kernel.*`) are declared by the host, any module may contribute to them.
+- **Host state:** the host declares kernel extension points in the created and registering states, later → `INVALID_STATE`.
 - **Type test:** a contribution of the wrong type does not compile.
 
 ### K7. Event bus
@@ -365,6 +371,7 @@ Tests use modules from the call journal.
 - **State rules in integration:**
   - a service cannot be provided from `start`;
   - contributions cannot be read during registering and are frozen after it;
+  - contributions come in module order, then in contribution order within a module, even when modules were passed in another order;
   - an event cannot be published from `register`.
 
 ### K10. Module source
@@ -381,7 +388,7 @@ Tests use modules from the call journal.
 **Goal:** everything the host and the environments (server and web kernels) need to assemble the system.
 
 **Tests first:**
-- **Before start the host can:**
+- **Before start and during registering the host can:**
   - provide kernel services;
   - declare kernel extension points;
   - set the logger and the context extension function.
@@ -426,8 +433,10 @@ Tests use modules from the call journal.
   | Action | Allowed in |
   |---|---|
   | providing a service | registering |
+  | providing a kernel service (host) | created, registering |
   | obtaining a service | registering, starting, running, stopping |
   | declaring an extension point | registering |
+  | declaring a kernel extension point (host) | created, registering |
   | contributing to an extension point | registering |
   | reading contributions | starting, running, stopping |
   | subscribing to an event | registering, starting |
