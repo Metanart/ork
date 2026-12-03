@@ -101,8 +101,8 @@ describe("defineModule", () => {
   describe("invalid module id", () => {
     it.each(["", "Billing", "1billing", "billing-", "bill--ing", "bill ing", "billing.core"])(
       "rejects the module id '%s' with INVALID_ID",
-      (id) => {
-        const error = captureError(() => defineModule(definitionOf({ id })));
+      (moduleId) => {
+        const error = captureError(() => defineModule(definitionOf({ id: moduleId })));
 
         expectKernelError(error, "INVALID_ID");
       },

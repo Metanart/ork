@@ -4,7 +4,7 @@
 
 Build `@ork/kernel`, the shared microkernel of ork. It does three things: accepts modules, determines their start order and organizes how they interact. The kernel contains no business logic: that lives in modules.
 
-The server kernel (`@ork/server-kernel`) and the web kernel (`@ork/web-kernel`) are built on top of this package and add to the module context whatever exists only in their environment. The work follows TDD: tests are written before code.
+The server kernel (`@ork/server-kernel`) and the web kernel (`@ork/web-kernel`) are built on top of this package and add to the module context whatever exists only in their runtime. The work follows TDD: tests are written before code.
 
 ## Decisions
 
@@ -44,7 +44,7 @@ This is a summary of the rules that the stories below verify. If a story and the
 - **Module id:** lowercase Latin letters, digits and hyphens, starts with a letter, no double hyphens and no trailing hyphen. The id `kernel` is reserved.
 - **Manifest:** id, version (non-empty string), `dependsOn` — a list of ids. A module cannot depend on itself, duplicates in `dependsOn` are forbidden.
 - **Module definition:** the manifest plus hooks `register` (required), `start` and `stop` (optional). Hooks may be asynchronous.
-- **Hook context** is generic: the kernel provides the base part, and the environment (server or web kernel) adds extra fields.
+- **Module context** is generic: the kernel provides the base part, and the environment (server or web kernel) adds extra fields.
 
 ### Keys
 
@@ -52,7 +52,7 @@ This is a summary of the rules that the stories below verify. If a story and the
 - **Key id format:** `<owner id>.<name>`. The owner is derived from the prefix. Keys with the `kernel.` prefix belong to the kernel and are declared by the host.
 - **Key name:** one or more segments separated by dots, for example `invoice.paid`. Each segment has the module id format; the reserved `kernel` is allowed in a name.
 - **Key value type** (service, contribution or payload type) is invariant: a key of one value type is not accepted where a key of another value type is expected, not even a subtype or a supertype. A typed key can be obtained only from a key factory, not from a plain object of the same shape.
-- **The value type comes from the key only.** Providing a service, contributing to a point and publishing an event never infer the value type from the passed value.
+- **The value type comes from the key only.** Providing a service, contributing to an extension point and publishing an event never infer the value type from the passed value.
 - **Namespace ownership.** Only the owner may declare a key, provide a service under it or publish an event with it.
 
 ### Access
@@ -60,20 +60,20 @@ This is a summary of the rules that the stories below verify. If a story and the
 - **A module may use a key** if its owner is the kernel, the module itself or a module from its `dependsOn`.
 - **Transitive dependencies grant no access:** if A depends on B and B depends on C, A cannot use C's keys.
 
-### Phases
+### States
 
 - **Kernel states:** created → registering → starting → running → stopping → stopped, plus "failed".
 - **A kernel instance is single-use:** after stopping or failing it cannot be started again.
 - **Services:**
-  - are provided only during the registering phase;
+  - are provided only in the registering state;
   - during registering, a service can be obtained only from a module that has already registered.
 - **Extension points:**
-  - are declared and receive contributions only during the registering phase;
+  - are declared and receive contributions only in the registering state;
   - are read only after it;
-  - their contribution lists are frozen once the registering phase ends.
+  - their contribution lists are frozen once the registering state ends.
 - **Events:**
-  - subscribing — during the registering and starting phases;
-  - publishing — from the starting phase on.
+  - subscribing — in the registering and starting states;
+  - publishing — from the starting state on.
 
 ### Order
 
@@ -109,9 +109,9 @@ Every kernel error has a code, a module id (where applicable) and the original c
 | `SERVICE_ACCESS_DENIED` | the service owner is not among the module's dependencies |
 | `EXTENSION_POINT_NOT_FOUND` | the extension point has not been declared |
 | `DUPLICATE_EXTENSION_POINT` | an extension point is declared twice |
-| `EXTENSION_ACCESS_DENIED` | a contribution to a point whose owner is not among the module's dependencies |
+| `EXTENSION_POINT_ACCESS_DENIED` | a contribution to an extension point whose owner is not among the module's dependencies |
 | `EVENT_ACCESS_DENIED` | a subscription to an event whose owner is not among the module's dependencies |
-| `INVALID_STATE` | an action in the wrong phase: providing a service outside registering, a repeated `start`, etc. |
+| `INVALID_STATE` | an action in the wrong state: providing a service outside registering, a repeated `start`, etc. |
 | `LIFECYCLE_FAILED` | a `register` or `start` hook failed; contains the module id and the cause |
 | `STOP_FAILED` | errors during stopping; contains a list of modules and causes |
 | `MODULE_SOURCE_FAILED` | the module source failed to return the module list |
@@ -221,7 +221,7 @@ Order:
 - **`INVALID_ID` from K2 carries no module id.**
 - **Created keys are immutable.**
 - **Type tests:**
-  - a service key carries the service type, a point key carries the contribution type, an event key carries the payload type;
+  - a service key carries the service type, an extension point key carries the contribution type, an event key carries the payload type;
   - a key of one kind cannot be passed where a key of another kind is expected;
   - a key of a subtype is not accepted where a key of its supertype is expected, and the other way round;
   - a plain object with the fields of a key is not accepted as a typed key.
@@ -238,7 +238,7 @@ Order:
 - self-dependency, a duplicate in `dependsOn`, an empty version → `INVALID_MANIFEST`;
 - `register` is required, `start` and `stop` are optional;
 - the result is immutable;
-- type test: the hook context type is set by the environment parameter, and context fields outside it are not accessible.
+- type test: the module context type is set by the environment parameter, and context fields outside it are not accessible.
 
 **Done when:** the module definition is exported from the package and an environment can set its own context type.
 
@@ -264,9 +264,9 @@ Order:
 
 ### K5. Service registry
 
-**Goal:** providing and obtaining services with ownership, access and phase checks.
+**Goal:** providing and obtaining services with ownership, access and state checks.
 
-The registry is tested on its own: the phase and the dependency graph are set directly in the test. The integration with the lifecycle is verified in K9.
+The registry is tested on its own: the state and the dependency graph are set directly in the test. The integration with the lifecycle is verified in K9.
 
 **Tests first:**
 - **Providing and obtaining:**
@@ -278,7 +278,7 @@ The registry is tested on its own: the phase and the dependency graph are set di
   - getting without a dependency on the owner → `SERVICE_ACCESS_DENIED`, even if the service is provided;
   - a transitive dependency grants no access;
   - getting a service that has not been provided → `SERVICE_NOT_FOUND`;
-  - providing outside the registering phase → `INVALID_STATE`.
+  - providing outside the registering state → `INVALID_STATE`.
 - **Kernel services** (`kernel.*` keys) are provided by the host and available to any module.
 - **Isolation:** each module has its own scoped access that knows the module id, and one module cannot act on behalf of another.
 - **Type tests:**
@@ -287,23 +287,23 @@ The registry is tested on its own: the phase and the dependency graph are set di
 
 ### K6. Extension points
 
-**Goal:** declaring points, contributing and reading contributions.
+**Goal:** declaring extension points, contributing to them and reading contributions.
 
 **Tests first:**
 - **Main scenario:**
-  - the owner declares a point, modules depending on the owner add contributions;
+  - the owner declares an extension point, modules depending on the owner add contributions;
   - the owner reads the list with the source module id on each contribution;
   - contributions are ordered by module order, and within a module by contribution order.
 - **Rejections:**
   - declaring someone else's key → `KEY_NAMESPACE_MISMATCH`;
   - declaring twice → `DUPLICATE_EXTENSION_POINT`;
-  - contributing without a dependency on the owner → `EXTENSION_ACCESS_DENIED`;
-  - contributing to an undeclared point → `EXTENSION_POINT_NOT_FOUND`.
-- **Phases:**
-  - contributing after the registering phase → `INVALID_STATE`;
+  - contributing without a dependency on the owner → `EXTENSION_POINT_ACCESS_DENIED`;
+  - contributing to an undeclared extension point → `EXTENSION_POINT_NOT_FOUND`.
+- **States:**
+  - contributing after the registering state → `INVALID_STATE`;
   - reading before it ends → `INVALID_STATE`;
   - the returned list is immutable.
-- **Kernel points** (`kernel.*`) are declared by the host, any module may contribute to them.
+- **Kernel extension points** (`kernel.*`) are declared by the host, any module may contribute to them.
 - **Type test:** a contribution of the wrong type does not compile.
 
 ### K7. Event bus
@@ -319,7 +319,7 @@ The registry is tested on its own: the phase and the dependency graph are set di
 - **Rejections:**
   - publishing someone else's event → `KEY_NAMESPACE_MISMATCH`;
   - subscribing without a dependency on the owner → `EVENT_ACCESS_DENIED`.
-- **Phases:** publishing before the starting phase → `INVALID_STATE`.
+- **States:** publishing before the starting state → `INVALID_STATE`.
 - **Unsubscribing:**
   - the unsubscribe function removes the handler;
   - removing all subscriptions of a module at once works.
@@ -339,7 +339,7 @@ The registry is tested on its own: the phase and the dependency graph are set di
 
 ### K9. Kernel and lifecycle
 
-**Goal:** creating the kernel, starting and stopping it with all phase, rollback and error rules.
+**Goal:** creating the kernel, starting and stopping it with all state, rollback and error rules.
 
 Tests use modules from the call journal.
 
@@ -362,7 +362,7 @@ Tests use modules from the call journal.
   - a concurrent second `start`;
   - `stop` before `start`;
   - `start` after stopping.
-- **Phase rules in integration:**
+- **State rules in integration:**
   - a service cannot be provided from `start`;
   - contributions cannot be read during registering and are frozen after it;
   - an event cannot be published from `register`.
@@ -386,7 +386,7 @@ Tests use modules from the call journal.
   - declare kernel extension points;
   - set the logger and the context extension function.
 - **After registering:**
-  - the host reads any service and the contributions of any point without dependency checks;
+  - the host reads any service and the contributions of any extension point without dependency checks;
   - the host publishes kernel events.
 - **Kernel state** is readable.
 - **Isolation:** modules have no access to the host API — it is not in the module context.
@@ -396,7 +396,7 @@ Tests use modules from the call journal.
 **Goal:** verify the kernel as a whole and pin the public API.
 
 **Tests first:**
-- **End-to-end scenario** with four test modules: `users`, `billing` (depends on `users`), `notifications` (subscribed to `billing` events), `shell` (declares a menu point, the others add items to it). The scenario:
+- **End-to-end scenario** with four test modules: `users`, `billing` (depends on `users`), `notifications` (subscribed to `billing` events), `shell` (declares a menu extension point, the others add items to it). The scenario:
   - start;
   - obtaining services;
   - publishing and receiving events;
@@ -413,7 +413,7 @@ Tests use modules from the call journal.
 
 ### K13. Kernel states
 
-**Goal:** one unit that holds the kernel state, its allowed transitions and the phases in which each kernel action is allowed.
+**Goal:** one unit that holds the kernel state, its allowed transitions and the states in which each kernel action is allowed.
 
 **Tests first:**
 - **States:** created, registering, starting, running, stopping, stopped, failed. A new state holder is in "created".
@@ -421,7 +421,7 @@ Tests use modules from the call journal.
   - created → registering → starting → running → stopping → stopped;
   - to "failed" from created, registering and starting.
 - **Any other transition → `INVALID_STATE`**, including moving back, skipping a state and leaving "stopped" or "failed": a kernel instance is single-use.
-- **Phases of actions.** An action outside its states → `INVALID_STATE`:
+- **States of actions.** An action outside its states → `INVALID_STATE`:
 
   | Action | Allowed in |
   |---|---|
@@ -435,7 +435,7 @@ Tests use modules from the call journal.
 
 - **Type test:** states and actions are closed sets, an unknown state or action does not compile.
 
-**Done when:** K5, K6, K7 and K9 take the state and the phase rules only from this unit.
+**Done when:** K5, K6, K7 and K9 take the kernel state and the states of actions only from this unit.
 
 ### K14. Key access rules
 
@@ -451,7 +451,7 @@ The acting module is given as a minimal shape of id and `dependsOn`, so the unit
 - **Access:**
   - allowed for the module's own keys, kernel keys and keys of modules in its `dependsOn`;
   - denied for keys of a transitive dependency and of an unrelated module;
-  - the error code follows the key kind: `SERVICE_ACCESS_DENIED`, `EXTENSION_ACCESS_DENIED` or `EVENT_ACCESS_DENIED`, with the acting module id.
+  - the error code follows the key kind: `SERVICE_ACCESS_DENIED`, `EXTENSION_POINT_ACCESS_DENIED` or `EVENT_ACCESS_DENIED`, with the acting module id.
 
 **Done when:** K5, K6 and K7 take ownership and access decisions only from this unit.
 
@@ -477,8 +477,8 @@ The sources still compile without Node and DOM types (K0).
 **Goal:** `pnpm test` runs selected kernel tests in a headless browser as well as in Node, so K12 only adds its scenario.
 
 **Tests first:**
-- a smoke test selected for both environments runs twice in `pnpm test`: once in Node and once in a headless browser, as two separate Vitest projects;
-- the smoke test proves its environment: in the browser project a browser-only global is present, in the Node project it is absent;
+- a smoke test selected for both runtimes runs twice in `pnpm test`: once in Node and once in a headless browser, as two separate Vitest projects;
+- the smoke test proves its runtime: in the browser project a browser-only global is present, in the Node project it is absent;
 - other kernel tests keep running only in Node.
 
 **Work:**

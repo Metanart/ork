@@ -31,7 +31,7 @@ function assertDependencyId(moduleId: string, dependencyId: string): void {
 }
 
 function assertDependencies(moduleId: string, dependsOn: readonly string[]): void {
-  const seen = new Set<string>();
+  const seenDependencyIds = new Set<string>();
   for (const dependencyId of dependsOn) {
     assertDependencyId(moduleId, dependencyId);
   }
@@ -42,13 +42,13 @@ function assertDependencies(moduleId: string, dependsOn: readonly string[]): voi
         moduleId,
       });
     }
-    if (seen.has(dependencyId)) {
+    if (seenDependencyIds.has(dependencyId)) {
       throw new KernelError("INVALID_MANIFEST", {
         message: `Module "${moduleId}" lists the dependency "${dependencyId}" more than once`,
         moduleId,
       });
     }
-    seen.add(dependencyId);
+    seenDependencyIds.add(dependencyId);
   }
 }
 

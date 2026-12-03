@@ -7,21 +7,21 @@ import type { IKey, TKeyKind } from "./keys.js";
 interface IKeyFactoryCase {
   readonly factoryName: string;
   readonly kind: TKeyKind;
-  readonly create: (id: string) => IKey;
+  readonly create: (keyId: string) => IKey;
 }
 
 const keyFactories: readonly IKeyFactoryCase[] = [
   {
     factoryName: "createServiceKey",
     kind: "service",
-    create: (id) => createServiceKey<unknown>(id),
+    create: (keyId) => createServiceKey<unknown>(keyId),
   },
   {
     factoryName: "createExtensionPointKey",
     kind: "extension-point",
-    create: (id) => createExtensionPointKey<unknown>(id),
+    create: (keyId) => createExtensionPointKey<unknown>(keyId),
   },
-  { factoryName: "createEventKey", kind: "event", create: (id) => createEventKey<unknown>(id) },
+  { factoryName: "createEventKey", kind: "event", create: (keyId) => createEventKey<unknown>(keyId) },
 ];
 
 describe.each(keyFactories)("$factoryName", ({ kind, create }) => {
@@ -75,8 +75,8 @@ describe.each(keyFactories)("$factoryName", ({ kind, create }) => {
     expect(isKernelError(error, "INVALID_ID")).toBe(true);
   });
 
-  it.each(["users", "kernel"])("rejects the id %s without a name with INVALID_ID", (id) => {
-    const error = captureError(() => create(id));
+  it.each(["users", "kernel"])("rejects the id %s without a name with INVALID_ID", (keyId) => {
+    const error = captureError(() => create(keyId));
 
     expect(isKernelError(error, "INVALID_ID")).toBe(true);
   });
@@ -101,8 +101,8 @@ describe.each(keyFactories)("$factoryName", ({ kind, create }) => {
     "user profile.settings",
   ])(
     "rejects the id %s with an invalid owner with INVALID_ID",
-    (id) => {
-      const error = captureError(() => create(id));
+    (keyId) => {
+      const error = captureError(() => create(keyId));
 
       expect(isKernelError(error, "INVALID_ID")).toBe(true);
     },
@@ -131,8 +131,8 @@ describe.each(keyFactories)("$factoryName", ({ kind, create }) => {
     "users.invoice..paid",
     "users.invoice.",
     "users.invoice.Paid",
-  ])("rejects the id %s with an invalid name with INVALID_ID", (id) => {
-    const error = captureError(() => create(id));
+  ])("rejects the id %s with an invalid name with INVALID_ID", (keyId) => {
+    const error = captureError(() => create(keyId));
 
     expect(isKernelError(error, "INVALID_ID")).toBe(true);
   });

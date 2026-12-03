@@ -16,8 +16,8 @@ const validIds = [
 ];
 
 describe("assertModuleId", () => {
-  it.each(validIds)("accepts the valid module id %s", (id) => {
-    expect(() => assertModuleId(id)).not.toThrow();
+  it.each(validIds)("accepts the valid module id %s", (moduleId) => {
+    expect(() => assertModuleId(moduleId)).not.toThrow();
   });
 
   it("rejects an empty string with INVALID_ID", () => {
@@ -28,8 +28,8 @@ describe("assertModuleId", () => {
 
   it.each(["Users", "uSers", "USERS"])(
     "rejects the id %s with uppercase letters with INVALID_ID",
-    (id) => {
-      const error = captureError(() => assertModuleId(id));
+    (moduleId) => {
+      const error = captureError(() => assertModuleId(moduleId));
 
       expect(isKernelError(error, "INVALID_ID")).toBe(true);
     },
@@ -37,21 +37,21 @@ describe("assertModuleId", () => {
 
   it.each(["user profile", " users", "users "])(
     "rejects the id '%s' with spaces with INVALID_ID",
-    (id) => {
-      const error = captureError(() => assertModuleId(id));
+    (moduleId) => {
+      const error = captureError(() => assertModuleId(moduleId));
 
       expect(isKernelError(error, "INVALID_ID")).toBe(true);
     },
   );
 
-  it.each(["users.billing", "users."])("rejects the id %s with dots with INVALID_ID", (id) => {
-    const error = captureError(() => assertModuleId(id));
+  it.each(["users.billing", "users."])("rejects the id %s with dots with INVALID_ID", (moduleId) => {
+    const error = captureError(() => assertModuleId(moduleId));
 
     expect(isKernelError(error, "INVALID_ID")).toBe(true);
   });
 
-  it.each(["1users", "9"])("rejects the id %s with a leading digit with INVALID_ID", (id) => {
-    const error = captureError(() => assertModuleId(id));
+  it.each(["1users", "9"])("rejects the id %s with a leading digit with INVALID_ID", (moduleId) => {
+    const error = captureError(() => assertModuleId(moduleId));
 
     expect(isKernelError(error, "INVALID_ID")).toBe(true);
   });
@@ -64,8 +64,8 @@ describe("assertModuleId", () => {
 
   it.each(["users-", "user-profile-"])(
     "rejects the id %s with a trailing hyphen with INVALID_ID",
-    (id) => {
-      const error = captureError(() => assertModuleId(id));
+    (moduleId) => {
+      const error = captureError(() => assertModuleId(moduleId));
 
       expect(isKernelError(error, "INVALID_ID")).toBe(true);
     },
@@ -73,8 +73,8 @@ describe("assertModuleId", () => {
 
   it.each(["user--profile", "a---b"])(
     "rejects the id %s with a double hyphen with INVALID_ID",
-    (id) => {
-      const error = captureError(() => assertModuleId(id));
+    (moduleId) => {
+      const error = captureError(() => assertModuleId(moduleId));
 
       expect(isKernelError(error, "INVALID_ID")).toBe(true);
     },
@@ -82,8 +82,8 @@ describe("assertModuleId", () => {
 
   it.each(["user_profile", "café", "users!"])(
     "rejects the id %s with characters other than Latin letters, digits and hyphens with INVALID_ID",
-    (id) => {
-      const error = captureError(() => assertModuleId(id));
+    (moduleId) => {
+      const error = captureError(() => assertModuleId(moduleId));
 
       expect(isKernelError(error, "INVALID_ID")).toBe(true);
     },
@@ -95,8 +95,8 @@ describe("assertModuleId", () => {
     expect(isKernelError(error, "INVALID_ID")).toBe(true);
   });
 
-  it.each(["Users", "kernel"])("rejects the id %s without a module id on the error", (id) => {
-    const error = captureError(() => assertModuleId(id));
+  it.each(["Users", "kernel"])("rejects the id %s without a module id on the error", (moduleId) => {
+    const error = captureError(() => assertModuleId(moduleId));
 
     expect(error).toHaveProperty("code", "INVALID_ID");
     expect(error).toHaveProperty("moduleId", undefined);

@@ -9,30 +9,30 @@ import type { IActingModule } from "./key-access.js";
 
 interface IKeyKindCase {
   readonly kind: TKeyKind;
-  readonly create: (id: string) => IKey;
+  readonly create: (keyId: string) => IKey;
   readonly accessDeniedCode: TKernelErrorCode;
 }
 
 const keyKinds: readonly IKeyKindCase[] = [
   {
     kind: "service",
-    create: (id) => createServiceKey<unknown>(id),
+    create: (keyId) => createServiceKey<unknown>(keyId),
     accessDeniedCode: "SERVICE_ACCESS_DENIED",
   },
   {
     kind: "extension-point",
-    create: (id) => createExtensionPointKey<unknown>(id),
-    accessDeniedCode: "EXTENSION_ACCESS_DENIED",
+    create: (keyId) => createExtensionPointKey<unknown>(keyId),
+    accessDeniedCode: "EXTENSION_POINT_ACCESS_DENIED",
   },
   {
     kind: "event",
-    create: (id) => createEventKey<unknown>(id),
+    create: (keyId) => createEventKey<unknown>(keyId),
     accessDeniedCode: "EVENT_ACCESS_DENIED",
   },
 ];
 
-function moduleOf(id: string, ...dependsOn: string[]): IActingModule {
-  return { id, dependsOn };
+function moduleOf(moduleId: string, ...dependsOn: string[]): IActingModule {
+  return { id: moduleId, dependsOn };
 }
 
 describe.each(keyKinds)("assertKeyOwnership with a $kind key", ({ create }) => {

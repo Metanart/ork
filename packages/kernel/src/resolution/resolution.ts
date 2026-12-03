@@ -57,32 +57,32 @@ function linkDependencies<GModule extends IResolvableModule>(
 }
 
 function createReadyQueue<GModule extends IResolvableModule>() {
-  const descending: INode<GModule>[] = [];
+  const descendingNodes: INode<GModule>[] = [];
 
   function push(node: INode<GModule>): void {
-    const position = descending.findIndex((queued) => queued.index < node.index);
-    descending.splice(position === -1 ? descending.length : position, 0, node);
+    const position = descendingNodes.findIndex((queued) => queued.index < node.index);
+    descendingNodes.splice(position === -1 ? descendingNodes.length : position, 0, node);
   }
 
   function pop(): INode<GModule> | undefined {
-    return descending.pop();
+    return descendingNodes.pop();
   }
 
   return { push, pop };
 }
 
-function findCycle<GModule extends IResolvableModule>(
+function getCyclePath<GModule extends IResolvableModule>(
   nodes: readonly INode<GModule>[],
 ): string[] {
   const path: INode<GModule>[] = [];
-  const positions = new Map<INode<GModule>, number>();
+  const positionsByNode = new Map<INode<GModule>, number>();
   let current = nodes.find((node) => node.unresolved > 0);
   while (current !== undefined) {
-    const position = positions.get(current);
+    const position = positionsByNode.get(current);
     if (position !== undefined) {
       return [...path.slice(position), current].map((node) => node.module.id);
     }
-    positions.set(current, path.length);
+    positionsByNode.set(current, path.length);
     path.push(current);
     current = current.dependencies.find((dependency) => dependency.unresolved > 0);
   }
@@ -96,20 +96,20 @@ export function resolveModuleOrder<GModule extends IResolvableModule>(
   linkDependencies(nodesById);
 
   const nodes = [...nodesById.values()];
-  const ready = createReadyQueue<GModule>();
+  const readyQueue = createReadyQueue<GModule>();
   for (const node of nodes) {
     if (node.unresolved === 0) {
-      ready.push(node);
+      readyQueue.push(node);
     }
   }
 
   const order: GModule[] = [];
-  for (let node = ready.pop(); node !== undefined; node = ready.pop()) {
+  for (let node = readyQueue.pop(); node !== undefined; node = readyQueue.pop()) {
     order.push(node.module);
     for (const dependent of node.dependents) {
       dependent.unresolved -= 1;
       if (dependent.unresolved === 0) {
-        ready.push(dependent);
+        readyQueue.push(dependent);
       }
     }
   }
@@ -117,7 +117,7 @@ export function resolveModuleOrder<GModule extends IResolvableModule>(
   if (order.length < nodes.length) {
     throw new KernelError("DEPENDENCY_CYCLE", {
       message: "Modules depend on each other in a cycle",
-      details: { cyclePath: findCycle(nodes) },
+      details: { cyclePath: getCyclePath(nodes) },
     });
   }
   return Object.freeze(order);

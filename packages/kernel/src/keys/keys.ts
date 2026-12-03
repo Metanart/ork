@@ -25,28 +25,28 @@ export interface IEventKey<in out GPayload> extends ITypedKey<"event", GPayload>
 
 function createKey<GKind extends TKeyKind, GValue>(
   kind: GKind,
-  id: string,
+  keyId: string,
 ): ITypedKey<GKind, GValue> {
-  const [ownerId = "", ...nameSegments] = id.split(".");
+  const [ownerId = "", ...nameSegments] = keyId.split(".");
   const isValid =
     nameSegments.length > 0 && [ownerId, ...nameSegments].every(isValidModuleIdFormat);
   if (!isValid) {
-    throw new KernelError("INVALID_ID", { message: `Invalid key id "${id}"` });
+    throw new KernelError("INVALID_ID", { message: `Invalid key id "${keyId}"` });
   }
-  const key: IKey<GKind> = { kind, id, ownerId, isKernel: ownerId === KERNEL_ID };
+  const key: IKey<GKind> = { kind, id: keyId, ownerId, isKernel: ownerId === KERNEL_ID };
   return Object.freeze(key) as ITypedKey<GKind, GValue>;
 }
 
-export function createServiceKey<GService>(id: string): IServiceKey<GService> {
-  return createKey("service", id);
+export function createServiceKey<GService>(keyId: string): IServiceKey<GService> {
+  return createKey("service", keyId);
 }
 
 export function createExtensionPointKey<GContribution>(
-  id: string,
+  keyId: string,
 ): IExtensionPointKey<GContribution> {
-  return createKey("extension-point", id);
+  return createKey("extension-point", keyId);
 }
 
-export function createEventKey<GPayload>(id: string): IEventKey<GPayload> {
-  return createKey("event", id);
+export function createEventKey<GPayload>(keyId: string): IEventKey<GPayload> {
+  return createKey("event", keyId);
 }

@@ -7,9 +7,9 @@ export interface IActingModule {
   readonly dependsOn: readonly string[];
 }
 
-const accessDeniedCodes = {
+const accessDeniedCodesByKeyKind = {
   service: "SERVICE_ACCESS_DENIED",
-  "extension-point": "EXTENSION_ACCESS_DENIED",
+  "extension-point": "EXTENSION_POINT_ACCESS_DENIED",
   event: "EVENT_ACCESS_DENIED",
 } as const satisfies Readonly<Record<TKeyKind, TKernelErrorCode>>;
 
@@ -26,7 +26,7 @@ export function assertKeyAccess(module: IActingModule, key: IKey): void {
   const isAllowed =
     key.isKernel || key.ownerId === module.id || module.dependsOn.includes(key.ownerId);
   if (!isAllowed) {
-    throw new KernelError(accessDeniedCodes[key.kind], {
+    throw new KernelError(accessDeniedCodesByKeyKind[key.kind], {
       message: `Module "${module.id}" has no access to the key "${key.id}"`,
       moduleId: module.id,
     });

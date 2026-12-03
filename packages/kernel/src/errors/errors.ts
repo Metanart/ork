@@ -10,7 +10,7 @@ export type TKernelErrorCode =
   | "SERVICE_ACCESS_DENIED"
   | "EXTENSION_POINT_NOT_FOUND"
   | "DUPLICATE_EXTENSION_POINT"
-  | "EXTENSION_ACCESS_DENIED"
+  | "EXTENSION_POINT_ACCESS_DENIED"
   | "EVENT_ACCESS_DENIED"
   | "INVALID_STATE"
   | "LIFECYCLE_FAILED"
@@ -53,7 +53,7 @@ export type TKernelErrorOptions<GCode extends TKernelErrorCode> =
     ? IKernelErrorBaseOptions & { readonly details: IKernelErrorDetailsByCode[GCode] }
     : IKernelErrorBaseOptions & { readonly details?: never };
 
-type TDetailsFreezers = {
+type TDetailsFreezersByCode = {
   readonly [GCode in keyof IKernelErrorDetailsByCode]: (
     details: IKernelErrorDetailsByCode[GCode],
   ) => IKernelErrorDetailsByCode[GCode];
@@ -63,7 +63,7 @@ function freezeCopies<GItem extends object>(items: readonly GItem[]): readonly G
   return Object.freeze(items.map((item) => Object.freeze({ ...item })));
 }
 
-const detailsFreezers: TDetailsFreezers = {
+const detailsFreezersByCode: TDetailsFreezersByCode = {
   DEPENDENCY_CYCLE: (details) =>
     Object.freeze({ cyclePath: Object.freeze([...details.cyclePath]) }),
   MISSING_DEPENDENCY: (details) =>
@@ -75,11 +75,11 @@ function freezeDetails<GCode extends keyof IKernelErrorDetailsByCode>(
   code: GCode,
   details: IKernelErrorDetailsByCode[GCode],
 ): IKernelErrorDetailsByCode[GCode] {
-  return detailsFreezers[code](details);
+  return detailsFreezersByCode[code](details);
 }
 
 function hasDetails(code: TKernelErrorCode): code is keyof IKernelErrorDetailsByCode {
-  return code in detailsFreezers;
+  return code in detailsFreezersByCode;
 }
 
 export class KernelError<GCode extends TKernelErrorCode = TKernelErrorCode> extends Error {

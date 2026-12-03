@@ -184,14 +184,14 @@ describe("key value type variance", () => {
     const other: IServiceKey<IAdminService> = key;
   });
 
-  it("does not accept a point key of a subtype where a key of its supertype is expected", () => {
+  it("does not accept an extension point key of a subtype where a key of its supertype is expected", () => {
     const key = createExtensionPointKey<ISubmenuItem>("shell.submenu");
 
     // @ts-expect-error
     const other: IExtensionPointKey<IMenuItem> = key;
   });
 
-  it("does not accept a point key of a supertype where a key of its subtype is expected", () => {
+  it("does not accept an extension point key of a supertype where a key of its subtype is expected", () => {
     const key = createExtensionPointKey<IMenuItem>("shell.menu");
 
     // @ts-expect-error

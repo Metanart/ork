@@ -49,12 +49,12 @@ const rejectedTransitions: readonly ITransition[] = states.flatMap((from) =>
     .map((to) => ({ from, to })),
 );
 
-interface IActionPhase {
+interface IActionStates {
   readonly action: TKernelAction;
   readonly allowedIn: readonly TKernelState[];
 }
 
-const actionPhases: readonly IActionPhase[] = [
+const actionStates: readonly IActionStates[] = [
   { action: "provide-service", allowedIn: ["registering"] },
   { action: "get-service", allowedIn: ["registering", "starting", "running", "stopping"] },
   { action: "declare-extension-point", allowedIn: ["registering"] },
@@ -69,11 +69,11 @@ interface IActionInState {
   readonly state: TKernelState;
 }
 
-const allowedActions: readonly IActionInState[] = actionPhases.flatMap(({ action, allowedIn }) =>
+const allowedActions: readonly IActionInState[] = actionStates.flatMap(({ action, allowedIn }) =>
   allowedIn.map((state) => ({ action, state })),
 );
 
-const rejectedActions: readonly IActionInState[] = actionPhases.flatMap(({ action, allowedIn }) =>
+const rejectedActions: readonly IActionInState[] = actionStates.flatMap(({ action, allowedIn }) =>
   states.filter((state) => !allowedIn.includes(state)).map((state) => ({ action, state })),
 );
 
@@ -192,7 +192,7 @@ describe("createKernelStateHolder", () => {
     );
   });
 
-  describe("phases of actions", () => {
+  describe("states of actions", () => {
     it.each(allowedActions)("allows $action in the $state state", ({ action, state }) => {
       const holder = holderIn(state);
 

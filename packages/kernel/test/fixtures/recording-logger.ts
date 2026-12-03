@@ -15,16 +15,16 @@ export interface IRecordingLogger {
 
 export function createRecordingLogger(): IRecordingLogger {
   const records: ILogRecord[] = [];
-  const recordAt =
+  const createRecordingMethod =
     (level: TLogLevel) =>
     (message: string, fields?: TLogFields): void => {
       records.push({ level, message, fields });
     };
   const logger: ILogger = {
-    debug: recordAt("debug"),
-    info: recordAt("info"),
-    warn: recordAt("warn"),
-    error: recordAt("error"),
+    debug: createRecordingMethod("debug"),
+    info: createRecordingMethod("info"),
+    warn: createRecordingMethod("warn"),
+    error: createRecordingMethod("error"),
   };
   return { logger, records };
 }

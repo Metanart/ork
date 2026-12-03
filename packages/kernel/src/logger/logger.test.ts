@@ -6,29 +6,29 @@ type TConsoleMethod = "debug" | "info" | "warn" | "error" | "log" | "trace";
 
 interface IConsoleCall {
   readonly method: TConsoleMethod;
-  readonly args: readonly unknown[];
+  readonly values: readonly unknown[];
 }
 
 interface IFakeConsole {
-  readonly console: Readonly<Record<TConsoleMethod, (...args: unknown[]) => void>>;
+  readonly console: Readonly<Record<TConsoleMethod, (...values: unknown[]) => void>>;
   readonly calls: readonly IConsoleCall[];
 }
 
 function createFakeConsole(): IFakeConsole {
   const calls: IConsoleCall[] = [];
-  const recordAt =
+  const createRecordingMethod =
     (method: TConsoleMethod) =>
-    (...args: unknown[]): void => {
-      calls.push({ method, args });
+    (...values: unknown[]): void => {
+      calls.push({ method, values });
     };
   return {
     console: {
-      debug: recordAt("debug"),
-      info: recordAt("info"),
-      warn: recordAt("warn"),
-      error: recordAt("error"),
-      log: recordAt("log"),
-      trace: recordAt("trace"),
+      debug: createRecordingMethod("debug"),
+      info: createRecordingMethod("info"),
+      warn: createRecordingMethod("warn"),
+      error: createRecordingMethod("error"),
+      log: createRecordingMethod("log"),
+      trace: createRecordingMethod("trace"),
     },
     calls,
   };
@@ -70,7 +70,7 @@ describe("createConsoleLogger", () => {
 
       logger[level]("invoice paid", fields);
 
-      expect(fake.calls).toStrictEqual([{ method: level, args: ["invoice paid", fields] }]);
+      expect(fake.calls).toStrictEqual([{ method: level, values: ["invoice paid", fields] }]);
     });
 
     it("writes only the message when no fields are given", () => {
@@ -79,7 +79,7 @@ describe("createConsoleLogger", () => {
 
       logger[level]("started");
 
-      expect(fake.calls).toStrictEqual([{ method: level, args: ["started"] }]);
+      expect(fake.calls).toStrictEqual([{ method: level, values: ["started"] }]);
     });
   });
 });

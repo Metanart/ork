@@ -53,7 +53,7 @@ A name is part of the design. A reader must be able to tell from a name alone wh
 | handler | a function subscribed to an event | `handler` | listener, callback |
 | subscriber | the module that subscribed a handler | `subscriber` | listener |
 | subscription | the link between a handler and an event | `subscription` | binding |
-| kernel state | one of the seven values of the kernel lifecycle | `state`, `TKernelState` | status, stage |
+| kernel state | one of the seven values of the kernel lifecycle | `state`, `TKernelState` | status, stage, phase |
 | kernel action | an operation that is allowed only in some kernel states | `action`, `TKernelAction` | operation, command |
 | kernel error | an error thrown by the kernel | `KernelError` | exception |
 | error code | the closed set value that identifies what went wrong | `code`, `TKernelErrorCode` | type, kind |
@@ -98,7 +98,7 @@ In test fixtures: `expect…` asserts inside a test, `capture…` runs code and 
 
 ## Forms
 
-- A function is a verb from the tables above plus its object, in camelCase: `resolveModuleOrder`.
+- A function is a verb plus its object, in camelCase: `resolveModuleOrder`. A verb from the tables above is used with the meaning given there. Another verb is used only when none of them fits. A method may leave out the object when the object is the thing it belongs to: `readyQueue.push`.
 - A boolean variable, field or function starts with `is`, `has` or `can`.
 - A collection is a plural noun. A map is named `<values>By<key>`: `nodesById`.
 - The identifier of an entity is `<entity>Id`: `moduleId`, `ownerId`. A bare `id` is only the field of the entity it identifies.

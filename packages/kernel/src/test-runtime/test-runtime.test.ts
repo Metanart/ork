@@ -8,7 +8,7 @@ const isomorphicTestSuffix = ".isomorphic.test.ts";
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const kernelDirectory = fileURLToPath(new URL("../../", import.meta.url));
 const smokeTestFile = fileURLToPath(
-  new URL("./test-environment.isomorphic.test.ts", import.meta.url),
+  new URL("./test-runtime.isomorphic.test.ts", import.meta.url),
 );
 
 interface ITestRun {
@@ -16,7 +16,7 @@ interface ITestRun {
   readonly projectName: string;
   readonly inBrowser: boolean;
   readonly headless: boolean;
-  readonly environment: string;
+  readonly runtime: string;
 }
 
 function normalizePath(path: string): string {
@@ -40,7 +40,7 @@ function toTestRun(specification: TestSpecification): ITestRun {
     projectName: project.name,
     inBrowser: project.isBrowserEnabled(),
     headless: project.config.browser.headless,
-    environment: project.config.environment,
+    runtime: project.config.environment,
   };
 }
 
@@ -77,7 +77,7 @@ describe("kernel test projects", () => {
       (run) => run.file === normalizePath(smokeTestFile) && !run.inBrowser,
     );
 
-    expect(nodeSmokeRuns).toEqual([expect.objectContaining({ environment: "node" })]);
+    expect(nodeSmokeRuns).toEqual([expect.objectContaining({ runtime: "node" })]);
   }, 30_000);
 
   it("run the isomorphic smoke test once in a headless browser", async () => {

@@ -9,7 +9,7 @@ export interface ILogger {
 
 type TLogLevel = keyof ILogger;
 
-declare const console: Readonly<Record<TLogLevel, (...args: unknown[]) => void>>;
+declare const console: Readonly<Record<TLogLevel, (...values: unknown[]) => void>>;
 
 function createConsoleMethod(level: TLogLevel): ILogger[TLogLevel] {
   return (message, fields) => {

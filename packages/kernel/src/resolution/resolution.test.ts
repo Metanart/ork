@@ -4,8 +4,8 @@ import type { KernelError, TKernelErrorCode } from "../errors/errors.js";
 import { resolveModuleOrder } from "./resolution.js";
 import type { IResolvableModule } from "./resolution.js";
 
-function moduleOf(id: string, ...dependsOn: string[]): IResolvableModule {
-  return { id, dependsOn };
+function moduleOf(moduleId: string, ...dependsOn: string[]): IResolvableModule {
+  return { id: moduleId, dependsOn };
 }
 
 function idsOf(modules: readonly IResolvableModule[]): string[] {

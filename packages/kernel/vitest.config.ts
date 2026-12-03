@@ -4,7 +4,7 @@ export default defineProject({
   test: {
     name: "kernel",
     include: ["src/**/*.test.ts"],
-    provide: { testEnvironment: "node" },
+    provide: { testRuntime: "node" },
     typecheck: {
       enabled: true,
       include: ["src/**/*.test-d.ts"],

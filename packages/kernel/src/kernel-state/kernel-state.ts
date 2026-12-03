@@ -20,11 +20,11 @@ export type TKernelAction =
 
 export interface IKernelStateHolder {
   readonly getState: () => TKernelState;
-  readonly transitionTo: (state: TKernelState) => void;
+  readonly transitionTo: (nextState: TKernelState) => void;
   readonly assertActionAllowed: (action: TKernelAction) => void;
 }
 
-const allowedTransitions: Readonly<Record<TKernelState, readonly TKernelState[]>> = {
+const allowedNextStatesByState: Readonly<Record<TKernelState, readonly TKernelState[]>> = {
   created: ["registering", "failed"],
   registering: ["starting", "failed"],
   starting: ["running", "failed"],
@@ -34,7 +34,7 @@ const allowedTransitions: Readonly<Record<TKernelState, readonly TKernelState[]>
   failed: [],
 };
 
-const actionPhases: Readonly<Record<TKernelAction, readonly TKernelState[]>> = {
+const allowedStatesByAction: Readonly<Record<TKernelAction, readonly TKernelState[]>> = {
   "provide-service": ["registering"],
   "get-service": ["registering", "starting", "running", "stopping"],
   "declare-extension-point": ["registering"],
@@ -49,16 +49,16 @@ export function createKernelStateHolder(): IKernelStateHolder {
 
   return Object.freeze({
     getState: () => state,
-    transitionTo: (next: TKernelState): void => {
-      if (!allowedTransitions[state].includes(next)) {
+    transitionTo: (nextState: TKernelState): void => {
+      if (!allowedNextStatesByState[state].includes(nextState)) {
         throw new KernelError("INVALID_STATE", {
-          message: `Cannot move the kernel from "${state}" to "${next}"`,
+          message: `Cannot move the kernel from "${state}" to "${nextState}"`,
         });
       }
-      state = next;
+      state = nextState;
     },
     assertActionAllowed: (action: TKernelAction): void => {
-      if (!actionPhases[action].includes(state)) {
+      if (!allowedStatesByAction[action].includes(state)) {
         throw new KernelError("INVALID_STATE", {
           message: `Action "${action}" is not allowed in the "${state}" state`,
         });

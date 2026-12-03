@@ -5,7 +5,7 @@ export default defineProject({
   test: {
     name: "kernel-browser",
     include: ["src/**/*.isomorphic.test.ts"],
-    provide: { testEnvironment: "browser" },
+    provide: { testRuntime: "browser" },
     api: { host: "127.0.0.1" },
     browser: {
       enabled: true,
