@@ -133,7 +133,7 @@ Every kernel error has a code, a module id (where applicable) and the original c
 
 ## Epic definition of done
 
-- All stories K0–K12 are done.
+- All stories K0–K16 are done.
 - `pnpm build`, `pnpm typecheck` and `pnpm test` pass from the repository root, the coverage threshold is met.
 - `@ork/kernel` has no runtime dependencies. Its sources compile without Node and DOM types.
 - The end-to-end scenario passes both in Node and in a real browser.
@@ -147,10 +147,11 @@ Order:
 2. **In parallel**, each needs only K1:
    - K2;
    - K4. It takes modules as a minimal shape of id and `dependsOn`, so it waits for neither K2 nor K3;
-   - kernel states and the logger part of K8 (the interface, the `console` implementation and the module child logger);
-   - the Vitest browser mode setup from K12.
-3. **After K2, in parallel:** K3, and the key access rule with the namespace ownership check.
-4. **K5, K6, K7 — in parallel**, once kernel states, the logger and the key access rule are done. K3 does not block them.
+   - K13 — kernel states;
+   - K15 — logger;
+   - K16 — browser test setup.
+3. **After K2, in parallel:** K3 and K14 — key access rules.
+4. **K5, K6, K7 — in parallel**, once K13 and K14 are done; K7 also needs K15. K3 does not block them.
 5. K8 — the module context and its extension.
 6. K9.
 7. K10 → K11. They do not depend on each other, but both change kernel creation.
@@ -325,16 +326,12 @@ The registry is tested on its own: the phase and the dependency graph are set di
 - **Kernel events** (`kernel.*`) are published by the host, any module may subscribe to them.
 - **Type test:** the event payload type is inferred from the key.
 
-### K8. Module context and logger
+### K8. Module context
 
 **Goal:** assembling the module context and letting the environment extend it.
 
 **Tests first:**
-- **Logger:**
-  - an interface with debug, info, warn and error levels;
-  - the default implementation writes to `console`;
-  - a module child logger adds the module id to every record (verified with a test logger that collects records).
-- **Module context** contains the id, the manifest, access to services, extension points and events scoped to this module, and the logger.
+- **Module context** contains the id, the manifest, access to services, extension points and events scoped to this module, and the module child logger from K15.
 - **Context extension:**
   - an environment function receives the module and returns extra fields that are added to the context;
   - an attempt to override a base field → an error.
@@ -409,10 +406,89 @@ Tests use modules from the call journal.
 - **Public API:** a test compares the package's export list with the approved one, so nothing extra leaks out by accident.
 
 **Work:**
-- Vitest browser mode with a headless browser provider for the end-to-end scenario; the provider is a dev dependency only.
+- The end-to-end scenario uses the browser test setup from K16.
 - `packages/kernel/README.md` with the kernel concepts and rules, without code examples.
 
 **Done when:** the conditions of "Epic definition of done" are met.
+
+### K13. Kernel states
+
+**Goal:** one unit that holds the kernel state, its allowed transitions and the phases in which each kernel action is allowed.
+
+**Tests first:**
+- **States:** created, registering, starting, running, stopping, stopped, failed. A new state holder is in "created".
+- **Allowed transitions:**
+  - created → registering → starting → running → stopping → stopped;
+  - to "failed" from created, registering and starting.
+- **Any other transition → `INVALID_STATE`**, including moving back, skipping a state and leaving "stopped" or "failed": a kernel instance is single-use.
+- **Phases of actions.** An action outside its states → `INVALID_STATE`:
+
+  | Action | Allowed in |
+  |---|---|
+  | providing a service | registering |
+  | obtaining a service | registering, starting, running, stopping |
+  | declaring an extension point | registering |
+  | contributing to an extension point | registering |
+  | reading contributions | starting, running, stopping |
+  | subscribing to an event | registering, starting |
+  | publishing an event | starting, running, stopping |
+
+- **Type test:** states and actions are closed sets, an unknown state or action does not compile.
+
+**Done when:** K5, K6, K7 and K9 take the state and the phase rules only from this unit.
+
+### K14. Key access rules
+
+**Goal:** one unit that decides whether a module owns a key and whether it may use it, for all three key kinds.
+
+The acting module is given as a minimal shape of id and `dependsOn`, so the unit does not wait for K3.
+
+**Tests first:**
+- **Ownership:**
+  - a module owns the keys whose owner is its id;
+  - a key of another module → `KEY_NAMESPACE_MISMATCH` with the acting module id;
+  - a kernel key → `KEY_NAMESPACE_MISMATCH` for any module: only the host declares kernel keys.
+- **Access:**
+  - allowed for the module's own keys, kernel keys and keys of modules in its `dependsOn`;
+  - denied for keys of a transitive dependency and of an unrelated module;
+  - the error code follows the key kind: `SERVICE_ACCESS_DENIED`, `EXTENSION_ACCESS_DENIED` or `EVENT_ACCESS_DENIED`, with the acting module id.
+
+**Done when:** K5, K6 and K7 take ownership and access decisions only from this unit.
+
+### K15. Logger
+
+**Goal:** the logger interface, the default `console` logger and the module child logger.
+
+**Tests first:**
+- **Interface:** levels debug, info, warn and error. Each takes a message and optional fields — a read-only record of values.
+- **Console logger:** each level writes the message and the fields to the `console` method of the same level. `console` is an external boundary and is replaced in tests.
+- **Module child logger:**
+  - adds `moduleId` to the fields of every record and keeps the fields passed by the caller;
+  - a `moduleId` field passed by the caller does not replace the module id;
+  - verified with a test logger that collects records.
+- **Type test:** a logger object without one of the levels does not satisfy the interface.
+
+The sources still compile without Node and DOM types (K0).
+
+**Done when:** the logger interface and the console logger are exported from the package; the child logger is an internal unit for K7 and K8.
+
+### K16. Browser test setup
+
+**Goal:** `pnpm test` runs selected kernel tests in a headless browser as well as in Node, so K12 only adds its scenario.
+
+**Tests first:**
+- a smoke test selected for both environments runs twice in `pnpm test`: once in Node and once in a headless browser, as two separate Vitest projects;
+- the smoke test proves its environment: in the browser project a browser-only global is present, in the Node project it is absent;
+- other kernel tests keep running only in Node.
+
+**Work:**
+- Vitest browser mode with a headless browser provider; the provider is a dev dependency only.
+- Installing the headless browser, if it needs a separate step, is a package script, not a manual action.
+
+**Done when:**
+- `pnpm test` runs both projects and the coverage threshold still holds;
+- `pnpm typecheck` and `pnpm build` are green and the build output does not change;
+- `@ork/kernel` still has no runtime dependencies.
 
 ## Deferred
 
