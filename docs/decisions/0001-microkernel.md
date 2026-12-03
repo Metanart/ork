@@ -16,7 +16,7 @@ ork is a foundation for modular applications. Business features have to be added
 
 - The kernel only connects modules and organizes their work: module list resolution, lifecycle, service registry, extension points and events.
 - All business logic lives in modules. Even the interface layout is a module, not part of the kernel.
-- The shared kernel is `@ork/kernel`. `@ork/server-kernel` and `@ork/web-kernel` build on it and add what exists only in their runtime.
+- The shared kernel is `@metanart/kernel`. `@metanart/server-kernel` and `@metanart/web-kernel` build on it and add what exists only in their runtime.
 - The microkernel was the owner's proposal.
 
 ## Consequences

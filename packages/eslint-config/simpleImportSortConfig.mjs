@@ -3,7 +3,7 @@ import simpleImportSort from 'eslint-plugin-simple-import-sort'
 const GROUPS = [
   ['^\\u0000'],
   ['^[a-zA-Z]', '^@?[a-zA-Z]'],
-  ['^@ork'],
+  ['^@metanart'],
   ['^@/'],
   ['^@'],
   ['^\\.\\.(?!/?$)', '^\\.\\./?$'],

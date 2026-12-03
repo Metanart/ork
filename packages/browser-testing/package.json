@@ -1,5 +1,5 @@
 {
-  "name": "@ork/browser-testing",
+  "name": "@metanart/browser-testing",
   "version": "0.0.0",
   "private": true,
   "license": "ISC",
@@ -10,7 +10,7 @@
     "playwright": "^1.65.2"
   },
   "devDependencies": {
-    "@ork/tsconfig": "workspace:*",
+    "@metanart/tsconfig": "workspace:*",
     "@types/node": "^26.6.11"
   },
   "exports": {

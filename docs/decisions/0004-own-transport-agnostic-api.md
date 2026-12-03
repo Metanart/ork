@@ -15,9 +15,9 @@ The web part of a module calls its server part over HTTP in the web and server v
 
 ## Decision
 
-- Contracts of a module (procedures, events, errors) are described with zod in `@ork/contracts`.
-- `@ork/api` holds a server-side registry of contract implementations with validation of input and output, and a typed client on top of a `Transport` interface.
-- Transports are separate entry points of `@ork/api`: in-process, HTTP server, HTTP client, and later Electron IPC for the main and renderer processes.
+- Contracts of a module (procedures, events, errors) are described with zod in `@metanart/contracts`.
+- `@metanart/api` holds a server-side registry of contract implementations with validation of input and output, and a typed client on top of a `Transport` interface.
+- Transports are separate entry points of `@metanart/api`: in-process, HTTP server, HTTP client, and later Electron IPC for the main and renderer processes.
 
 ## Consequences
 

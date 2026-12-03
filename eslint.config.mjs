@@ -10,7 +10,7 @@ import {
   typescriptRecommendedConfig,
   typeTestsConfig,
   unusedImportsConfig
-} from '@ork/eslint-config'
+} from '@metanart/eslint-config'
 
 export default defineConfig(
   ignoresConfig,

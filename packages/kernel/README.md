@@ -1,4 +1,4 @@
-# @ork/kernel
+# @metanart/kernel
 
 The shared microkernel of ork. It does three things:
 
@@ -8,7 +8,7 @@ The shared microkernel of ork. It does three things:
 
 The kernel contains no business logic. That lives in modules. The kernel only connects modules and organizes their work, so a module is added without changing the kernel or the other modules, and a need of one module from another goes through a service, an extension point or an event. See [0001](../../docs/decisions/0001-microkernel.md).
 
-The server kernel (`@ork/server-kernel`) and the web kernel (`@ork/web-kernel`) are planned to be built on top of this package. Neither package exists yet. They are the environments: each one will add to the module context whatever exists only in its runtime.
+The server kernel (`@metanart/server-kernel`) and the web kernel (`@metanart/web-kernel`) are planned to be built on top of this package. Neither package exists yet. They are the environments: each one will add to the module context whatever exists only in its runtime.
 
 ## When to use it
 
@@ -22,7 +22,7 @@ The kernel does not do the following. Each item belongs to the code around it or
 
 The package works the same on the server, in the browser and in both Electron processes. It has no runtime dependencies, uses no Node or DOM APIs, and its sources compile against the ES2022 standard library only. See [0007](../../docs/decisions/0007-runtime-agnostic-kernel.md).
 
-`@ork/kernel` is a private workspace package. Its `exports` field points to `dist`, so `pnpm build` has to run before another package uses it.
+`@metanart/kernel` is a private workspace package. Its `exports` field points to `dist`, so `pnpm build` has to run before another package uses it.
 
 ## Concepts
 

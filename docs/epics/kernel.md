@@ -1,10 +1,10 @@
-# Epic: `@ork/kernel` — microkernel
+# Epic: `@metanart/kernel` — microkernel
 
 ## Goal
 
-Build `@ork/kernel`, the shared microkernel of ork. It does three things: accepts modules, determines their start order and organizes how they interact. The kernel contains no business logic: that lives in modules.
+Build `@metanart/kernel`, the shared microkernel of ork. It does three things: accepts modules, determines their start order and organizes how they interact. The kernel contains no business logic: that lives in modules.
 
-The server kernel (`@ork/server-kernel`) and the web kernel (`@ork/web-kernel`) are built on top of this package and add to the module context whatever exists only in their runtime. The work follows TDD: tests are written before code.
+The server kernel (`@metanart/server-kernel`) and the web kernel (`@metanart/web-kernel`) are built on top of this package and add to the module context whatever exists only in their runtime. The work follows TDD: tests are written before code.
 
 ## Decisions
 
@@ -36,7 +36,7 @@ The server kernel (`@ork/server-kernel`) and the web kernel (`@ork/web-kernel`) 
 - configuration, logging implementation, HTTP, database, React, schema validation;
 - runtime module loading and module version compatibility checks;
 - hot reload, hook timeouts, multiple instances of one module;
-- `@ork/contracts`, `@ork/api`, `@ork/database`, `@ork/server-kernel`, `@ork/web-kernel` — they have their own epics.
+- `@metanart/contracts`, `@metanart/api`, `@metanart/database`, `@metanart/server-kernel`, `@metanart/web-kernel` — they have their own epics.
 
 ## Kernel rules
 
@@ -142,7 +142,7 @@ Every kernel error has a code, a module id (where applicable) and the original c
 
 - All stories K0–K17 are done.
 - `pnpm build`, `pnpm typecheck` and `pnpm test` pass from the repository root, the coverage threshold is met.
-- `@ork/kernel` has no runtime dependencies. Its sources compile without Node and DOM types.
+- `@metanart/kernel` has no runtime dependencies. Its sources compile without Node and DOM types.
 - The end-to-end scenario passes both in Node and in a real browser.
 - The public API is pinned by a test and described in `packages/kernel/README.md`.
 
@@ -176,7 +176,7 @@ Order:
 
 **Work:**
 
-- Package `packages/tsconfig` (`@ork/tsconfig`) with the base configuration:
+- Package `packages/tsconfig` (`@metanart/tsconfig`) with the base configuration:
   - `strict`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`;
   - ESM, `module: nodenext`;
   - `composite` for project references.
@@ -184,7 +184,7 @@ Order:
   - `tsconfig.json` with references to the packages;
   - scripts `build` (`tsc -b`), `typecheck`, `test`, `test:watch`;
   - TypeScript, Vitest and `@vitest/coverage-v8` in the root devDependencies.
-- Package `packages/kernel` (`@ork/kernel`):
+- Package `packages/kernel` (`@metanart/kernel`):
   - `"type": "module"`, the `exports` field points to `dist` together with types, the `files` field;
   - Vitest configuration with typecheck and the coverage threshold.
 - Two TypeScript configurations for the kernel:
@@ -537,7 +537,7 @@ The sources still compile without Node and DOM types (K0).
 
 - `pnpm test` runs both projects and the coverage threshold still holds;
 - `pnpm typecheck` and `pnpm build` are green and the build output does not change;
-- `@ork/kernel` still has no runtime dependencies.
+- `@metanart/kernel` still has no runtime dependencies.
 
 ### K17. Cleanup before the module context
 

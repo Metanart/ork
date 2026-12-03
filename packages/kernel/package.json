@@ -1,5 +1,5 @@
 {
-  "name": "@ork/kernel",
+  "name": "@metanart/kernel",
   "version": "0.0.0",
   "private": true,
   "license": "ISC",
@@ -18,6 +18,6 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "devDependencies": {
-    "@ork/tsconfig": "workspace:*"
+    "@metanart/tsconfig": "workspace:*"
   }
 }

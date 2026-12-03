@@ -14,7 +14,7 @@ No versions were compared. The latest versions available at setup were installed
 ## Decision
 
 - TypeScript 7. Packages are built with `tsc -b` into `dist` together with declarations. ESM with `module: nodenext`.
-- The shared `@ork/tsconfig` enables `strict`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
+- The shared `@metanart/tsconfig` enables `strict`, `verbatimModuleSyntax`, `erasableSyntaxOnly`, `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
 - Vitest 5 with v8 coverage and its typecheck mode for type tests.
 
 ## Consequences

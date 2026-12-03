@@ -79,7 +79,7 @@ function listTypeExports(source: string): readonly string[] {
   )
 }
 
-describe('@ork/kernel export list', () => {
+describe('@metanart/kernel export list', () => {
   it('exports exactly the approved values', () => {
     const valueExports = Object.keys(kernel)
 
@@ -93,7 +93,7 @@ describe('@ork/kernel export list', () => {
   })
 })
 
-describe('@ork/kernel entry point', () => {
+describe('@metanart/kernel entry point', () => {
   it('loads as an ES module', () => {
     expect(kernel).toBeTypeOf('object')
   })
