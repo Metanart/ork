@@ -33,6 +33,18 @@ Every unit of work has one kind. The kind sets its issue template in `.github/IS
 - Agent branches (`ai/`, `claude/`, `copilot/`, `cursor/`, `codex/`) take the PR template of the kind of their work.
 - A change with no issue takes the PR template of the kind it would have.
 
+## Worktrees
+
+Every new task is done in its own git worktree, on its own branch, and is delivered as its own pull request. This holds for every agent.
+
+- Before the first change, create a worktree under `.claude/worktrees/` with a new branch from the current `origin/main`. The branch is named by the kind of work.
+- Change files only inside that worktree. Do not change the main checkout or the worktree of another task, and do not add the task to a branch or a pull request that exists for other work.
+- A new worktree has no installed dependencies. Install them before the first commit: the git hooks need them.
+- When the work is done, push the branch and open a pull request for it.
+- A follow-up to a task whose pull request is still open, such as a fix after a review, is not a new task. It continues in the worktree and the pull request of that task.
+- An agent started by another agent works in the worktree of the agent that started it.
+- A task that changes no files, such as a question, a review or an investigation, needs no worktree.
+
 ## Pull requests
 
 Write the PR description from the PR template of the kind of work. Fill every section and remove the HTML comments. A PR that delivers an issue closes it with `Closes #<number>` in the description.
