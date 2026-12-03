@@ -4,7 +4,7 @@
 
 ## Specification
 
-<!-- Link to the specification in docs/epics and the unit of work it covers. -->
+<!-- The issue this PR delivers, as "Closes #<number>", and the epic it belongs to, if any. -->
 
 ## Changes
 

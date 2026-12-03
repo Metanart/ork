@@ -10,7 +10,7 @@ Write the specification for work that is not built yet: an epic split into units
 
 Arguments: $ARGUMENTS
 
-The arguments say what to plan: a request, an idea, or a file that describes one. If they are empty, take it from the conversation. If it is unclear what is wanted, ask the user before reading any code.
+The arguments say what to plan: a request, an idea, or a file or an issue that describes one. If they are empty, take it from the conversation. If it is unclear what is wanted, ask the user before reading any code.
 
 ## Scale
 
@@ -33,8 +33,8 @@ The scale follows the work, not the request. If a task turns out to need more th
    Hand wide searches to a subagent and keep its conclusions, not the files.
 
 3. **Settle the shape.** Where more than one approach is reasonable, lay the options out for the user with their trade-offs and your recommendation. The user decides; record the decision and its reason in the specification. A decision that will outlive this specification belongs in a decision record: point it out to the user.
-4. **Write the specification** where the project keeps its specifications, in the format the existing ones use. If there are none, ask the user where it goes.
-5. **Check it** against the two sections below, then show the user the result. The specification is a draft until the user approves it.
+4. **Write the specification** where the project keeps its specifications, in the format the existing ones use. If there are none, ask the user where it goes. When the project keeps its specifications in an issue tracker, write the draft from its issue templates but do not create the issues yet.
+5. **Check it** against the two sections below, then show the user the result. The specification is a draft until the user approves it. In an issue tracker, create the issues once it is approved: an epic and one linked issue per unit of work, in the way the project's instructions describe.
 
 ## What a specification contains
 
@@ -66,7 +66,7 @@ A task has the same contents at a smaller size: one unit of work with its goal, 
 
 - Do not decide for the user. An assumption you had to make is listed as an assumption, not written in as a fact.
 - Ground what you say about the current code in what you read, and say where it is when the reader may want to check.
-- Write only the specification document. Do not change code, tests or configuration.
+- Write only the specification: the document or the issues. Do not change code, tests or configuration.
 - When you change an existing specification, say what changes and why, keep the rest as it is, and point out the units already delivered that the change affects.
 - Do not start the delivery and do not call for it. The `architect` and `critic` agents can assess the draft; run them only when the user asks.
 
@@ -74,7 +74,7 @@ A task has the same contents at a smaller size: one unit of work with its goal, 
 
 When the draft is ready, tell the user:
 
-- where the specification is;
+- where the specification is: the file, or the links to the issues;
 - the units of work and their order, in a few lines;
 - the decisions the user made and the assumptions you made;
 - the questions still open;

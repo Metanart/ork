@@ -16,6 +16,19 @@ Do not add `Co-Authored-By` or any other co-author or attribution lines to commi
 
 Write the PR description from the template in `.github/PULL_REQUEST_TEMPLATE/` that matches the branch type: `feature/` and `feat/` use `feature.md`, `bugfix/` and `fix/` use `bugfix.md`, `hotfix/` uses `hotfix.md`, `release/` uses `release.md`, `chore/` uses `chore.md`. For agent branches (`ai/`, `claude/`, `copilot/`, `cursor/`, `codex/`) pick the template by the nature of the change. Fill every section and remove the HTML comments.
 
+A PR that delivers an issue closes it with `Closes #<number>` in the description.
+
+## Specifications
+
+Specifications are kept as GitHub issues in this repository, not as local files.
+
+- An epic is an issue from `.github/ISSUE_TEMPLATE/epic.md`. Each of its units of work is a sub-issue of it, from `task.md`.
+- A single unit of work is an issue from `task.md`. A bug is an issue from `bug.md`.
+- Create issues with `gh issue create --template`, and link a sub-issue to its epic through the sub-issues API with `gh api`.
+- The issues are created only after the user approves the draft.
+- A change to a specification is an edit of the issue body, followed by a comment that says what changed and why.
+- `docs/epics/` holds specifications written before this rule. They stay where they are until they are moved to issues.
+
 ## TDD
 
 All code with logic is written test-first.
