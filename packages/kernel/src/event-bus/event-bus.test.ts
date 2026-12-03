@@ -457,6 +457,32 @@ describe('createEventBus', () => {
       expect(error.moduleId).toBe('users')
     })
 
+    it('keeps the dependencies of a module event bus from changes to the passed module', () => {
+      const { eventBus } = createTestEventBus()
+      const dependsOn: string[] = []
+      const shellEventBus = eventBus.createModuleEventBus({ id: 'shell', dependsOn })
+
+      dependsOn.push('billing')
+      const error = captureError(() => shellEventBus.subscribe(invoicePaidKey, () => {}))
+
+      expectKernelError(error, 'EVENT_ACCESS_DENIED')
+      expect(error.moduleId).toBe('shell')
+    })
+
+    it('keeps the module id of a module event bus from changes to the passed module', async () => {
+      const { eventBus } = createTestEventBus('running')
+      const module = { id: 'shell', dependsOn: [] }
+      const shellEventBus = eventBus.createModuleEventBus(module)
+
+      module.id = 'billing'
+      const publishing = shellEventBus.publish(invoicePaidKey, { invoiceId: 'inv-1' })
+
+      await expect(publishing).rejects.toSatisfy((error: unknown) =>
+        isKernelError(error, 'KEY_NAMESPACE_MISMATCH')
+      )
+      await expect(publishing).rejects.toHaveProperty('moduleId', 'shell')
+    })
+
     it('does not deliver events to a handler whose subscription was rejected', async () => {
       const { eventBus, stateHolder } = createTestEventBus()
       const calls: string[] = []

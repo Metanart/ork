@@ -13,6 +13,10 @@ const accessDeniedCodesByKeyKind = {
   event: 'EVENT_ACCESS_DENIED'
 } as const satisfies Readonly<Record<TKeyKind, TKernelErrorCode>>
 
+export function freezeActingModule(module: IActingModule): IActingModule {
+  return Object.freeze({ id: module.id, dependsOn: Object.freeze([...module.dependsOn]) })
+}
+
 export function assertKeyOwnership(module: IActingModule, key: IKey): void {
   if (key.isKernel || key.ownerId !== module.id) {
     throw new KernelError('KEY_NAMESPACE_MISMATCH', {
