@@ -50,6 +50,9 @@ This is a summary of the rules that the stories below verify. If a story and the
 
 - **Key kinds:** service, extension point, event. Each key is a typed immutable object with an id.
 - **Key id format:** `<owner id>.<name>`. The owner is derived from the prefix. Keys with the `kernel.` prefix belong to the kernel and are declared by the host.
+- **Key name:** one or more segments separated by dots, for example `invoice.paid`. Each segment has the module id format; the reserved `kernel` is allowed in a name.
+- **Key value type** (service, contribution or payload type) is invariant: a key of one value type is not accepted where a key of another value type is expected, not even a subtype or a supertype. A typed key can be obtained only from a key factory, not from a plain object of the same shape.
+- **The value type comes from the key only.** Providing a service, contributing to a point and publishing an event never infer the value type from the passed value.
 - **Namespace ownership.** Only the owner may declare a key, provide a service under it or publish an event with it.
 
 ### Access
@@ -95,7 +98,7 @@ Every kernel error has a code, a module id (where applicable) and the original c
 
 | Code | When |
 |---|---|
-| `INVALID_ID` | invalid module or key id format, a reserved id is used |
+| `INVALID_ID` | invalid module or key id format, a reserved id is used. Carries a module id only for an invalid id in `dependsOn` of a module whose own id is valid |
 | `INVALID_MANIFEST` | a module depends on itself, duplicates in `dependsOn`, empty version |
 | `DUPLICATE_MODULE` | two modules with the same id |
 | `MISSING_DEPENDENCY` | a dependency is missing from the module list; the error lists all missing dependencies |
@@ -140,16 +143,18 @@ Every kernel error has a code, a module id (where applicable) and the original c
 
 Order:
 
-1. K0 → K1 → K2.
-2. **Shared foundation**, needed by K5, K6 and K7: kernel states, the key access rule, the namespace ownership check and the logger part of K8 (the interface, the `console` implementation and the module child logger).
-3. **K3, K4, K5, K6, K7 — in parallel.**
-   - K3 and K4 do not wait for step 2.
-   - K4 takes modules as a minimal shape of id and `dependsOn`, so it does not wait for K3.
-   - The Vitest browser mode setup from K12 can be done in this step too.
-4. K8 — the module context and its extension.
-5. K9.
-6. K10 → K11. They do not depend on each other, but both change kernel creation.
-7. K12.
+1. K0 → K1.
+2. **In parallel**, each needs only K1:
+   - K2;
+   - K4. It takes modules as a minimal shape of id and `dependsOn`, so it waits for neither K2 nor K3;
+   - kernel states and the logger part of K8 (the interface, the `console` implementation and the module child logger);
+   - the Vitest browser mode setup from K12.
+3. **After K2, in parallel:** K3, and the key access rule with the namespace ownership check.
+4. **K5, K6, K7 — in parallel**, once kernel states, the logger and the key access rule are done. K3 does not block them.
+5. K8 — the module context and its extension.
+6. K9.
+7. K10 → K11. They do not depend on each other, but both change kernel creation.
+8. K12.
 
 ### K0. Infrastructure
 
@@ -209,10 +214,16 @@ Order:
   - must have the `<owner>.<name>` format, otherwise `INVALID_ID`;
   - the key owner is derived from the prefix;
   - keys with the `kernel.` prefix are marked as kernel keys.
+- **Key name:**
+  - one segment and several dot-separated segments are accepted, the owner is the first segment;
+  - an empty segment, uppercase letters, spaces, a leading digit, a trailing or double hyphen in any segment → `INVALID_ID`.
+- **`INVALID_ID` from K2 carries no module id.**
 - **Created keys are immutable.**
 - **Type tests:**
   - a service key carries the service type, a point key carries the contribution type, an event key carries the payload type;
-  - a key of one kind cannot be passed where a key of another kind is expected.
+  - a key of one kind cannot be passed where a key of another kind is expected;
+  - a key of a subtype is not accepted where a key of its supertype is expected, and the other way round;
+  - a plain object with the fields of a key is not accepted as a typed key.
 
 **Done when:** all three key factories are exported from the package.
 
@@ -238,12 +249,12 @@ Order:
 - **Order:**
   - an empty list → an empty order;
   - a chain, a diamond and unrelated modules produce the correct order;
-  - unrelated modules keep the order in which they were passed in;
+  - ties keep the order in which modules were passed in;
   - the same input always produces the same output.
 - **Errors:**
   - a duplicate id → `DUPLICATE_MODULE` with that id;
   - missing dependencies → `MISSING_DEPENDENCY`, the error lists all "module → what is missing" pairs, not just the first one;
-  - a cycle → `DEPENDENCY_CYCLE` with a path like `a → b → c → a`; with several cycles at least one is reported.
+  - a cycle → `DEPENDENCY_CYCLE` with a path like `a → b → c → a`, where each arrow means "depends on"; with several cycles at least one is reported.
 - **Load:** a chain of 10,000 modules is resolved without a stack overflow.
 
 **Work:** an iterative Kahn's algorithm with a queue ordered by the original positions.
