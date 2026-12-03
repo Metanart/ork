@@ -1,6 +1,4 @@
-import type { ILogger, TLogFields } from "../../src/logger/logger.js";
-
-export type TLogLevel = keyof ILogger;
+import type { ILogger, TLogFields, TLogLevel } from "../../src/logger/logger.js";
 
 export interface ILogRecord {
   readonly level: TLogLevel;

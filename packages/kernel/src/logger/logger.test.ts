@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createConsoleLogger } from "./logger.js";
-import type { ILogger } from "./logger.js";
+import type { TLogLevel } from "./logger.js";
 
 type TConsoleMethod = "debug" | "info" | "warn" | "error" | "log" | "trace";
 
@@ -40,7 +40,7 @@ function installFakeConsole(): IFakeConsole {
   return fake;
 }
 
-const levels: readonly (keyof ILogger)[] = ["debug", "info", "warn", "error"];
+const levels: readonly TLogLevel[] = ["debug", "info", "warn", "error"];
 
 describe("createConsoleLogger", () => {
   afterEach(() => {

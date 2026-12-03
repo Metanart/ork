@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { captureError } from "../../test/fixtures/capture-error.js";
 import { expectKernelError } from "../../test/fixtures/expect-kernel-error.js";
+import {
+  createActingModule,
+  moveStateHolderFromRegisteringTo,
+  moveStateHolderTo,
+} from "../../test/fixtures/kernel-fixture.js";
 import { createKernelStateHolder } from "../kernel-state/kernel-state.js";
 import type { IKernelStateHolder, TKernelState } from "../kernel-state/kernel-state.js";
-import type { IActingModule } from "../key-access/key-access.js";
 import { createExtensionPointKey } from "../keys/keys.js";
 import { createExtensionPointRegistry } from "./extension-point.js";
 import type { IExtensionPointRegistry } from "./extension-point.js";
@@ -12,11 +16,11 @@ interface IMenuItem {
   readonly title: string;
 }
 
-const shellModule: IActingModule = { id: "shell", dependsOn: [] };
-const usersModule: IActingModule = { id: "users", dependsOn: ["shell"] };
-const billingModule: IActingModule = { id: "billing", dependsOn: ["users", "shell"] };
-const auditModule: IActingModule = { id: "audit", dependsOn: [] };
-const reportsModule: IActingModule = { id: "reports", dependsOn: ["billing"] };
+const shellModule = createActingModule("shell");
+const usersModule = createActingModule("users", "shell");
+const billingModule = createActingModule("billing", "users", "shell");
+const auditModule = createActingModule("audit");
+const reportsModule = createActingModule("reports", "billing");
 
 const statesAfterRegistering: readonly TKernelState[] = [
   "starting",
@@ -35,15 +39,6 @@ function createTestRegistry(): ITestRegistry {
   const registry = createExtensionPointRegistry({ stateHolder });
   stateHolder.transitionTo("registering");
   return { stateHolder, registry };
-}
-
-function transitionAfterRegistering(stateHolder: IKernelStateHolder, target: TKernelState): void {
-  for (const nextState of statesAfterRegistering) {
-    stateHolder.transitionTo(nextState);
-    if (nextState === target) {
-      return;
-    }
-  }
 }
 
 function createMenuItem(title: string): IMenuItem {
@@ -541,10 +536,7 @@ describe("createExtensionPointRegistry", () => {
       (target) => {
         const stateHolder = createKernelStateHolder();
         const registry = createExtensionPointRegistry({ stateHolder });
-        if (target !== "created") {
-          stateHolder.transitionTo("registering");
-          transitionAfterRegistering(stateHolder, target);
-        }
+        moveStateHolderTo(stateHolder, target);
         const shell = registry.createModuleExtensionPoints(shellModule);
 
         const error = captureError(() =>
@@ -573,7 +565,7 @@ describe("createExtensionPointRegistry", () => {
         const { stateHolder, registry } = createTestRegistry();
         const menuKey = createExtensionPointKey<IMenuItem>("shell.menu");
         registry.createModuleExtensionPoints(shellModule).declare(menuKey);
-        transitionAfterRegistering(stateHolder, target);
+        moveStateHolderFromRegisteringTo(stateHolder, target);
         const users = registry.createModuleExtensionPoints(usersModule);
 
         const error = captureError(() => users.contribute(menuKey, createMenuItem("Users")));
@@ -638,7 +630,7 @@ describe("createExtensionPointRegistry", () => {
       const menuKey = createExtensionPointKey<IMenuItem>("shell.menu");
       const shell = registry.createModuleExtensionPoints(shellModule);
       shell.declare(menuKey);
-      transitionAfterRegistering(stateHolder, "stopped");
+      moveStateHolderFromRegisteringTo(stateHolder, "stopped");
 
       const error = captureError(() => shell.read(menuKey));
 
@@ -665,7 +657,7 @@ describe("createExtensionPointRegistry", () => {
         const shell = registry.createModuleExtensionPoints(shellModule);
         shell.declare(menuKey);
         registry.createModuleExtensionPoints(usersModule).contribute(menuKey, createMenuItem("Users"));
-        transitionAfterRegistering(stateHolder, target);
+        moveStateHolderFromRegisteringTo(stateHolder, target);
 
         const contributions = shell.read(menuKey);
 
@@ -847,7 +839,7 @@ describe("createExtensionPointRegistry", () => {
       "rejects the host declaring a kernel extension point in the %s state with INVALID_STATE",
       (target) => {
         const { stateHolder, registry } = createTestRegistry();
-        transitionAfterRegistering(stateHolder, target);
+        moveStateHolderFromRegisteringTo(stateHolder, target);
 
         const error = captureError(() =>
           registry.declareKernelExtensionPoint(createExtensionPointKey<IMenuItem>("kernel.settings")),

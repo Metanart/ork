@@ -7,25 +7,25 @@ export interface ILogger {
   readonly error: (message: string, fields?: TLogFields) => void;
 }
 
-type TLogLevel = keyof ILogger;
+export type TLogLevel = keyof ILogger;
 
 declare const console: Readonly<Record<TLogLevel, (...values: unknown[]) => void>>;
 
-function createConsoleMethod(level: TLogLevel): ILogger[TLogLevel] {
-  return (message, fields) => {
+export function createLogger(createMethod: (level: TLogLevel) => ILogger[TLogLevel]): ILogger {
+  return Object.freeze({
+    debug: createMethod("debug"),
+    info: createMethod("info"),
+    warn: createMethod("warn"),
+    error: createMethod("error"),
+  });
+}
+
+export function createConsoleLogger(): ILogger {
+  return createLogger((level) => (message, fields) => {
     if (fields === undefined) {
       console[level](message);
     } else {
       console[level](message, fields);
     }
-  };
-}
-
-export function createConsoleLogger(): ILogger {
-  return Object.freeze({
-    debug: createConsoleMethod("debug"),
-    info: createConsoleMethod("info"),
-    warn: createConsoleMethod("warn"),
-    error: createConsoleMethod("error"),
   });
 }

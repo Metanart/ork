@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { captureError } from "../../test/fixtures/capture-error.js";
 import { expectKernelError } from "../../test/fixtures/expect-kernel-error.js";
+import {
+  createActingModule,
+  moveStateHolderFromRegisteringTo,
+  moveStateHolderTo,
+} from "../../test/fixtures/kernel-fixture.js";
 import { createKernelStateHolder } from "../kernel-state/kernel-state.js";
-import type { IKernelStateHolder, TKernelState } from "../kernel-state/kernel-state.js";
-import type { IActingModule } from "../key-access/key-access.js";
+import type { TKernelState } from "../kernel-state/kernel-state.js";
 import { createServiceKey } from "../keys/keys.js";
 import { createServiceRegistry } from "./service-registry.js";
 
@@ -19,16 +23,6 @@ interface IClock {
   readonly now: () => number;
 }
 
-const pathsToStates: Readonly<Record<TKernelState, readonly TKernelState[]>> = {
-  created: [],
-  registering: ["registering"],
-  starting: ["registering", "starting"],
-  running: ["registering", "starting", "running"],
-  stopping: ["registering", "starting", "running", "stopping"],
-  stopped: ["registering", "starting", "running", "stopping", "stopped"],
-  failed: ["failed"],
-};
-
 const statesOtherThanRegistering: readonly TKernelState[] = [
   "created",
   "starting",
@@ -41,25 +35,6 @@ const statesOtherThanRegistering: readonly TKernelState[] = [
 const statesAllowingGet: readonly TKernelState[] = ["registering", "starting", "running", "stopping"];
 
 const statesRejectingGet: readonly TKernelState[] = ["created", "stopped", "failed"];
-
-function moveStateHolderTo(stateHolder: IKernelStateHolder, state: TKernelState): void {
-  for (const nextState of pathsToStates[state]) {
-    stateHolder.transitionTo(nextState);
-  }
-}
-
-function moveStateHolderFromRegisteringTo(
-  stateHolder: IKernelStateHolder,
-  state: TKernelState,
-): void {
-  for (const nextState of pathsToStates[state].slice(1)) {
-    stateHolder.transitionTo(nextState);
-  }
-}
-
-function moduleOf(moduleId: string, ...dependsOn: string[]): IActingModule {
-  return { id: moduleId, dependsOn };
-}
 
 function createUsersService(): IUsersService {
   return { findName: (userId) => `user ${userId}` };
@@ -84,8 +59,8 @@ describe("createServiceRegistry", () => {
   describe("providing and obtaining", () => {
     it("gives a module depending on the owner the same object the owner provided", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
-      const billingServices = registry.createModuleServices(moduleOf("billing", "users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
+      const billingServices = registry.createModuleServices(createActingModule("billing", "users"));
       const key = createServiceKey<IUsersService>("users.repository");
       const service = createUsersService();
 
@@ -97,7 +72,7 @@ describe("createServiceRegistry", () => {
 
     it("gives a module its own service", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       const key = createServiceKey<IUsersService>("users.repository");
       const service = createUsersService();
 
@@ -109,7 +84,7 @@ describe("createServiceRegistry", () => {
 
     it("keeps services under different keys of one owner apart", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       const repositoryKey = createServiceKey<IUsersService>("users.repository");
       const cacheKey = createServiceKey<IUsersService>("users.cache");
       const repository = createUsersService();
@@ -124,8 +99,8 @@ describe("createServiceRegistry", () => {
 
     it("finds a service by key id through another key object with the same id", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
-      const billingServices = registry.createModuleServices(moduleOf("billing", "users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
+      const billingServices = registry.createModuleServices(createActingModule("billing", "users"));
       const service = createUsersService();
 
       usersServices.provide(createServiceKey<IUsersService>("users.repository"), service);
@@ -136,9 +111,9 @@ describe("createServiceRegistry", () => {
 
     it("gives a module the services of every module in its dependsOn", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
-      const billingServices = registry.createModuleServices(moduleOf("billing"));
-      const shellServices = registry.createModuleServices(moduleOf("shell", "users", "billing"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
+      const billingServices = registry.createModuleServices(createActingModule("billing"));
+      const shellServices = registry.createModuleServices(createActingModule("shell", "users", "billing"));
       const usersKey = createServiceKey<IUsersService>("users.repository");
       const billingKey = createServiceKey<IBillingService>("billing.payments");
       const usersService = createUsersService();
@@ -153,8 +128,8 @@ describe("createServiceRegistry", () => {
 
     it.each(statesAllowingGet)("gives a provided service in the %s state", (state) => {
       const { stateHolder, registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
-      const billingServices = registry.createModuleServices(moduleOf("billing", "users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
+      const billingServices = registry.createModuleServices(createActingModule("billing", "users"));
       const key = createServiceKey<IUsersService>("users.repository");
       const service = createUsersService();
       usersServices.provide(key, service);
@@ -169,10 +144,10 @@ describe("createServiceRegistry", () => {
       const { stateHolder, registry } = createRegisteringRegistry();
       const key = createServiceKey<IUsersService>("users.repository");
       const service = createUsersService();
-      registry.createModuleServices(moduleOf("users")).provide(key, service);
+      registry.createModuleServices(createActingModule("users")).provide(key, service);
       moveStateHolderFromRegisteringTo(stateHolder, "running");
 
-      const obtained = registry.createModuleServices(moduleOf("billing", "users")).get(key);
+      const obtained = registry.createModuleServices(createActingModule("billing", "users")).get(key);
 
       expect(obtained).toBe(service);
     });
@@ -181,9 +156,9 @@ describe("createServiceRegistry", () => {
       const first = createRegisteringRegistry().registry;
       const second = createRegisteringRegistry().registry;
       const key = createServiceKey<IUsersService>("users.repository");
-      first.createModuleServices(moduleOf("users")).provide(key, createUsersService());
+      first.createModuleServices(createActingModule("users")).provide(key, createUsersService());
 
-      const error = captureError(() => second.createModuleServices(moduleOf("users")).get(key));
+      const error = captureError(() => second.createModuleServices(createActingModule("users")).get(key));
 
       expectKernelError(error, "SERVICE_NOT_FOUND");
     });
@@ -192,7 +167,7 @@ describe("createServiceRegistry", () => {
   describe("rejections", () => {
     it("rejects providing under a key of another module with KEY_NAMESPACE_MISMATCH", () => {
       const { registry } = createRegisteringRegistry();
-      const billingServices = registry.createModuleServices(moduleOf("billing", "users"));
+      const billingServices = registry.createModuleServices(createActingModule("billing", "users"));
       const key = createServiceKey<IUsersService>("users.repository");
 
       const error = captureError(() => billingServices.provide(key, createUsersService()));
@@ -203,7 +178,7 @@ describe("createServiceRegistry", () => {
 
     it("does not store a service rejected with KEY_NAMESPACE_MISMATCH", () => {
       const { registry } = createRegisteringRegistry();
-      const billingServices = registry.createModuleServices(moduleOf("billing", "users"));
+      const billingServices = registry.createModuleServices(createActingModule("billing", "users"));
       const key = createServiceKey<IUsersService>("users.repository");
       captureError(() => billingServices.provide(key, createUsersService()));
 
@@ -214,7 +189,7 @@ describe("createServiceRegistry", () => {
 
     it("rejects providing twice under the same key with DUPLICATE_SERVICE", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       const key = createServiceKey<IUsersService>("users.repository");
       usersServices.provide(key, createUsersService());
 
@@ -226,7 +201,7 @@ describe("createServiceRegistry", () => {
 
     it("rejects providing the same object twice under the same key with DUPLICATE_SERVICE", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       const key = createServiceKey<IUsersService>("users.repository");
       const service = createUsersService();
       usersServices.provide(key, service);
@@ -238,7 +213,7 @@ describe("createServiceRegistry", () => {
 
     it("keeps the first service after a DUPLICATE_SERVICE rejection", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       const key = createServiceKey<IUsersService>("users.repository");
       const first = createUsersService();
       usersServices.provide(key, first);
@@ -251,7 +226,7 @@ describe("createServiceRegistry", () => {
 
     it("rejects providing twice under the same key id through another key object", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       usersServices.provide(
         createServiceKey<IUsersService>("users.repository"),
         createUsersService(),
@@ -269,8 +244,8 @@ describe("createServiceRegistry", () => {
 
     it("rejects getting a provided service without a dependency on the owner with SERVICE_ACCESS_DENIED", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
-      const billingServices = registry.createModuleServices(moduleOf("billing"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
+      const billingServices = registry.createModuleServices(createActingModule("billing"));
       const key = createServiceKey<IUsersService>("users.repository");
       usersServices.provide(key, createUsersService());
 
@@ -282,7 +257,7 @@ describe("createServiceRegistry", () => {
 
     it("rejects getting a service that is not provided without a dependency on the owner with SERVICE_ACCESS_DENIED", () => {
       const { registry } = createRegisteringRegistry();
-      const billingServices = registry.createModuleServices(moduleOf("billing"));
+      const billingServices = registry.createModuleServices(createActingModule("billing"));
       const key = createServiceKey<IUsersService>("users.repository");
 
       const error = captureError(() => billingServices.get(key));
@@ -293,8 +268,8 @@ describe("createServiceRegistry", () => {
 
     it("rejects getting a service of a dependent with SERVICE_ACCESS_DENIED", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
-      const billingServices = registry.createModuleServices(moduleOf("billing", "users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
+      const billingServices = registry.createModuleServices(createActingModule("billing", "users"));
       const key = createServiceKey<IBillingService>("billing.payments");
       billingServices.provide(key, createBillingService());
 
@@ -306,9 +281,9 @@ describe("createServiceRegistry", () => {
 
     it("rejects getting a service of a transitive dependency with SERVICE_ACCESS_DENIED", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
-      registry.createModuleServices(moduleOf("billing", "users"));
-      const appServices = registry.createModuleServices(moduleOf("app", "billing"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
+      registry.createModuleServices(createActingModule("billing", "users"));
+      const appServices = registry.createModuleServices(createActingModule("app", "billing"));
       const key = createServiceKey<IUsersService>("users.repository");
       usersServices.provide(key, createUsersService());
 
@@ -320,7 +295,7 @@ describe("createServiceRegistry", () => {
 
     it("rejects getting a service that is not provided with SERVICE_NOT_FOUND", () => {
       const { registry } = createRegisteringRegistry();
-      const billingServices = registry.createModuleServices(moduleOf("billing", "users"));
+      const billingServices = registry.createModuleServices(createActingModule("billing", "users"));
       const key = createServiceKey<IUsersService>("users.repository");
 
       const error = captureError(() => billingServices.get(key));
@@ -331,7 +306,7 @@ describe("createServiceRegistry", () => {
 
     it("rejects getting an own service that is not provided with SERVICE_NOT_FOUND", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       usersServices.provide(
         createServiceKey<IUsersService>("users.repository"),
         createUsersService(),
@@ -351,7 +326,7 @@ describe("createServiceRegistry", () => {
         const stateHolder = createKernelStateHolder();
         moveStateHolderTo(stateHolder, state);
         const registry = createServiceRegistry({ stateHolder });
-        const usersServices = registry.createModuleServices(moduleOf("users"));
+        const usersServices = registry.createModuleServices(createActingModule("users"));
         const key = createServiceKey<IUsersService>("users.repository");
 
         const error = captureError(() => usersServices.provide(key, createUsersService()));
@@ -363,7 +338,7 @@ describe("createServiceRegistry", () => {
     it("does not store a service rejected with INVALID_STATE", () => {
       const stateHolder = createKernelStateHolder();
       const registry = createServiceRegistry({ stateHolder });
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       const key = createServiceKey<IUsersService>("users.repository");
       captureError(() => usersServices.provide(key, createUsersService()));
       stateHolder.transitionTo("registering");
@@ -375,7 +350,7 @@ describe("createServiceRegistry", () => {
 
     it("rejects providing after the registering state has ended with INVALID_STATE", () => {
       const { stateHolder, registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       usersServices.provide(
         createServiceKey<IUsersService>("users.repository"),
         createUsersService(),
@@ -393,7 +368,7 @@ describe("createServiceRegistry", () => {
       const stateHolder = createKernelStateHolder();
       moveStateHolderTo(stateHolder, state);
       const registry = createServiceRegistry({ stateHolder });
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       const key = createServiceKey<IUsersService>("users.repository");
 
       const error = captureError(() => usersServices.get(key));
@@ -405,7 +380,7 @@ describe("createServiceRegistry", () => {
   describe("kernel services", () => {
     it("gives a kernel service provided by the host to a module without dependencies", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       const key = createServiceKey<IClock>("kernel.clock");
       const clock = createClock();
 
@@ -417,9 +392,9 @@ describe("createServiceRegistry", () => {
 
     it("gives a kernel service provided by the host to every module", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
-      const billingServices = registry.createModuleServices(moduleOf("billing", "users"));
-      const kernelToolsServices = registry.createModuleServices(moduleOf("kernel-tools"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
+      const billingServices = registry.createModuleServices(createActingModule("billing", "users"));
+      const kernelToolsServices = registry.createModuleServices(createActingModule("kernel-tools"));
       const key = createServiceKey<IClock>("kernel.clock");
       const clock = createClock();
 
@@ -432,7 +407,7 @@ describe("createServiceRegistry", () => {
 
     it("gives a kernel service with a multi-segment name to a module", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       const key = createServiceKey<IClock>("kernel.time.clock");
       const clock = createClock();
 
@@ -443,7 +418,7 @@ describe("createServiceRegistry", () => {
 
     it("rejects a module providing under a kernel key with KEY_NAMESPACE_MISMATCH", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       const key = createServiceKey<IClock>("kernel.clock");
 
       const error = captureError(() => usersServices.provide(key, createClock()));
@@ -470,12 +445,13 @@ describe("createServiceRegistry", () => {
       const error = captureError(() => registry.provideKernelService(key, createClock()));
 
       expectKernelError(error, "DUPLICATE_SERVICE");
+      expect(error.moduleId).toBeUndefined();
     });
 
     it("lets the host provide a kernel service in the created state", () => {
       const stateHolder = createKernelStateHolder();
       const registry = createServiceRegistry({ stateHolder });
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       const key = createServiceKey<IClock>("kernel.clock");
       const clock = createClock();
 
@@ -502,7 +478,7 @@ describe("createServiceRegistry", () => {
 
     it("rejects getting a kernel service the host has not provided with SERVICE_NOT_FOUND", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       const key = createServiceKey<IClock>("kernel.clock");
 
       const error = captureError(() => usersServices.get(key));
@@ -516,7 +492,7 @@ describe("createServiceRegistry", () => {
     it("returns frozen module services", () => {
       const { registry } = createRegisteringRegistry();
 
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
 
       expect(Object.isFrozen(usersServices)).toBe(true);
     });
@@ -532,16 +508,16 @@ describe("createServiceRegistry", () => {
     it("creates separate module services for each module", () => {
       const { registry } = createRegisteringRegistry();
 
-      const usersServices = registry.createModuleServices(moduleOf("users"));
-      const billingServices = registry.createModuleServices(moduleOf("billing"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
+      const billingServices = registry.createModuleServices(createActingModule("billing"));
 
       expect(usersServices).not.toBe(billingServices);
     });
 
     it("provides on behalf of the module the services were created for", () => {
       const { registry } = createRegisteringRegistry();
-      registry.createModuleServices(moduleOf("users"));
-      const billingServices = registry.createModuleServices(moduleOf("billing"));
+      registry.createModuleServices(createActingModule("users"));
+      const billingServices = registry.createModuleServices(createActingModule("billing"));
       const key = createServiceKey<IUsersService>("users.repository");
 
       const error = captureError(() => billingServices.provide(key, createUsersService()));
@@ -552,9 +528,9 @@ describe("createServiceRegistry", () => {
 
     it("gets on behalf of the module the services were created for", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
-      registry.createModuleServices(moduleOf("billing", "users"));
-      const shellServices = registry.createModuleServices(moduleOf("shell"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
+      registry.createModuleServices(createActingModule("billing", "users"));
+      const shellServices = registry.createModuleServices(createActingModule("shell"));
       const key = createServiceKey<IUsersService>("users.repository");
       usersServices.provide(key, createUsersService());
 
@@ -566,7 +542,7 @@ describe("createServiceRegistry", () => {
 
     it("keeps the dependencies of module services from changes to the passed module", () => {
       const { registry } = createRegisteringRegistry();
-      const usersServices = registry.createModuleServices(moduleOf("users"));
+      const usersServices = registry.createModuleServices(createActingModule("users"));
       const dependsOn: string[] = [];
       const billingServices = registry.createModuleServices({ id: "billing", dependsOn });
       const key = createServiceKey<IUsersService>("users.repository");

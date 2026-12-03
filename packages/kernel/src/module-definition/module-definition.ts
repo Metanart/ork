@@ -1,5 +1,5 @@
 import { KernelError } from "../errors/errors.js";
-import { assertModuleId, isValidModuleIdFormat, KERNEL_ID } from "../module-id/module-id.js";
+import { assertModuleId } from "../module-id/module-id.js";
 
 export interface IModuleManifest {
   readonly id: string;
@@ -16,15 +16,11 @@ export interface IModuleDefinition<GContext = unknown> extends IModuleManifest {
 }
 
 function assertDependencyId(moduleId: string, dependencyId: string): void {
-  if (!isValidModuleIdFormat(dependencyId)) {
+  try {
+    assertModuleId(dependencyId);
+  } catch {
     throw new KernelError("INVALID_ID", {
-      message: `Module "${moduleId}" depends on the invalid module id "${dependencyId}"`,
-      moduleId,
-    });
-  }
-  if (dependencyId === KERNEL_ID) {
-    throw new KernelError("INVALID_ID", {
-      message: `Module "${moduleId}" depends on the reserved module id "${KERNEL_ID}"`,
+      message: `Module "${moduleId}" has an invalid dependency id "${dependencyId}"`,
       moduleId,
     });
   }

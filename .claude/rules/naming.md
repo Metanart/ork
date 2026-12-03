@@ -46,8 +46,11 @@ A name is part of the design. A reader must be able to tell from a name alone wh
 | owner | the module, or the kernel, whose id starts the key id | `owner`, `ownerId` | author, provider, parent |
 | acting module | the module on whose behalf an action is performed | `IActingModule` | caller, actor, current module |
 | service | an object a module provides under a service key for other modules to use | `service` | provider, instance |
+| service registry | the kernel unit that holds the provided services and gives them to modules; its module services act on behalf of one module | `registry`, `IServiceRegistry`, `IModuleServices` | container, locator, store |
 | extension point | a named list that its owner declares and other modules contribute to | `extensionPoint`, `"extension-point"` | point, extension, slot |
+| extension point registry | the kernel unit that holds the declared extension points and their contributions; its module extension points act on behalf of one module | `registry`, `IExtensionPointRegistry`, `IModuleExtensionPoints` | container, store |
 | contribution | a value a module adds to an extension point | `contribution` | extension, item, entry |
+| module contribution | a contribution together with the id of the module that contributed it | `IModuleContribution` | entry, record |
 | event | a typed in-process message published under an event key | `event` | message, signal |
 | payload | the value an event carries | `payload` | data, body |
 | handler | a function subscribed to an event | `handler` | listener, callback |

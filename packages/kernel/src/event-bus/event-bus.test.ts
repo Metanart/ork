@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { captureError } from "../../test/fixtures/capture-error.js";
 import { expectKernelError } from "../../test/fixtures/expect-kernel-error.js";
+import {
+  createActingModule,
+  moveStateHolderFromRegisteringTo,
+  moveStateHolderTo,
+} from "../../test/fixtures/kernel-fixture.js";
 import { createRecordingLogger } from "../../test/fixtures/recording-logger.js";
 import type { ILogRecord } from "../../test/fixtures/recording-logger.js";
 import { isKernelError } from "../errors/errors.js";
 import { createKernelStateHolder } from "../kernel-state/kernel-state.js";
 import type { IKernelStateHolder, TKernelState } from "../kernel-state/kernel-state.js";
-import type { IActingModule } from "../key-access/key-access.js";
 import { createEventKey } from "../keys/keys.js";
 import { createEventBus } from "./event-bus.js";
 import type { IEventBus } from "./event-bus.js";
@@ -30,50 +34,24 @@ interface IDeferred {
   readonly resolve: () => void;
 }
 
-const pathsToStates: Readonly<Record<TKernelState, readonly TKernelState[]>> = {
-  created: [],
-  registering: ["registering"],
-  starting: ["registering", "starting"],
-  running: ["registering", "starting", "running"],
-  stopping: ["registering", "starting", "running", "stopping"],
-  stopped: ["registering", "starting", "running", "stopping", "stopped"],
-  failed: ["failed"],
-};
-
 const invoicePaidKey = createEventKey<IInvoicePaid>("billing.invoice-paid");
 const invoiceRefundedKey = createEventKey<IInvoicePaid>("billing.invoice-refunded");
 const userCreatedKey = createEventKey<string>("users.user-created");
 const kernelStartedKey = createEventKey<IKernelStarted>("kernel.started");
 
-const billing = moduleOf("billing", "users");
-const notifications = moduleOf("notifications", "billing");
-const audit = moduleOf("audit", "billing");
-const users = moduleOf("users");
-const shell = moduleOf("shell");
-const app = moduleOf("app", "notifications");
-
-function moduleOf(moduleId: string, ...dependsOn: string[]): IActingModule {
-  return { id: moduleId, dependsOn };
-}
-
-function createStateHolderIn(state: TKernelState): IKernelStateHolder {
-  const stateHolder = createKernelStateHolder();
-  for (const nextState of pathsToStates[state]) {
-    stateHolder.transitionTo(nextState);
-  }
-  return stateHolder;
-}
+const billing = createActingModule("billing", "users");
+const notifications = createActingModule("notifications", "billing");
+const audit = createActingModule("audit", "billing");
+const users = createActingModule("users");
+const shell = createActingModule("shell");
+const app = createActingModule("app", "notifications");
 
 function createTestEventBus(state: TKernelState = "registering"): ITestEventBus {
-  const stateHolder = createStateHolderIn(state);
+  const stateHolder = createKernelStateHolder();
+  moveStateHolderTo(stateHolder, state);
   const { logger, records } = createRecordingLogger();
   const eventBus = createEventBus({ stateHolder, logger });
   return { eventBus, stateHolder, records };
-}
-
-function moveToRunning(stateHolder: IKernelStateHolder): void {
-  stateHolder.transitionTo("starting");
-  stateHolder.transitionTo("running");
 }
 
 function createDeferred(): IDeferred {
@@ -102,7 +80,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, (payload) => {
         payloads.push(payload);
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
       const payload = { invoiceId: "inv-1" };
 
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, payload);
@@ -124,7 +102,7 @@ describe("createEventBus", () => {
       notificationsEventBus.subscribe(invoicePaidKey, () => {
         calls.push("notifications-2");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
 
@@ -138,7 +116,7 @@ describe("createEventBus", () => {
       billingEventBus.subscribe(invoicePaidKey, (payload) => {
         payloads.push(payload);
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await billingEventBus.publish(invoicePaidKey, { invoiceId: "inv-1" });
 
@@ -151,7 +129,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(notifications).subscribe(invoiceRefundedKey, () => {
         calls.push("refunded");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
 
@@ -179,9 +157,7 @@ describe("createEventBus", () => {
         eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, (payload) => {
           payloads.push(payload);
         });
-        for (const nextState of pathsToStates[state].slice(1)) {
-          stateHolder.transitionTo(nextState);
-        }
+        moveStateHolderFromRegisteringTo(stateHolder, state);
 
         await eventBus
           .createModuleEventBus(billing)
@@ -199,7 +175,7 @@ describe("createEventBus", () => {
         await deferred.promise;
         isHandlerFinished = true;
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
       let isPublished = false;
 
       const publishing = eventBus
@@ -230,7 +206,7 @@ describe("createEventBus", () => {
         await secondDeferred.promise;
         finishedHandlers.push("audit");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
       let isPublished = false;
 
       const publishing = eventBus
@@ -269,7 +245,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(audit).subscribe(invoicePaidKey, () => {
         calls.push("audit");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
 
@@ -286,7 +262,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(audit).subscribe(invoicePaidKey, () => {
         calls.push("audit");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
 
@@ -298,7 +274,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {
         throw new Error("notifications failed");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await expect(
         eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" }),
@@ -310,7 +286,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, async () => {
         throw new Error("notifications failed");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await expect(
         eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" }),
@@ -322,7 +298,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {
         throw new Error("notifications failed");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
 
@@ -340,7 +316,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {
         throw handlerError;
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
 
@@ -352,7 +328,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, async () => {
         throw new Error("notifications failed");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
 
@@ -370,7 +346,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () =>
         Promise.reject(handlerError),
       );
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
 
@@ -385,7 +361,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(audit).subscribe(invoicePaidKey, async () => {
         throw new Error("audit failed");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
 
@@ -396,7 +372,7 @@ describe("createEventBus", () => {
     it("logs nothing at the error level when every handler succeeds", async () => {
       const { eventBus, stateHolder, records } = createTestEventBus();
       eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {});
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
 
@@ -416,9 +392,14 @@ describe("createEventBus", () => {
     it("puts the publishing module id on the KEY_NAMESPACE_MISMATCH error", async () => {
       const { eventBus } = createTestEventBus("running");
 
-      await expect(
-        eventBus.createModuleEventBus(notifications).publish(invoicePaidKey, { invoiceId: "inv-1" }),
-      ).rejects.toHaveProperty("moduleId", "notifications");
+      const publishing = eventBus
+        .createModuleEventBus(notifications)
+        .publish(invoicePaidKey, { invoiceId: "inv-1" });
+
+      await expect(publishing).rejects.toSatisfy((error: unknown) =>
+        isKernelError(error, "KEY_NAMESPACE_MISMATCH"),
+      );
+      await expect(publishing).rejects.toHaveProperty("moduleId", "notifications");
     });
 
     it("rejects publishing an event of an unrelated module with KEY_NAMESPACE_MISMATCH", async () => {
@@ -435,7 +416,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(audit).subscribe(invoicePaidKey, () => {
         calls.push("audit");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await expect(
         eventBus.createModuleEventBus(notifications).publish(invoicePaidKey, { invoiceId: "inv-1" }),
@@ -484,7 +465,7 @@ describe("createEventBus", () => {
           calls.push("shell");
         }),
       );
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
 
@@ -540,7 +521,7 @@ describe("createEventBus", () => {
         .subscribe(invoicePaidKey, () => {
           calls.push("notifications");
         });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       unsubscribe();
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
@@ -561,7 +542,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(audit).subscribe(invoicePaidKey, () => {
         calls.push("audit");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       unsubscribe();
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
@@ -582,7 +563,7 @@ describe("createEventBus", () => {
       notificationsEventBus.subscribe(invoiceRefundedKey, () => {
         calls.push("notifications-refunded");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
       const billingEventBus = eventBus.createModuleEventBus(billing);
 
       eventBus.unsubscribeModuleHandlers("notifications");
@@ -604,7 +585,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(billing).subscribe(invoicePaidKey, () => {
         calls.push("billing");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       eventBus.unsubscribeModuleHandlers("notifications");
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: "inv-1" });
@@ -620,7 +601,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(shell).subscribe(kernelStartedKey, (payload) => {
         payloads.push(payload);
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
       const payload = { moduleCount: 3 };
 
       await eventBus.publishKernelEvent(kernelStartedKey, payload);
@@ -641,7 +622,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(users).subscribe(kernelStartedKey, () => {
         calls.push("users");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await eventBus.publishKernelEvent(kernelStartedKey, { moduleCount: 3 });
 
@@ -656,7 +637,7 @@ describe("createEventBus", () => {
         await deferred.promise;
         isHandlerFinished = true;
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
       let isPublished = false;
 
       const publishing = eventBus
@@ -682,7 +663,7 @@ describe("createEventBus", () => {
       eventBus.createModuleEventBus(users).subscribe(kernelStartedKey, () => {
         calls.push("users");
       });
-      moveToRunning(stateHolder);
+      moveStateHolderFromRegisteringTo(stateHolder, "running");
 
       await eventBus.publishKernelEvent(kernelStartedKey, { moduleCount: 3 });
 
@@ -704,9 +685,14 @@ describe("createEventBus", () => {
     it("puts the publishing module id on the KEY_NAMESPACE_MISMATCH error of a kernel event", async () => {
       const { eventBus } = createTestEventBus("running");
 
-      await expect(
-        eventBus.createModuleEventBus(users).publish(kernelStartedKey, { moduleCount: 3 }),
-      ).rejects.toHaveProperty("moduleId", "users");
+      const publishing = eventBus
+        .createModuleEventBus(users)
+        .publish(kernelStartedKey, { moduleCount: 3 });
+
+      await expect(publishing).rejects.toSatisfy((error: unknown) =>
+        isKernelError(error, "KEY_NAMESPACE_MISMATCH"),
+      );
+      await expect(publishing).rejects.toHaveProperty("moduleId", "users");
     });
 
     it.each(["created", "registering"] as const)(

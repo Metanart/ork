@@ -41,7 +41,7 @@ export function createEventBus(options: IEventBusOptions): IEventBus {
   const { stateHolder, logger } = options;
   const subscriptionsByKeyId = new Map<string, readonly ISubscription<never>[]>();
 
-  function readSubscriptions(keyId: string): readonly ISubscription<never>[] {
+  function listSubscriptions(keyId: string): readonly ISubscription<never>[] {
     return subscriptionsByKeyId.get(keyId) ?? [];
   }
 
@@ -51,12 +51,12 @@ export function createEventBus(options: IEventBusOptions): IEventBus {
   ): void {
     subscriptionsByKeyId.set(
       keyId,
-      readSubscriptions(keyId).filter((subscription) => !isRemoved(subscription)),
+      listSubscriptions(keyId).filter((subscription) => !isRemoved(subscription)),
     );
   }
 
-  async function deliver<GPayload>(key: IEventKey<GPayload>, payload: GPayload): Promise<void> {
-    const subscriptions = readSubscriptions(key.id) as readonly ISubscription<GPayload>[];
+  async function deliverEvent<GPayload>(key: IEventKey<GPayload>, payload: GPayload): Promise<void> {
+    const subscriptions = listSubscriptions(key.id) as readonly ISubscription<GPayload>[];
     await Promise.all(
       subscriptions.map(async ({ moduleId, handler }) => {
         try {
@@ -79,7 +79,7 @@ export function createEventBus(options: IEventBusOptions): IEventBus {
     stateHolder.assertActionAllowed("subscribe-to-event");
     assertKeyAccess(module, key);
     const subscription: ISubscription<GPayload> = { moduleId: module.id, handler };
-    subscriptionsByKeyId.set(key.id, [...readSubscriptions(key.id), subscription]);
+    subscriptionsByKeyId.set(key.id, [...listSubscriptions(key.id), subscription]);
     return () => {
       removeSubscriptions(key.id, (candidate) => candidate === subscription);
     };
@@ -92,7 +92,7 @@ export function createEventBus(options: IEventBusOptions): IEventBus {
   ): Promise<void> {
     stateHolder.assertActionAllowed("publish-event");
     assertKeyOwnership(module, key);
-    await deliver(key, payload);
+    await deliverEvent(key, payload);
   }
 
   async function publishKernelEvent<GPayload>(
@@ -101,7 +101,7 @@ export function createEventBus(options: IEventBusOptions): IEventBus {
   ): Promise<void> {
     stateHolder.assertActionAllowed("publish-event");
     assertHostKeyOwnership(key);
-    await deliver(key, payload);
+    await deliverEvent(key, payload);
   }
 
   return Object.freeze({

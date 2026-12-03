@@ -1,19 +1,8 @@
-import type { ILogger, TLogFields } from "../logger/logger.js";
+import { createLogger } from "../logger/logger.js";
+import type { ILogger } from "../logger/logger.js";
 
 export function createModuleLogger(logger: ILogger, moduleId: string): ILogger {
-  const addModuleId = (fields?: TLogFields): TLogFields => ({ ...fields, moduleId });
-  return {
-    debug: (message, fields) => {
-      logger.debug(message, addModuleId(fields));
-    },
-    info: (message, fields) => {
-      logger.info(message, addModuleId(fields));
-    },
-    warn: (message, fields) => {
-      logger.warn(message, addModuleId(fields));
-    },
-    error: (message, fields) => {
-      logger.error(message, addModuleId(fields));
-    },
-  };
+  return createLogger((level) => (message, fields) => {
+    logger[level](message, { ...fields, moduleId });
+  });
 }

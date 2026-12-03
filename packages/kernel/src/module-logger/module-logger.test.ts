@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { createRecordingLogger } from "../../test/fixtures/recording-logger.js";
-import type { ILogger } from "../logger/logger.js";
+import type { TLogLevel } from "../logger/logger.js";
 import { createModuleLogger } from "./module-logger.js";
 
-const levels: readonly (keyof ILogger)[] = ["debug", "info", "warn", "error"];
+const levels: readonly TLogLevel[] = ["debug", "info", "warn", "error"];
 
 describe("createModuleLogger", () => {
+  it("returns a frozen logger", () => {
+    const parent = createRecordingLogger();
+
+    const logger = createModuleLogger(parent.logger, "billing");
+
+    expect(Object.isFrozen(logger)).toBe(true);
+  });
+
   describe.each(levels)("%s", (level) => {
     it("writes the record to the same level of the parent logger", () => {
       const parent = createRecordingLogger();
