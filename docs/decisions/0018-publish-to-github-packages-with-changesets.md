@@ -1,4 +1,4 @@
-# 0016. Packages are versioned with changesets and published to GitHub Packages
+# 0018. Packages are versioned with changesets and published to GitHub Packages
 
 - Status: accepted
 - Date: 2026-12-03
