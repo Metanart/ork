@@ -273,7 +273,7 @@ Every kernel error is an instance of `KernelError`, which extends `Error`. It ha
 - `cause`: the original error, where there is one;
 - `details`: typed extra data, for the codes that have it, otherwise `undefined`.
 
-`isKernelError(error, code)` tells a kernel error with that code from any other error and narrows its type. Check an error by its code and fields, not by the text of its message.
+`isKernelError(error, code)` tells a kernel error with that code from any other error and narrows its type. Check an error by its code and fields, not by the text of its message. `isKernelError` recognizes a kernel error created by another copy of the package loaded in the same process, while `instanceof KernelError` does not.
 
 | Code                            | When                                                                                                                           | Module id                             | Details                                                                    |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- | -------------------------------------------------------------------------- |

@@ -87,7 +87,13 @@ function hasDetails(code: TKernelErrorCode): code is keyof IKernelErrorDetailsBy
   return code in detailsFreezersByCode
 }
 
+const kernelErrorBrand = Symbol.for('@metanart/kernel.KernelError')
+
 export class KernelError<GCode extends TKernelErrorCode = TKernelErrorCode> extends Error {
+  static {
+    Object.defineProperty(this.prototype, kernelErrorBrand, { value: true })
+  }
+
   readonly code: GCode
   readonly moduleId: string | undefined
   readonly details: TKernelErrorDetails<GCode>
@@ -105,9 +111,13 @@ export class KernelError<GCode extends TKernelErrorCode = TKernelErrorCode> exte
   }
 }
 
+function hasKernelErrorBrand(error: unknown): error is KernelError {
+  return typeof error === 'object' && error !== null && kernelErrorBrand in error
+}
+
 export function isKernelError<GCode extends TKernelErrorCode>(
   error: unknown,
   code: GCode
 ): error is KernelError<GCode> {
-  return error instanceof KernelError && error.code === code
+  return hasKernelErrorBrand(error) && error.code === code
 }

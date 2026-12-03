@@ -1,7 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { TKernelErrorCode } from './errors.js'
 import { isKernelError, KernelError } from './errors.js'
+
+type TKernelPackage = typeof import('../index.js')
 
 type TCodeWithoutDetails = Exclude<
   TKernelErrorCode,
@@ -327,4 +329,74 @@ describe('isKernelError', () => {
       expect(isKernelError(value, 'SERVICE_NOT_FOUND')).toBe(false)
     }
   )
+})
+
+describe('isKernelError across copies of the package', () => {
+  let secondCopy: TKernelPackage
+
+  beforeAll(async () => {
+    vi.resetModules()
+    secondCopy = await import('../index.js')
+  })
+
+  it('loads the second copy as a separate module instance', () => {
+    expect(secondCopy.KernelError).not.toBe(KernelError)
+  })
+
+  it('recognizes an error of another copy with the given code and reads its fields', () => {
+    const error: unknown = new secondCopy.KernelError('DEPENDENCY_CYCLE', {
+      message: 'dependency cycle',
+      moduleId: 'users',
+      details: { cyclePath: ['users', 'billing', 'users'] }
+    })
+
+    const isRecognized = isKernelError(error, 'DEPENDENCY_CYCLE')
+
+    expect(isRecognized).toBe(true)
+    expect(isRecognized && error.moduleId).toBe('users')
+    expect(isRecognized && error.details.cyclePath).toEqual(['users', 'billing', 'users'])
+  })
+
+  it('returns false for an error of another copy with another code', () => {
+    const error = new secondCopy.KernelError('DEPENDENCY_CYCLE', {
+      message: 'dependency cycle',
+      details: { cyclePath: ['users', 'billing', 'users'] }
+    })
+
+    expect(isKernelError(error, 'MISSING_DEPENDENCY')).toBe(false)
+  })
+
+  it('recognizes an error of the first copy in the second copy', () => {
+    const error = new KernelError('SERVICE_NOT_FOUND', {
+      message: 'service not found',
+      moduleId: 'billing'
+    })
+
+    expect(secondCopy.isKernelError(error, 'SERVICE_NOT_FOUND')).toBe(true)
+  })
+
+  it('returns false for a plain object with the fields of a kernel error', () => {
+    const value = {
+      name: 'KernelError',
+      message: 'dependency cycle',
+      code: 'DEPENDENCY_CYCLE',
+      moduleId: 'users',
+      details: { cyclePath: ['users', 'billing', 'users'] }
+    }
+
+    expect(isKernelError(value, 'DEPENDENCY_CYCLE')).toBe(false)
+    expect(secondCopy.isKernelError(value, 'DEPENDENCY_CYCLE')).toBe(false)
+  })
+
+  it('returns false for an ordinary error with the fields of a kernel error', () => {
+    const error = Object.assign(new Error('dependency cycle'), {
+      name: 'KernelError',
+      code: 'DEPENDENCY_CYCLE',
+      moduleId: 'users',
+      details: { cyclePath: ['users', 'billing', 'users'] }
+    })
+
+    expect(isKernelError(error, 'DEPENDENCY_CYCLE')).toBe(false)
+    expect(secondCopy.isKernelError(error, 'DEPENDENCY_CYCLE')).toBe(false)
+  })
 })
