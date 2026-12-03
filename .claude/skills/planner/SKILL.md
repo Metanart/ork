@@ -45,7 +45,8 @@ The scale follows the work, not the request. If a task turns out to need more th
 - **Units of work.** For each one:
   - its kind, where the project distinguishes kinds of work;
   - its goal in a sentence;
-  - its test scenarios;
+  - its test scenarios, when the work adds, changes or tests behavior;
+  - what it must preserve and how its result is verified, when the work does not: a change of structure, a document, infrastructure;
   - its compile-time requirements, where the project tests those;
   - its completion criteria;
   - the units it depends on.
@@ -57,7 +58,7 @@ A task has the same contents at a smaller size: one unit of work with its goal, 
 
 ## What makes a unit of work deliverable
 
-- **One run.** It is one coherent behavior that can be tested on its own. If it cannot be tested before another unit is finished, merge them, reorder them, or say what minimal shape of the other unit it relies on.
+- **One run.** It is one coherent piece of work that can be checked on its own: a behavior that can be tested, or a change whose result can be verified. If it cannot be checked before another unit is finished, merge them, reorder them, or say what minimal shape of the other unit it relies on.
 - **Behavior, not implementation.** A scenario describes what can be observed through the public interface: the situation and the expected result. It does not name the functions or files to add, unless they are the public contract itself. An implementation approach goes in only as a constraint, with its reason.
 - **Falsifiable.** From a scenario alone it is clear what a failing result looks like. A failure is identified by something a test can check, not by a message. "Works correctly" and "handles errors" are not scenarios.
 - **Needed.** If nothing breaks without a unit or a scenario, leave it out.
