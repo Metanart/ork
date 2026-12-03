@@ -4,7 +4,8 @@ import type { IActingModule } from '../key-access/key-access.js'
 import {
   assertHostKeyOwnership,
   assertKeyAccess,
-  assertKeyOwnership
+  assertKeyOwnership,
+  freezeActingModule
 } from '../key-access/key-access.js'
 import type { IExtensionPointKey, IKey } from '../keys/keys.js'
 
@@ -69,10 +70,7 @@ export function createExtensionPointRegistry(
       declareExtensionPoint(key)
     },
     createModuleExtensionPoints: (module: IActingModule): IModuleExtensionPoints => {
-      const actingModule: IActingModule = Object.freeze({
-        id: module.id,
-        dependsOn: Object.freeze([...module.dependsOn])
-      })
+      const actingModule = freezeActingModule(module)
 
       return Object.freeze({
         declare: <GContribution>(key: IExtensionPointKey<GContribution>): void => {
