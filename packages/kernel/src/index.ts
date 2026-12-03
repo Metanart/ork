@@ -12,7 +12,7 @@ export type {
   IModuleContribution,
   IModuleExtensionPoints
 } from './extension-point/extension-point.js'
-export type { IKernel, IKernelOptions } from './kernel/kernel.js'
+export type { IKernel, IKernelOptions, TModuleSource } from './kernel/kernel.js'
 export { createKernel } from './kernel/kernel.js'
 export type { TKernelState } from './kernel-state/kernel-state.js'
 export type { IEventKey, IExtensionPointKey, IKey, IServiceKey, TKeyKind } from './keys/keys.js'
