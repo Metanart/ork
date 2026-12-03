@@ -1,0 +1,121 @@
+---
+paths:
+  - "packages/**/*.ts"
+  - "packages/**/*.tsx"
+  - "modules/**/*.ts"
+  - "modules/**/*.tsx"
+  - "apps/**/*.ts"
+  - "apps/**/*.tsx"
+---
+
+# Naming conventions
+
+A name is part of the design. A reader must be able to tell from a name alone what a thing is and what it does, and one thing has one name everywhere.
+
+## One concept, one word
+
+- Every concept of the project has exactly one term, listed in the glossary. Use that term in identifiers, file names, string literals, error messages and documents. Do not use a synonym.
+- A term keeps its full form in identifiers: `ExtensionPoint`, never `Point` or `Extension`.
+- The same entity has the same name wherever it appears: as a parameter, a field, a variable and a part of a function or type name.
+- A new concept gets a glossary entry in the same change that introduces it. If a concept is not in the glossary and the specification does not name it, report it instead of inventing a term.
+
+## Glossary
+
+| Term | Meaning | In identifiers | Do not call it |
+|---|---|---|---|
+| kernel | the instance that accepts modules, orders them and connects them | `kernel`, `Kernel` | core, container, app |
+| host | the code that creates the kernel, declares kernel keys and starts it | `host` | app, bootstrap, runner |
+| environment | the server kernel or the web kernel: what sits between the kernel and the modules and extends the module context | `environment` | platform, runtime |
+| runtime | where code executes: Node or a browser | `runtime` | environment, platform |
+| module | a unit of business logic the kernel connects; consists of one or more domains | `module` | plugin, package, extension, domain, feature |
+| domain | a business area inside a module, with its own concepts | `domain` | module, area, context |
+| feature | one capability of a domain | `feature` | use case, slice, module |
+| layer | the technical role of code inside a feature | `layer` | tier, segment, level |
+| module id | the identifier of a module | `moduleId` | name, moduleName |
+| manifest | the static description of a module: id, version, `dependsOn` | `manifest`, `IModuleManifest` | meta, config, descriptor |
+| module definition | the manifest plus the hooks; what `defineModule` returns | `definition`, `IModuleDefinition` | spec, descriptor |
+| hook | a lifecycle function of a module: `register`, `start`, `stop` | `hook`, `TModuleHook` | callback, handler |
+| module context | the object the kernel passes to the hooks of a module | `context` | ctx, hook context, api |
+| dependency | a module listed in another module's `dependsOn` | `dependency`, `dependencyId` | requirement, parent |
+| dependent | a module that lists this one in its `dependsOn` | `dependent` | child, consumer |
+| module order | the order in which modules are registered and started | `order` | sequence |
+| resolution | validating the module list and computing the module order | `resolveModuleOrder` | sorting, loading |
+| key | a typed immutable object that identifies a service, an extension point or an event | `key`, `IKey` | token, ref, symbol |
+| key kind | which of the three a key identifies | `kind`, `TKeyKind` | type |
+| key id | `<owner id>.<name>` | `keyId` | name |
+| owner | the module, or the kernel, whose id starts the key id | `owner`, `ownerId` | author, provider, parent |
+| acting module | the module on whose behalf an action is performed | `IActingModule` | caller, actor, current module |
+| service | an object a module provides under a service key for other modules to use | `service` | provider, instance |
+| extension point | a named list that its owner declares and other modules contribute to | `extensionPoint`, `"extension-point"` | point, extension, slot |
+| contribution | a value a module adds to an extension point | `contribution` | extension, item, entry |
+| event | a typed in-process message published under an event key | `event` | message, signal |
+| payload | the value an event carries | `payload` | data, body |
+| handler | a function subscribed to an event | `handler` | listener, callback |
+| subscriber | the module that subscribed a handler | `subscriber` | listener |
+| subscription | the link between a handler and an event | `subscription` | binding |
+| kernel state | one of the seven values of the kernel lifecycle | `state`, `TKernelState` | status, stage |
+| kernel action | an operation that is allowed only in some kernel states | `action`, `TKernelAction` | operation, command |
+| kernel error | an error thrown by the kernel | `KernelError` | exception |
+| error code | the closed set value that identifies what went wrong | `code`, `TKernelErrorCode` | type, kind |
+| error details | the typed extra data of an error | `details` | data, info, meta |
+| cause | the original error behind an error | `cause` | reason, inner |
+| failure | a record of what failed and why; not the thrown error itself | `failure`, `IStopFailure` | error |
+| logger | the object that writes log records | `logger`, `ILogger` | log |
+| log level | debug, info, warn or error | `level`, `TLogLevel` | severity |
+| log fields | a read-only record of values attached to a log message | `fields`, `TLogFields` | meta, context, extra |
+
+## Verbs
+
+Each verb has one meaning. A function whose behavior does not match the meaning of its verb is misnamed.
+
+| Verb | Meaning | Returns | Throws |
+|---|---|---|---|
+| `create` | builds a new object from its arguments and changes nothing else | the new object | only for invalid arguments |
+| `define` | takes a declaration written by a module author, validates it and makes it immutable | the frozen declaration | for an invalid declaration |
+| `assert` | checks a condition | nothing | when the condition does not hold |
+| `is`, `has`, `can` | answers a yes or no question, with no side effects | a boolean | never |
+| `get` | returns something that must exist | the thing | when it is absent or not allowed |
+| `find` | looks for something that may be absent | the thing or `undefined` | never because of absence |
+| `resolve` | computes a result from a complete input, validating the input | the result | for an invalid input |
+| `freeze` | makes an immutable copy | the copy | never |
+
+Some verbs are fixed by the specification and are used only with their own object:
+
+| Verb | Object |
+|---|---|
+| `provide`, `get` | a service |
+| `declare` | an extension point |
+| `contribute` | a contribution to an extension point |
+| `read` | the contributions of an extension point |
+| `subscribe`, `unsubscribe` | a handler to an event |
+| `publish` | an event |
+| `register`, `start`, `stop` | a module, through its hooks |
+| `transition` | the kernel state |
+
+Opposites come in fixed pairs: `start` and `stop`, `subscribe` and `unsubscribe`. Do not pair a verb with a different opposite.
+
+In test fixtures: `expect…` asserts inside a test, `capture…` runs code and returns what it threw.
+
+## Forms
+
+- A function is a verb from the tables above plus its object, in camelCase: `resolveModuleOrder`.
+- A boolean variable, field or function starts with `is`, `has` or `can`.
+- A collection is a plural noun. A map is named `<values>By<key>`: `nodesById`.
+- The identifier of an entity is `<entity>Id`: `moduleId`, `ownerId`. A bare `id` is only the field of the entity it identifies.
+- A type alias starts with the prefix `T`, an interface with `I`, a generic type parameter with `G`: `TKernelState`, `ILogger`, `GService`.
+- A type name ends with the noun that says what it is: `…Key`, `…Options` for an argument object, `…Details`, `…Code`, `…Kind`, `…State`.
+- A generic type parameter says what it stands for: `GService`, `GPayload`, never a single letter.
+- An exported primitive constant is in UPPER_SNAKE_CASE: `KERNEL_ID`. Every other constant is in camelCase. A regular expression ends with `Pattern`.
+- A string literal of a closed set is in kebab-case: `"extension-point"`. An action reads as verb and object: `"provide-service"`.
+- An error code is in UPPER_SNAKE_CASE and reads as an English phrase: `DUPLICATE_SERVICE`, `SERVICE_NOT_FOUND`.
+- No abbreviations. The only one allowed is `id`.
+- No single-letter names, not even in a callback.
+- `data`, `info`, `item`, `value`, `result`, `object`, `manager`, `helper`, `util`, `handle` and `process` are not names. They are allowed only in code that is generic over what it handles.
+
+## Files and directories
+
+- File and directory names are in kebab-case.
+- A unit lives in a directory named after its concept, a singular noun from the glossary. A plural is used only for a family of sibling things: `keys`.
+- The main file of a unit has the name of its directory: `module-id/module-id.ts`.
+- A file is named after the concept it holds, never after the technical kind of its contents. No `types.ts`, `utils.ts`, `helpers.ts`, `common.ts`, `constants.ts` or `misc.ts`, and no `index.ts` other than the entry point of a package, a domain or a feature.
+- A fixture file is named after what it provides: `recording-logger.ts`.
