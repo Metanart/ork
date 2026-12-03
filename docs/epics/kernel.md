@@ -117,6 +117,7 @@ Every kernel error has a code, a module id (where applicable) and the original c
 | `LIFECYCLE_FAILED` | a `register` or `start` hook failed; contains the module id and the cause |
 | `STOP_FAILED` | errors during stopping; contains a list of modules and causes |
 | `MODULE_SOURCE_FAILED` | the module source failed to return the module list |
+| `DUPLICATE_CONTEXT_FIELD` | the context extension of the environment returns a field the base module context already has; contains the module id |
 
 ## TDD approach
 
@@ -135,7 +136,7 @@ Every kernel error has a code, a module id (where applicable) and the original c
 
 ## Epic definition of done
 
-- All stories K0–K16 are done.
+- All stories K0–K17 are done.
 - `pnpm build`, `pnpm typecheck` and `pnpm test` pass from the repository root, the coverage threshold is met.
 - `@ork/kernel` has no runtime dependencies. Its sources compile without Node and DOM types.
 - The end-to-end scenario passes both in Node and in a real browser.
@@ -154,10 +155,11 @@ Order:
    - K16 — browser test setup.
 3. **After K2, in parallel:** K3 and K14 — key access rules.
 4. **K5, K6, K7 — in parallel**, once K13 and K14 are done; K7 also needs K15. K3 does not block them.
-5. K8 — the module context and its extension.
-6. K9.
-7. K10 → K11. They do not depend on each other, but both change kernel creation.
-8. K12.
+5. K17 — cleanup before the module context.
+6. K8 — the module context and its extension.
+7. K9.
+8. K10 → K11. They do not depend on each other, but both change kernel creation.
+9. K12.
 
 ### K0. Infrastructure
 
@@ -340,7 +342,7 @@ The scoped access of a module takes the acting module as id and `dependsOn`, lik
 - **Module context** contains the id, the manifest, access to services, extension points and events scoped to this module, and the module child logger from K15.
 - **Context extension:**
   - an environment function receives the module and returns extra fields that are added to the context;
-  - an attempt to override a base field → an error.
+  - an attempt to override a base field → `DUPLICATE_CONTEXT_FIELD` with the module id; the code is added to the kernel error codes (K1).
 - **Type test:** fields added by the environment are visible in module hooks.
 
 ### K9. Kernel and lifecycle
@@ -498,6 +500,27 @@ The sources still compile without Node and DOM types (K0).
 - `pnpm test` runs both projects and the coverage threshold still holds;
 - `pnpm typecheck` and `pnpm build` are green and the build output does not change;
 - `@ork/kernel` still has no runtime dependencies.
+
+### K17. Cleanup before the module context
+
+**Goal:** close the review findings left open by K3, K5, K6, K7 and K15 before K8 hands the units to modules.
+
+**Tests first:**
+- **Module child logger** (K15): the logger returned for a module is frozen, like the console logger.
+- **Error checks in existing tests:**
+  - the event bus tests that check `moduleId` on a rejected promise also check the error code;
+  - the test for a kernel service provided twice checks that the error carries no module id.
+
+**Work** (no behavior change; the existing tests stay green):
+- **One place for the module id rules.** The K3 check of an id in `dependsOn` repeats the format and reserved-id checks of the module id unit. It reuses that unit instead. `INVALID_ID` for an id in `dependsOn` still carries the id of the defined module.
+- **One log level type.** `TLogLevel` is declared once, in the logger unit, and the recording logger fixture uses it. The module child logger builds its four levels the same way the console logger does, without repeating them.
+- **Names** follow `.claude/rules/naming.md`:
+  - the event bus helper that returns the subscriptions of a key does not use `read`, which belongs to extension point contributions;
+  - the event bus function that delivers a published event names its object;
+  - the test helpers repeated in the service registry, extension point and event bus tests (the kernel state paths, moving a state holder to a state, creating an acting module) move to one fixture in `test/fixtures`, with a map named `<values>By<key>` and functions named verb plus object.
+- **Glossary:** `.claude/rules/naming.md` gets entries for the service registry (`IServiceRegistry`, `IModuleServices`), the extension point registry (`IExtensionPointRegistry`, `IModuleExtensionPoints`) and a module contribution (`IModuleContribution`), with the names the code already uses.
+
+**Done when:** every item above is done, the public API of the package is unchanged, and `pnpm test`, `pnpm typecheck` and `pnpm build` are green.
 
 ## Deferred
 
