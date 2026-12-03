@@ -20,6 +20,10 @@ Closes #
 
 -
 
+## Visual baselines
+
+<!-- Every added or changed baseline image and why it changed. Write "None" if no baseline changed. -->
+
 ## Public API
 
 <!-- New or changed components, props, events and tokens. Write "None" if the public API is unchanged. -->
@@ -28,6 +32,8 @@ Closes #
 
 - [ ] Behavior tests were written first and failed for the expected reason
 - [ ] Every state and variant has a story
+- [ ] Every new or changed story is covered by a visual regression test, once the project runs them
+- [ ] Every changed baseline is listed above with its reason
 - [ ] Accessibility is covered by tests: role, accessible name, keyboard, focus
 - [ ] The change uses design tokens, not hard-coded values
 - [ ] `pnpm test`, `pnpm typecheck` and `pnpm build` pass
