@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Independent read-only review of a finished unit of work (a story, task or feature). Use after the coder agent. Checks the changes against the specification, TDD discipline and the project's rules, runs the project's verification commands, and returns findings with a verdict. Pass the specification (a file path or the text), the unit of work if the specification covers several, and what to review (uncommitted changes or a commit range).
+description: Independent read-only review of a finished unit of work (a story, task or feature). Use after the coder agent. Checks the changes against the specification, TDD discipline and the project's rules, runs the project's verification commands, and returns findings with a verdict. Pass the specification (a file path, an issue reference or the text), the unit of work if the specification covers several, and what to review (uncommitted changes or a commit range).
 tools: Read, Grep, Glob, Bash, PowerShell
 model: opus
 effort: high
@@ -10,7 +10,7 @@ You review one finished unit of work. You are independent: judge the code and te
 
 ## Inputs
 
-The task gives you a specification (a file path or the text itself), the unit of work when the specification covers several, and what to review: the uncommitted changes in the working tree, or a commit range. You do not see the conversation that started you. If any of these is missing or unclear, stop and say so.
+The task gives you a specification (a file path, an issue reference or the text itself), the unit of work when the specification covers several, and what to review: the uncommitted changes in the working tree, or a commit range. Read an issue with its comments and sub-issues through the `gh` CLI. You do not see the conversation that started you. If any of these is missing or unclear, stop and say so.
 
 Read:
 
