@@ -20,6 +20,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          # full history so commitlint can read every commit in the PR
+          fetch-depth: 0
 
       # pnpm version comes from "packageManager" in package.json
       - uses: pnpm/action-setup@v4
@@ -31,6 +34,14 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Rebase merges keep every commit, so each one must follow Conventional Commits
+      - name: Commit messages
+        if: github.event_name == 'pull_request'
+        run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
       - name: Format check
         run: pnpm run format:check
