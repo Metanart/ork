@@ -845,6 +845,103 @@ describe('createExtensionPointRegistry', () => {
     })
   })
 
+  describe('host reads', () => {
+    it('gives the host every contribution with the source module id in the order it was added, without a dependency on the owner', () => {
+      const { stateHolder, registry } = createTestRegistry()
+      const menuKey = createExtensionPointKey<IMenuItem>('shell.menu')
+      const users = registry.createModuleExtensionPoints(usersModule)
+      const billing = registry.createModuleExtensionPoints(billingModule)
+      registry.createModuleExtensionPoints(shellModule).declare(menuKey)
+      billing.contribute(menuKey, createMenuItem('Invoices'))
+      users.contribute(menuKey, createMenuItem('Users'))
+      billing.contribute(menuKey, createMenuItem('Payments'))
+      stateHolder.transitionTo('starting')
+
+      const contributions = registry.readContributions(menuKey)
+
+      expect(contributions).toEqual([
+        { moduleId: 'billing', contribution: createMenuItem('Invoices') },
+        { moduleId: 'users', contribution: createMenuItem('Users') },
+        { moduleId: 'billing', contribution: createMenuItem('Payments') }
+      ])
+    })
+
+    it('gives the host a frozen list', () => {
+      const { stateHolder, registry } = createTestRegistry()
+      const menuKey = createExtensionPointKey<IMenuItem>('shell.menu')
+      registry.createModuleExtensionPoints(shellModule).declare(menuKey)
+      registry.createModuleExtensionPoints(usersModule).contribute(menuKey, createMenuItem('Users'))
+      stateHolder.transitionTo('starting')
+
+      const contributions = registry.readContributions(menuKey)
+
+      expect(Object.isFrozen(contributions)).toBe(true)
+    })
+
+    it('keeps the contributions the host reads later unchanged after an attempt to change a returned list', () => {
+      const { stateHolder, registry } = createTestRegistry()
+      const menuKey = createExtensionPointKey<IMenuItem>('shell.menu')
+      registry.createModuleExtensionPoints(shellModule).declare(menuKey)
+      registry.createModuleExtensionPoints(usersModule).contribute(menuKey, createMenuItem('Users'))
+      stateHolder.transitionTo('starting')
+      const returnedList: unknown = registry.readContributions(menuKey)
+      captureError(() =>
+        Reflect.apply(Array.prototype.push, returnedList, [createMenuItem('Roles')])
+      )
+
+      const contributions = registry.readContributions(menuKey)
+
+      expect(contributions).toEqual([{ moduleId: 'users', contribution: createMenuItem('Users') }])
+    })
+
+    it('rejects the host reading an undeclared extension point with EXTENSION_POINT_NOT_FOUND carrying no module id', () => {
+      const { stateHolder, registry } = createTestRegistry()
+      stateHolder.transitionTo('starting')
+
+      const error = captureError(() =>
+        registry.readContributions(createExtensionPointKey<IMenuItem>('shell.menu'))
+      )
+
+      expectKernelError(error, 'EXTENSION_POINT_NOT_FOUND')
+      expect(error.moduleId).toBeUndefined()
+    })
+
+    it.each(['starting', 'running', 'stopping'] as const)(
+      'gives the host the contributions in the %s state',
+      (target) => {
+        const { stateHolder, registry } = createTestRegistry()
+        const menuKey = createExtensionPointKey<IMenuItem>('shell.menu')
+        registry.createModuleExtensionPoints(shellModule).declare(menuKey)
+        registry
+          .createModuleExtensionPoints(usersModule)
+          .contribute(menuKey, createMenuItem('Users'))
+
+        moveStateHolderFromRegisteringTo(stateHolder, target)
+        const contributions = registry.readContributions(menuKey)
+
+        expect(contributions).toEqual([
+          { moduleId: 'users', contribution: createMenuItem('Users') }
+        ])
+      }
+    )
+
+    it.each(['created', 'registering', 'stopped', 'failed'] as const)(
+      'rejects the host reading in the %s state with INVALID_STATE',
+      (target) => {
+        const stateHolder = createKernelStateHolder()
+        const registry = createExtensionPointRegistry({ stateHolder })
+        const settingsKey = createExtensionPointKey<IMenuItem>('kernel.settings')
+        registry.declareKernelExtensionPoint(settingsKey)
+
+        moveStateHolderTo(stateHolder, target)
+        const error = captureError(() => registry.readContributions(settingsKey))
+
+        expectKernelError(error, 'INVALID_STATE')
+        expect(error.moduleId).toBeUndefined()
+      }
+    )
+  })
+
   describe('host state', () => {
     it('lets the host declare a kernel extension point in the created state', () => {
       const stateHolder = createKernelStateHolder()

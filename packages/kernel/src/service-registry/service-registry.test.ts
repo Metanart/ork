@@ -501,6 +501,69 @@ describe('createServiceRegistry', () => {
     })
   })
 
+  describe('host reads', () => {
+    it('gives the host a service a module provided, without a dependency on that module', () => {
+      const { registry } = createRegisteringRegistry()
+      const usersServices = registry.createModuleServices(createActingModule('users'))
+      const key = createServiceKey<IUsersService>('users.repository')
+      const service = createUsersService()
+      usersServices.provide(key, service)
+
+      const obtained = registry.getService(key)
+
+      expect(obtained).toBe(service)
+    })
+
+    it('gives the host a kernel service it provided', () => {
+      const { registry } = createRegisteringRegistry()
+      const key = createServiceKey<IClock>('kernel.clock')
+      const clock = createClock()
+      registry.provideKernelService(key, clock)
+
+      const obtained = registry.getService(key)
+
+      expect(obtained).toBe(clock)
+    })
+
+    it('rejects the host getting a service that is not provided with SERVICE_NOT_FOUND carrying no module id', () => {
+      const { registry } = createRegisteringRegistry()
+      const key = createServiceKey<IUsersService>('users.repository')
+
+      const error = captureError(() => registry.getService(key))
+
+      expectKernelError(error, 'SERVICE_NOT_FOUND')
+      expect(error.moduleId).toBeUndefined()
+    })
+
+    it.each(statesAllowingGet)('gives the host a provided service in the %s state', (state) => {
+      const { stateHolder, registry } = createRegisteringRegistry()
+      const key = createServiceKey<IUsersService>('users.repository')
+      const service = createUsersService()
+      registry.createModuleServices(createActingModule('users')).provide(key, service)
+
+      moveStateHolderFromRegisteringTo(stateHolder, state)
+      const obtained = registry.getService(key)
+
+      expect(obtained).toBe(service)
+    })
+
+    it.each(statesRejectingGet)(
+      'rejects the host getting a provided service in the %s state with INVALID_STATE',
+      (state) => {
+        const stateHolder = createKernelStateHolder()
+        const registry = createServiceRegistry({ stateHolder })
+        const key = createServiceKey<IClock>('kernel.clock')
+        registry.provideKernelService(key, createClock())
+
+        moveStateHolderTo(stateHolder, state)
+        const error = captureError(() => registry.getService(key))
+
+        expectKernelError(error, 'INVALID_STATE')
+        expect(error.moduleId).toBeUndefined()
+      }
+    )
+  })
+
   describe('isolation', () => {
     it('returns frozen module services', () => {
       const { registry } = createRegisteringRegistry()

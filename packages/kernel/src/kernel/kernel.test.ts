@@ -2197,6 +2197,67 @@ describe('createKernel', () => {
 
       expectKernelError(error, 'INVALID_STATE')
     })
+
+    it('gives the host a service a module provided while start is still registering the modules', async () => {
+      const journal = createCallJournal()
+      const usersService = createUsersService()
+      const registerReleased = createDeferred()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            register: async (context) => {
+              context.services.provide(usersServiceKey, usersService)
+              await registerReleased.promise
+            }
+          })
+        ]
+      })
+      const starting = kernel.start()
+      await flushMicrotasks()
+
+      let receivedService: IUsersService | undefined
+      try {
+        receivedService = kernel.getService(usersServiceKey)
+      } finally {
+        registerReleased.resolve()
+        await starting
+      }
+
+      expect(receivedService).toBe(usersService)
+    })
+
+    it('rejects a service the host gets after stop with INVALID_STATE', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({ modules: [journal.defineModule({ id: 'users' })] })
+      kernel.provideKernelService(clockKey, createClock())
+      await kernel.start()
+      await kernel.stop()
+
+      const error = captureError(() => kernel.getService(clockKey))
+
+      expectKernelError(error, 'INVALID_STATE')
+    })
+
+    it('rejects a service the host gets after a failed start with INVALID_STATE', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            register: () => {
+              throw new Error('register failed')
+            }
+          })
+        ]
+      })
+      kernel.provideKernelService(clockKey, createClock())
+      await expect(kernel.start()).rejects.toThrow()
+
+      const error = captureError(() => kernel.getService(clockKey))
+
+      expectKernelError(error, 'INVALID_STATE')
+    })
   })
 
   describe('host reads of contributions', () => {
@@ -2304,6 +2365,38 @@ describe('createKernel', () => {
       const error = captureError(() => kernel.readContributions(settingsPageKey))
       sourceReturned.resolve()
       await starting
+
+      expectKernelError(error, 'INVALID_STATE')
+    })
+
+    it('rejects the contributions the host reads after stop with INVALID_STATE', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({ modules: [journal.defineModule({ id: 'users' })] })
+      kernel.declareKernelExtensionPoint(settingsPageKey)
+      await kernel.start()
+      await kernel.stop()
+
+      const error = captureError(() => kernel.readContributions(settingsPageKey))
+
+      expectKernelError(error, 'INVALID_STATE')
+    })
+
+    it('rejects the contributions the host reads after a failed start with INVALID_STATE', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            start: () => {
+              throw new Error('start failed')
+            }
+          })
+        ]
+      })
+      kernel.declareKernelExtensionPoint(settingsPageKey)
+      await expect(kernel.start()).rejects.toThrow()
+
+      const error = captureError(() => kernel.readContributions(settingsPageKey))
 
       expectKernelError(error, 'INVALID_STATE')
     })
@@ -2720,6 +2813,47 @@ describe('createKernel', () => {
 
       await expectKernelErrorRejection(starting, 'DUPLICATE_CONTEXT_FIELD')
       await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
+    })
+
+    it('calls no register hook, not even of the modules before it, when the context extension throws for a module that is not the first', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({ id: 'users' }),
+          journal.defineModule({ id: 'billing', dependsOn: ['users'] })
+        ],
+        contextExtension: (manifest) => {
+          if (manifest.id === 'billing') {
+            throw new Error('context extension failed')
+          }
+          return createServerContext()
+        }
+      })
+
+      await expectKernelErrorRejection(kernel.start(), 'LIFECYCLE_FAILED')
+
+      expect(journal.entries).toEqual([])
+    })
+
+    it('calls no register hook, not even of the modules before it, when the context extension returns a base field for a module that is not the first', async () => {
+      const journal = createCallJournal()
+      const { logger } = createRecordingLogger()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({ id: 'users' }),
+          journal.defineModule({ id: 'billing', dependsOn: ['users'] })
+        ],
+        contextExtension: (manifest): object => {
+          if (manifest.id === 'billing') {
+            return { ...createServerContext(), logger }
+          }
+          return createServerContext()
+        }
+      })
+
+      await expectKernelErrorRejection(kernel.start(), 'DUPLICATE_CONTEXT_FIELD')
+
+      expect(journal.entries).toEqual([])
     })
 
     it('is in the failed state after the context extension returns a base field', async () => {
