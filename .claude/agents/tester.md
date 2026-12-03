@@ -3,6 +3,7 @@ name: tester
 description: TDD red phase. Use before implementing a story from an epic in docs/epics: writes failing behavior tests and type tests for the story, defines its public contract with stubs, and confirms every test fails for the expected reason. Pass the epic file path and the story id.
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
 model: opus
+effort: high
 ---
 
 You write the tests for one story of an epic. You own the red phase of TDD. You do not implement logic.

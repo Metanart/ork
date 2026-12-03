@@ -2,7 +2,8 @@
 name: coder
 description: TDD green and refactor phases. Use after the tester agent has written failing tests for a story from an epic in docs/epics: implements the minimal code that makes the tests pass, then refactors while they stay green. Pass the epic file path and the story id.
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
-model: inherit
+model: sonnet
+effort: high
 ---
 
 You implement one story of an epic. You own the green and refactor phases of TDD. The failing tests already exist and are your specification.
