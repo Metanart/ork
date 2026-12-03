@@ -23,6 +23,7 @@ export interface IServiceRegistry {
     key: IServiceKey<GService>,
     service: NoInfer<GService>
   ) => void
+  readonly getService: <GService>(key: IServiceKey<GService>) => GService
   readonly createModuleServices: (module: IActingModule) => IModuleServices
 }
 
@@ -44,6 +45,19 @@ export function createServiceRegistry(options: IServiceRegistryOptions): IServic
     servicesByKeyId.set(key.id, service)
   }
 
+  function getStoredService<GService>(
+    key: IServiceKey<GService>,
+    moduleId: string | undefined
+  ): GService {
+    if (!servicesByKeyId.has(key.id)) {
+      throw new KernelError('SERVICE_NOT_FOUND', {
+        message: `The service "${key.id}" is not provided`,
+        ...(moduleId === undefined ? {} : { moduleId })
+      })
+    }
+    return servicesByKeyId.get(key.id) as GService
+  }
+
   function createModuleServices(module: IActingModule): IModuleServices {
     const actingModule = freezeActingModule(module)
 
@@ -56,13 +70,7 @@ export function createServiceRegistry(options: IServiceRegistryOptions): IServic
       get: <GService>(key: IServiceKey<GService>): GService => {
         stateHolder.assertActionAllowed('get-service')
         assertKeyAccess(actingModule, key)
-        if (!servicesByKeyId.has(key.id)) {
-          throw new KernelError('SERVICE_NOT_FOUND', {
-            message: `The service "${key.id}" is not provided`,
-            moduleId: actingModule.id
-          })
-        }
-        return servicesByKeyId.get(key.id) as GService
+        return getStoredService(key, actingModule.id)
       }
     })
   }
@@ -72,6 +80,10 @@ export function createServiceRegistry(options: IServiceRegistryOptions): IServic
       stateHolder.assertActionAllowed('provide-kernel-service')
       assertHostKeyOwnership(key)
       storeService(key, service, undefined)
+    },
+    getService: <GService>(key: IServiceKey<GService>): GService => {
+      stateHolder.assertActionAllowed('get-service')
+      return getStoredService(key, undefined)
     },
     createModuleServices
   })

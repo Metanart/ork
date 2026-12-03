@@ -33,6 +33,9 @@ export interface IExtensionPointRegistry {
   readonly declareKernelExtensionPoint: <GContribution>(
     key: IExtensionPointKey<GContribution>
   ) => void
+  readonly readContributions: <GContribution>(
+    key: IExtensionPointKey<GContribution>
+  ) => readonly IModuleContribution<GContribution>[]
   readonly createModuleExtensionPoints: (module: IActingModule) => IModuleExtensionPoints
 }
 
@@ -52,12 +55,20 @@ export function createExtensionPointRegistry(
     contributionsByKeyId.set(key.id, [])
   }
 
-  function getContributions(key: IKey, moduleId: string): IModuleContribution<unknown>[] {
+  function readStoredContributions<GContribution>(
+    key: IExtensionPointKey<GContribution>,
+    moduleId: string | undefined
+  ): readonly IModuleContribution<GContribution>[] {
+    const contributions = Object.freeze([...getContributions(key, moduleId)])
+    return contributions as readonly IModuleContribution<GContribution>[]
+  }
+
+  function getContributions(key: IKey, moduleId?: string): IModuleContribution<unknown>[] {
     const contributions = contributionsByKeyId.get(key.id)
     if (contributions === undefined) {
       throw new KernelError('EXTENSION_POINT_NOT_FOUND', {
         message: `The extension point "${key.id}" is not declared`,
-        moduleId
+        ...(moduleId === undefined ? {} : { moduleId })
       })
     }
     return contributions
@@ -68,6 +79,12 @@ export function createExtensionPointRegistry(
       stateHolder.assertActionAllowed('declare-kernel-extension-point')
       assertHostKeyOwnership(key)
       declareExtensionPoint(key)
+    },
+    readContributions: <GContribution>(
+      key: IExtensionPointKey<GContribution>
+    ): readonly IModuleContribution<GContribution>[] => {
+      stateHolder.assertActionAllowed('read-contributions')
+      return readStoredContributions(key, undefined)
     },
     createModuleExtensionPoints: (module: IActingModule): IModuleExtensionPoints => {
       const actingModule = freezeActingModule(module)
@@ -93,8 +110,7 @@ export function createExtensionPointRegistry(
         ): readonly IModuleContribution<GContribution>[] => {
           stateHolder.assertActionAllowed('read-contributions')
           assertKeyAccess(actingModule, key)
-          const contributions = Object.freeze([...getContributions(key, actingModule.id)])
-          return contributions as readonly IModuleContribution<GContribution>[]
+          return readStoredContributions(key, actingModule.id)
         }
       })
     }

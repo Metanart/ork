@@ -412,11 +412,14 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 
 **Tests first:**
 
+- **Shape:** the host reaches every ability below through the kernel object: options of kernel creation, and methods next to `start`, `stop` and the kernel state. There is no separate host object and the methods are not grouped by unit. Reason: no new entity, and the names stay the ones the kernel units already use.
+- **When the kernel is created the host can** set the logger and the context extension function. Both are options of kernel creation and cannot be set later. Reason: the types of the module definitions depend on the context extension, and the module contexts are built before the first hook runs.
 - **Before start and during registering the host can:**
   - provide kernel services;
-  - declare kernel extension points;
-  - set the logger and the context extension function.
-- **Context extension failure:** if the context extension throws for module X, the start fails as a `register` failure of X: `LIFECYCLE_FAILED` with id X and the original cause, the state is "failed".
+  - declare kernel extension points.
+- **Context extension failure:**
+  - if the context extension throws for module X, the start fails as a `register` failure of X: `LIFECYCLE_FAILED` with id X and the original cause, the state is "failed";
+  - if the context extension returns a field the base module context already has, the start rejects with `DUPLICATE_CONTEXT_FIELD` itself, with the module id, not wrapped in `LIFECYCLE_FAILED`; the state is "failed". Reason: it is a mistake in how the kernel is set up, like an invalid manifest, not a failure of a hook.
 - **After registering:**
   - the host reads any service and the contributions of any extension point without dependency checks;
   - the host publishes kernel events.

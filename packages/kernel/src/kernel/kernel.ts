@@ -1,40 +1,69 @@
 import type { IStopFailure } from '../errors/errors.js'
 import { KernelError } from '../errors/errors.js'
 import { createEventBus } from '../event-bus/event-bus.js'
+import type { IModuleContribution } from '../extension-point/extension-point.js'
 import { createExtensionPointRegistry } from '../extension-point/extension-point.js'
 import type { TKernelState } from '../kernel-state/kernel-state.js'
 import { createKernelStateHolder } from '../kernel-state/kernel-state.js'
+import type { IEventKey, IExtensionPointKey, IServiceKey } from '../keys/keys.js'
+import type { ILogger } from '../logger/logger.js'
 import { createConsoleLogger } from '../logger/logger.js'
-import type { IModuleContext } from '../module-context/module-context.js'
+import type { IModuleContext, TContextExtension } from '../module-context/module-context.js'
 import { createModuleContext } from '../module-context/module-context.js'
-import type { IModuleDefinition } from '../module-definition/module-definition.js'
+import type { IModuleDefinition, IModuleManifest } from '../module-definition/module-definition.js'
 import { assertManifest } from '../module-definition/module-definition.js'
 import { resolveModuleOrder } from '../resolution/resolution.js'
 import { createServiceRegistry } from '../service-registry/service-registry.js'
 
-export type TModuleSource =
-  | readonly IModuleDefinition<IModuleContext>[]
-  | (() => Promise<readonly IModuleDefinition<IModuleContext>[]>)
+export type TModuleSource<GContext = IModuleContext> =
+  readonly IModuleDefinition<GContext>[] | (() => Promise<readonly IModuleDefinition<GContext>[]>)
 
 export interface IKernelOptions {
   readonly modules: TModuleSource
+  readonly logger?: ILogger
+}
+
+export interface IEnvironmentKernelOptions<GEnvironmentContext extends object> {
+  readonly modules: TModuleSource<IModuleContext & GEnvironmentContext>
+  readonly logger?: ILogger
+  readonly contextExtension: TContextExtension<GEnvironmentContext>
 }
 
 export interface IKernel {
   readonly getState: () => TKernelState
   readonly start: () => Promise<void>
   readonly stop: () => Promise<void>
+  readonly provideKernelService: <GService>(
+    key: IServiceKey<GService>,
+    service: NoInfer<GService>
+  ) => void
+  readonly declareKernelExtensionPoint: <GContribution>(
+    key: IExtensionPointKey<GContribution>
+  ) => void
+  readonly getService: <GService>(key: IServiceKey<GService>) => GService
+  readonly readContributions: <GContribution>(
+    key: IExtensionPointKey<GContribution>
+  ) => readonly IModuleContribution<GContribution>[]
+  readonly publishKernelEvent: <GPayload>(
+    key: IEventKey<GPayload>,
+    payload: NoInfer<GPayload>
+  ) => Promise<void>
 }
 
 type TContextsByDefinition = ReadonlyMap<IModuleDefinition<IModuleContext>, IModuleContext>
 
 type TStartHookName = 'register' | 'start'
 
-export function createKernel(options: IKernelOptions): IKernel {
+export function createKernel<GEnvironmentContext extends object>(
+  options: IEnvironmentKernelOptions<GEnvironmentContext>
+): IKernel
+export function createKernel(options: IKernelOptions): IKernel
+export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions<object>): IKernel {
   const moduleSource =
     typeof options.modules === 'function' ? options.modules : [...options.modules]
+  const contextExtension = 'contextExtension' in options ? options.contextExtension : undefined
   let modules: readonly IModuleDefinition<IModuleContext>[] = []
-  const logger = createConsoleLogger()
+  const logger = options.logger ?? createConsoleLogger()
   const stateHolder = createKernelStateHolder()
   const serviceRegistry = createServiceRegistry({ stateHolder })
   const extensionPointRegistry = createExtensionPointRegistry({ stateHolder })
@@ -53,10 +82,25 @@ export function createKernel(options: IKernelOptions): IKernel {
           serviceRegistry,
           extensionPointRegistry,
           eventBus,
-          logger
+          logger,
+          contextExtension: (manifest) => extendContext(definition, manifest)
         })
       ])
     )
+  }
+
+  function extendContext(
+    definition: IModuleDefinition<IModuleContext>,
+    manifest: IModuleManifest
+  ): object {
+    if (contextExtension === undefined) {
+      return {}
+    }
+    try {
+      return contextExtension(manifest)
+    } catch (cause) {
+      throw createLifecycleError('register', definition, cause, [])
+    }
   }
 
   function createLifecycleError(
@@ -168,5 +212,14 @@ export function createKernel(options: IKernelOptions): IKernel {
     }
   }
 
-  return Object.freeze({ getState: stateHolder.getState, start, stop })
+  return Object.freeze({
+    getState: stateHolder.getState,
+    start,
+    stop,
+    provideKernelService: serviceRegistry.provideKernelService,
+    declareKernelExtensionPoint: extensionPointRegistry.declareKernelExtensionPoint,
+    getService: serviceRegistry.getService,
+    readContributions: extensionPointRegistry.readContributions,
+    publishKernelEvent: eventBus.publishKernelEvent
+  })
 }
