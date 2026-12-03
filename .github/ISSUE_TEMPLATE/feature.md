@@ -1,13 +1,13 @@
 ---
-name: Task
-about: One unit of work that can be delivered test-first, on its own or as a sub-issue of an epic
+name: Feature
+about: New or changed behavior of the public API, delivered test-first
 title: ''
-labels: task
+labels: feature
 ---
 
 ## Goal
 
-<!-- The goal in a sentence. -->
+<!-- The goal in a sentence: what changes, for whom, and why. -->
 
 ## Scope
 

@@ -1,10 +1,12 @@
+## Issue
+
+Closes #
+
+<!-- The epic it belongs to, if any. -->
+
 ## Summary
 
 <!-- What the feature does and why it is needed. -->
-
-## Specification
-
-<!-- The issue this PR delivers, as "Closes #<number>", and the epic it belongs to, if any. -->
 
 ## Changes
 

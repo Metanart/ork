@@ -1,6 +1,10 @@
+## Issue
+
+Closes #
+
 ## Problem
 
-<!-- What happened, what was expected, and how to trigger it. Link the issue if there is one. -->
+<!-- What happened, what was expected, and how to trigger it. -->
 
 ## Root cause
 

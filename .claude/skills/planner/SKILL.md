@@ -34,7 +34,7 @@ The scale follows the work, not the request. If a task turns out to need more th
 
 3. **Settle the shape.** Where more than one approach is reasonable, lay the options out for the user with their trade-offs and your recommendation. The user decides; record the decision and its reason in the specification. A decision that will outlive this specification belongs in a decision record: point it out to the user.
 4. **Write the specification** where the project keeps its specifications, in the format the existing ones use. If there are none, ask the user where it goes. When the project keeps its specifications in an issue tracker, write the draft from its issue templates but do not create the issues yet.
-5. **Check it** against the two sections below, then show the user the result. The specification is a draft until the user approves it. In an issue tracker, create the issues once it is approved: an epic and one linked issue per unit of work, in the way the project's instructions describe.
+5. **Check it** against the two sections below, then show the user the result. The specification is a draft until the user approves it. In an issue tracker, create the issues once it is approved: an epic and one linked issue per unit of work, each from the template of its kind, in the way the project's instructions describe.
 
 ## What a specification contains
 
@@ -43,6 +43,7 @@ The scale follows the work, not the request. If a task turns out to need more th
 - **Decisions and constraints.** Each decision with its reason, and the constraints the code has to respect: allowed dependencies, platforms, the public surface.
 - **Rules.** The behavior stated once, in one place, when several units of work rely on it. The units refer to it and do not restate it; where they disagree with it, it is the one that holds.
 - **Units of work.** For each one:
+  - its kind, where the project distinguishes kinds of work;
   - its goal in a sentence;
   - its test scenarios;
   - its compile-time requirements, where the project tests those;
