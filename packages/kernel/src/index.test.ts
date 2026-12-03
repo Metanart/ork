@@ -23,4 +23,15 @@ describe("@ork/kernel entry point", () => {
 
     expect(key.kind).toBe("event");
   });
+
+  it("exports the module definition function", () => {
+    const definition = kernel.defineModule({
+      id: "users",
+      version: "1.0.0",
+      dependsOn: [],
+      register: () => {},
+    });
+
+    expect(definition.id).toBe("users");
+  });
 });

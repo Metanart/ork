@@ -9,3 +9,9 @@ export type {
 } from "./errors/errors.js";
 export { createEventKey, createExtensionPointKey, createServiceKey } from "./keys/keys.js";
 export type { IEventKey, IExtensionPointKey, IKey, IServiceKey, TKeyKind } from "./keys/keys.js";
+export { defineModule } from "./module-definition/module-definition.js";
+export type {
+  IModuleDefinition,
+  IModuleManifest,
+  TModuleHook,
+} from "./module-definition/module-definition.js";

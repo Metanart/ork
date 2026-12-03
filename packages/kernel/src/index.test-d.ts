@@ -27,4 +27,14 @@ describe("@ork/kernel entry point types", () => {
       kernel.IEventKey<IUsersService>
     >();
   });
+
+  it("exports the module definition types", () => {
+    expectTypeOf(kernel.defineModule<IUsersService>).returns.toEqualTypeOf<
+      kernel.IModuleDefinition<IUsersService>
+    >();
+    expectTypeOf<kernel.IModuleDefinition<IUsersService>>().toExtend<kernel.IModuleManifest>();
+    expectTypeOf<kernel.IModuleDefinition<IUsersService>["register"]>().toEqualTypeOf<
+      kernel.TModuleHook<IUsersService>
+    >();
+  });
 });
