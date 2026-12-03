@@ -33,7 +33,7 @@ Only the owner, for their own projects. The owner writes all modules.
 
 ## Non-goals
 
-- Publishing the packages to npm and delivering ork improvements to projects already created from it. Changesets are set up only as a provision in case this changes.
+- Delivering ork improvements to projects already created from it.
 - Third-party modules, their isolation and runtime loading.
 - ork as a product. ork has no business features of its own, only the foundation and examples.
 
@@ -58,7 +58,6 @@ Only the owner, for their own projects. The owner writes all modules.
 
 ## Open questions
 
-- Whether the packages will be published after all, which is what changesets are set up for.
 - Whether the kernel API has to stay backward compatible between versions of ork.
 - Which build variant comes first and when Postgres is needed.
 - What the owner would count as failure.
