@@ -69,7 +69,7 @@ A task has the same contents at a smaller size: one unit of work with its goal, 
 - Ground what you say about the current code in what you read, and say where it is when the reader may want to check.
 - Write only the specification: the document or the issues. Do not change code, tests or configuration.
 - When you change an existing specification, say what changes and why, keep the rest as it is, and point out the units already delivered that the change affects.
-- Do not start the delivery and do not call for it. The `architect` and `critic` agents can assess the draft; run them only when the user asks.
+- Do not start the delivery and do not call for it. The `architecture-reviewer` and `critic` agents can assess the draft; run them only when the user asks.
 
 ## Result
 
