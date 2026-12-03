@@ -8,6 +8,7 @@ import { createConsoleLogger } from '../logger/logger.js'
 import type { IModuleContext } from '../module-context/module-context.js'
 import { createModuleContext } from '../module-context/module-context.js'
 import type { IModuleDefinition } from '../module-definition/module-definition.js'
+import { assertManifest } from '../module-definition/module-definition.js'
 import { resolveModuleOrder } from '../resolution/resolution.js'
 import { createServiceRegistry } from '../service-registry/service-registry.js'
 
@@ -35,6 +36,9 @@ export function createKernel(options: IKernelOptions): IKernel {
   let contextsByDefinition: TContextsByDefinition = new Map()
 
   function createContextsByDefinition(): TContextsByDefinition {
+    for (const definition of modules) {
+      assertManifest(definition)
+    }
     return new Map(
       resolveModuleOrder(modules).map((definition) => [
         definition,
