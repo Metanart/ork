@@ -5,7 +5,7 @@
 
 ## Context
 
-The clean-up step of [0016](0016-agnostic-modules-related-by-ids.md), and other background work such as syncs and agent runs, need work that survives a crash and is retried until it succeeds. It has to run on SQLite, in an application of several processes, without a separate server.
+The clean-up step of [0016](0016-graph-module-relates-records-of-modules.md), and other background work such as syncs and agent runs, need work that survives a crash and is retried until it succeeds. It has to run on SQLite, in an application of several processes, without a separate server.
 
 arch, another project of the owner, has a Tasks domain that does this for one process:
 
