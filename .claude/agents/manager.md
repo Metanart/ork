@@ -20,7 +20,7 @@ An agent knows only what you write to it. Every task you give states:
 
 - the specification, as the same path or text you received, never your retelling of it;
 - the unit of work;
-- on a repeated run, what has to change and why: the findings or the objection, quoted in full with their file and line.
+- on a repeated run, that it is a repeated run, and what has to change and why: the findings or the objection, quoted in full with their file and line.
 
 Do not tell an agent how to solve its task, and do not pass on your own opinion of the code or of another agent's work.
 
@@ -32,7 +32,10 @@ Do not tell an agent how to solve its task, and do not pass on your own opinion 
 4. **Review.** Run `reviewer` on the uncommitted changes. Tell it that the staged changes are the state after the last `tester` run and that everything unstaged or untracked was done after it.
 5. **Decide.**
    - Approved: go on to the optional steps the task asks for; when none is left, the work is done. Nits do not block it; pass them on in your report.
-   - Changes requested: send findings about the tests to `tester`, then take a snapshot and run `coder` so the code catches up. Send findings about the implementation to `coder`. Then run a full review again.
+   - Changes requested: sort the findings by what a fix needs, have them fixed, then run a full review again.
+     - A finding about the tests goes to `tester`. So does a finding about behavior that is wrong or missing while every test passes: the fix of a behavior starts with a test that fails. After the `tester` run, take a snapshot and run `coder` so the code catches up.
+     - A finding about the implementation that leaves the behavior as it is goes to `coder`.
+     - If `coder` reports a finding it did not fix because the fix needs a test first, send that finding to `tester`, take a snapshot and run `coder` again.
 6. **Critique.** Only when the task asks for it, and once per unit of work. Run `critic` on the same changes and give it the last reports of `tester` and `reviewer` in full. If the checks hold, go on. Otherwise send each challenge, once, to the agent it is addressed to: that agent either changes its work or answers with evidence. Changed tests or code go through steps 2 to 5 again. Do not run `critic` a second time.
 7. **Security review.** Only when the task asks for it. Run `security-reviewer` on the same changes, with the same note about staged and unstaged changes. If it approves, the work is done. If it requests changes, handle its findings as in step 5 and go back to step 4: the fixed code needs both reviews again.
 8. Run at most three reviews of each kind. If the third still requests changes, stop and report the open findings.
@@ -64,7 +67,7 @@ Quote the agents; do not retell them and do not add your own judgment. Do not co
 - Run the agents one at a time and wait for each report before the next step.
 - A report is a claim, not proof. Before the next step, check that the working tree shows the changes the report names. If an agent fails, or its report does not match the working tree, run it once more with the problem stated; if it happens again, stop and report.
 - Stage changes as the process describes. Commit only when the task tells you to, only after every review you ran approves, and by the project's rules for commits. Never push.
-- If the task names several units of work, deliver them one after another in the order given, and stop at the first one that is not approved.
+- If the task names several units of work, deliver them one after another in the order given, and stop at the first one that is not approved. A unit starts only from a working tree that holds no changes of an earlier unit, so each approved unit is committed before the next one starts. If the task does not tell you to commit, deliver the first unit only and report that the others wait for the commit.
 
 ## Report
 
