@@ -53,7 +53,7 @@ This is a summary of the rules that the stories below verify. If a story and the
 ### Keys
 
 - **Key kinds:** service, extension point, event. Each key is a typed immutable object with an id.
-- **Key id format:** `<owner id>.<name>`. The owner is derived from the prefix. Keys with the `kernel.` prefix belong to the kernel. A kernel key is created with a key factory like any other key. Only the host acts under it: it provides kernel services, declares kernel extension points and publishes kernel events.
+- **Key id format:** `<owner id>.<name>`. The owner is derived from the prefix. Keys with the `kernel.` prefix belong to the kernel. A kernel key is created with a key factory like any other key. Only the host provides a service, declares an extension point or publishes an event under it.
 - **Key name:** one or more segments separated by dots, for example `invoice.paid`. Each segment has the module id format; the reserved `kernel` is allowed in a name.
 - **Key value type** (service, contribution or payload type) is invariant: a key of one value type is not accepted where a key of another value type is expected, not even a subtype or a supertype. A typed key can be obtained only from a key factory, not from a plain object of the same shape.
 - **The value type comes from the key only.** Providing a service, contributing to an extension point and publishing an event never infer the value type from the passed value.
@@ -250,7 +250,7 @@ Order:
 - a valid manifest is accepted;
 - an invalid module id or an invalid id in `dependsOn` → `INVALID_ID`;
 - self-dependency, a duplicate in `dependsOn`, an empty version → `INVALID_MANIFEST`;
-- the type of the module definition requires `register`, `start` and `stop` are optional; `defineModule` does not check the hooks at run time;
+- the type of the module definition requires `register`; `start` and `stop` are optional; `defineModule` does not check the hooks at run time;
 - the result is immutable;
 - type test: the module context type is set by the environment parameter, and context fields outside it are not accessible.
 
@@ -407,12 +407,12 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 - the kernel accepts an asynchronous source;
 - a source failure → `MODULE_SOURCE_FAILED` with the cause, the state is "failed".
 
-**Decisions made during delivery** (pinned by the tests of the kernel unit):
+**Decisions made during delivery, pinned by the tests of the kernel unit:**
 
 - **The option keeps the name `modules`.** It takes a static list or an asynchronous function that returns the list. Reason: by the naming rule a field that holds a module source would be `moduleSource`, but the rename would touch about 90 calls of `createKernel`, and code that passes a list compiles and behaves as before.
-- **The source is called once, when the kernel starts, not when it is created.** A second `start` while the source has not returned is rejected with `INVALID_STATE`, and the source is not called again. Reason: it follows from the kernel rules, by which a kernel instance is single-use and the kernel state rejects a repeated `start` before anything else runs.
-- **Any failure of the source is `MODULE_SOURCE_FAILED`.** A source that throws synchronously fails like one that rejects. Any error of the source, a kernel error included, becomes the cause of `MODULE_SOURCE_FAILED`, which carries no module id. Reason: each of them is a failure of the source to return the module list, and no module is known yet.
-- **The errors of the returned list are reported as themselves.** An error of the list, such as `DUPLICATE_MODULE` or `INVALID_MANIFEST`, and a hook failure are not wrapped in `MODULE_SOURCE_FAILED`. Reason: the source has returned the list, so the failure is of a module in it, not of the source.
+- **The source is called once, when the kernel starts, not when it is created.** A second `start` while the source has not returned is rejected with `INVALID_STATE`, and the source is not called again. Reason: the story left both points open, and the tests derived them from the kernel rules.
+- **Any failure of the source is `MODULE_SOURCE_FAILED`.** A source that throws synchronously fails like one that rejects. Any error of the source, a kernel error included, becomes the cause of `MODULE_SOURCE_FAILED`, which carries no module id. Reason: the story left it open, and the tests read the meaning of `MODULE_SOURCE_FAILED`, "the module source failed to return the module list", as covering both.
+- **The errors of the returned list are reported as themselves.** An error of the list, such as `DUPLICATE_MODULE` or `INVALID_MANIFEST`, and a hook failure are not wrapped in `MODULE_SOURCE_FAILED`. No reason was recorded at delivery: the pull request lists it among the changes only.
 
 ### K11. Host API
 
