@@ -1,3 +1,10 @@
 export const ignoresConfig = {
-  ignores: ['**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**', '**/.turbo/**']
+  ignores: [
+    '**/node_modules/**',
+    '**/dist/**',
+    '**/build/**',
+    '**/coverage/**',
+    '**/storybook-static/**',
+    '**/.turbo/**'
+  ]
 }
