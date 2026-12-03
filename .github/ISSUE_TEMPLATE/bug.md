@@ -30,3 +30,8 @@ labels: bug
 ## Environment
 
 <!-- Package versions, runtime, platform, where relevant. -->
+
+## Completion criteria
+
+- [ ] A test reproduces the bug and fails before the fix
+- [ ] `pnpm test`, `pnpm typecheck` and `pnpm build` pass

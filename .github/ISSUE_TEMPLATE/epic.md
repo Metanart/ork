@@ -31,7 +31,7 @@ labels: epic
 
 ## Units of work
 
-<!-- One sub-issue per unit of work, created from the Task template. List them here in delivery order. -->
+<!-- One sub-issue per unit of work, created from the template that fits its kind. List them here in delivery order. -->
 
 - [ ] #
 

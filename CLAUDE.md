@@ -12,18 +12,35 @@ Do not add comments to code and do not write documentation unless explicitly ask
 
 Do not add `Co-Authored-By` or any other co-author or attribution lines to commit messages.
 
+## Kinds of work
+
+Every unit of work has one kind. The kind sets its issue template in `.github/ISSUE_TEMPLATE/`, its label, its branch type and its PR template in `.github/PULL_REQUEST_TEMPLATE/`.
+
+| Kind           | Covers                                                                             | Issue template | Label            | Branch   | PR template   |
+| -------------- | ---------------------------------------------------------------------------------- | -------------- | ---------------- | -------- | ------------- |
+| Feature        | new or changed behavior of the public API                                          | `feature.md`   | `feature`        | `feat/`  | `feature.md`  |
+| Bug            | behavior that is wrong                                                             | `bug.md`       | `bug`            | `fix/`   | `bugfix.md`   |
+| Technical task | internal work with logic and no change of public behavior: performance, migrations | `tech.md`      | `tech`           | `chore/` | `tech.md`     |
+| Refactoring    | a change of structure that keeps the behavior                                      | `refactor.md`  | `refactor`       | `chore/` | `refactor.md` |
+| Tests          | new tests for behavior that exists and is not covered                              | `tests.md`     | `tests`          | `chore/` | `tests.md`    |
+| Infrastructure | CI, build, tooling, configuration, dependencies                                    | `infra.md`     | `infrastructure` | `chore/` | `infra.md`    |
+| Documentation  | a README, a guide or a reference                                                   | `docs.md`      | `documentation`  | `chore/` | `docs.md`     |
+
+- An epic is not a kind of work. It groups units of work of any kinds, from `epic.md` with the `epic` label.
+- A bug that has to be fixed on a released version goes on a `hotfix/` branch with `hotfix.md`. A release goes on a `release/` branch with `release.md`.
+- Agent branches (`ai/`, `claude/`, `copilot/`, `cursor/`, `codex/`) take the PR template of the kind of their work.
+- A change with no issue takes the PR template of the kind it would have.
+
 ## Pull requests
 
-Write the PR description from the template in `.github/PULL_REQUEST_TEMPLATE/` that matches the branch type: `feature/` and `feat/` use `feature.md`, `bugfix/` and `fix/` use `bugfix.md`, `hotfix/` uses `hotfix.md`, `release/` uses `release.md`, `chore/` uses `chore.md`. For agent branches (`ai/`, `claude/`, `copilot/`, `cursor/`, `codex/`) pick the template by the nature of the change. Fill every section and remove the HTML comments.
-
-A PR that delivers an issue closes it with `Closes #<number>` in the description.
+Write the PR description from the PR template of the kind of work. Fill every section and remove the HTML comments. A PR that delivers an issue closes it with `Closes #<number>` in the description.
 
 ## Specifications
 
 Specifications are kept as GitHub issues in this repository, not as local files.
 
-- An epic is an issue from `.github/ISSUE_TEMPLATE/epic.md`. Each of its units of work is a sub-issue of it, from `task.md`.
-- A single unit of work is an issue from `task.md`. A bug is an issue from `bug.md`.
+- A single unit of work is an issue from the template of its kind.
+- An epic is an issue from `epic.md`. Each of its units of work is a sub-issue of it, from the template of its own kind.
 - Create issues with `gh issue create --template`, and link a sub-issue to its epic through the sub-issues API with `gh api`.
 - The issues are created only after the user approves the draft.
 - A change to a specification is an edit of the issue body, followed by a comment that says what changed and why.
