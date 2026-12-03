@@ -44,9 +44,9 @@ Settle the kind of the unit of work first. The task names it, or the specificati
 
 1. **Do the work**, by the route.
    - **Test-first.**
-     1. Run `test-writer`. If it reports a scenario it could not test or a contradiction in the specification, stop and report it.
+     1. Run `test-writer`. If it reports a scenario it could not test or a contradiction in the specification, stop and report it. If it reports that every new behavior test passes without a red phase, stop and report it: nothing is left to implement.
      2. Take a snapshot: stage all changes. From here on the unstaged and untracked changes are exactly what was done after the tests were written. Repeat this after every later `test-writer` run.
-     3. Run `logic-developer`. If it reports a test it believes is wrong, send the objection to `test-writer`. If the test writer changes the tests, take a snapshot and run `logic-developer` again. If the test writer stands by the test, stop and report the disagreement.
+     3. Run `logic-developer`. When `test-writer` reported behavior tests that pass without a red phase, name them in the task, quoted from its report with their reasons. If it reports a test it believes is wrong, send the objection to `test-writer`. If the test writer changes the tests, take a snapshot and run `logic-developer` again. If the test writer stands by the test, stop and report the disagreement.
    - **Tests only.** Run `test-writer` and tell it that the behavior already exists. If it reports a test that fails against that behavior, stop and report it: either the specification or the code is wrong, and changing the code is other work.
    - **Restructure.** Run `logic-developer` and tell it that the work changes the structure and keeps the behavior.
    - **Interface.** Run `ui-developer`. If it returns proposals and not a result, stop and report them: the user chooses a variant, and a later run names it.
@@ -59,7 +59,8 @@ Settle the kind of the unit of work first. The task names it, or the specificati
        - A finding about the tests goes to `test-writer`. So does a finding about behavior that is wrong or missing while every test passes: the fix of a behavior starts with a test that fails. After the `test-writer` run, take a snapshot and run `logic-developer` so the code catches up.
        - A finding about the implementation that leaves the behavior as it is goes to `logic-developer`.
        - If `logic-developer` reports a finding it did not fix because the fix needs a test first, send that finding to `test-writer`, take a snapshot and run `logic-developer` again.
-     - On the other routes a finding goes to the agent that did the work. A finding that asks for a change of behavior is outside such a unit of work: report it.
+     - On the interface route a finding goes to `ui-developer`, and so does a finding about behavior of the interface that is wrong or missing: that behavior is part of the unit of work. A finding that needs a change outside the interface, such as a business rule or access to data, is outside the unit of work: report it.
+     - On the tests only, restructure and documentation routes a finding goes to the agent that did the work. These routes keep the behavior of the code as it is, so a finding that asks for a change of behavior is outside such a unit of work: report it.
 4. **Critique.** Only when the task asks for it, and once per unit of work. Run `critic` on the same changes and give it, in full, the last reports of `code-reviewer` and of the agents that did the work. If the checks hold, go on. Otherwise send each challenge, once, to the agent it is addressed to: that agent either changes its work or answers with evidence. Changed work goes through steps 1 to 3 again. Do not run `critic` a second time.
 5. **Security review.** Only when the task asks for it. Run `security-reviewer` on the same changes, with the same note about the route and about staged and unstaged changes. If it approves, the work is done. If it requests changes, handle its findings as in step 3 and go back to step 2: the fixed work needs both reviews again.
 6. Run at most three reviews of each kind. If the third still requests changes, stop and report the open findings.
