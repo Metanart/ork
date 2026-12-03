@@ -3,7 +3,12 @@ import { describe, expectTypeOf, it } from 'vitest'
 import { createEventKey, createExtensionPointKey, createServiceKey } from '../keys/keys.js'
 
 import type { IActingModule } from './key-access.js'
-import { assertHostKeyOwnership, assertKeyAccess, assertKeyOwnership } from './key-access.js'
+import {
+  assertHostKeyOwnership,
+  assertKeyAccess,
+  assertKeyOwnership,
+  freezeActingModule
+} from './key-access.js'
 
 interface IUsersService {
   readonly findName: (userId: string) => string
@@ -24,6 +29,28 @@ interface ITestModule {
 }
 
 const module: IActingModule = { id: 'billing', dependsOn: ['users'] }
+
+describe('freezeActingModule types', () => {
+  it('returns an acting module', () => {
+    expectTypeOf(freezeActingModule).returns.toEqualTypeOf<IActingModule>()
+  })
+
+  it('accepts a module shape with fields beyond id and dependsOn', () => {
+    const testModule: ITestModule = { id: 'billing', version: '1.0.0', dependsOn: ['users'] }
+
+    expectTypeOf(freezeActingModule).toBeCallableWith(testModule)
+  })
+
+  it('does not accept a module without dependsOn', () => {
+    // @ts-expect-error
+    freezeActingModule({ id: 'billing' })
+  })
+
+  it('does not accept a module without an id', () => {
+    // @ts-expect-error
+    freezeActingModule({ dependsOn: [] })
+  })
+})
 
 describe('assertKeyOwnership types', () => {
   it('accepts typed keys of every kind and value type', () => {

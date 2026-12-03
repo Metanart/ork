@@ -8,7 +8,12 @@ import type { IKey, TKeyKind } from '../keys/keys.js'
 import { createEventKey, createExtensionPointKey, createServiceKey } from '../keys/keys.js'
 
 import type { IActingModule } from './key-access.js'
-import { assertHostKeyOwnership, assertKeyAccess, assertKeyOwnership } from './key-access.js'
+import {
+  assertHostKeyOwnership,
+  assertKeyAccess,
+  assertKeyOwnership,
+  freezeActingModule
+} from './key-access.js'
 
 interface IKeyKindCase {
   readonly kind: TKeyKind
@@ -37,6 +42,64 @@ const keyKinds: readonly IKeyKindCase[] = [
 function moduleOf(moduleId: string, ...dependsOn: string[]): IActingModule {
   return { id: moduleId, dependsOn }
 }
+
+describe('freezeActingModule', () => {
+  it('copies the id and dependsOn of the passed module', () => {
+    const module = moduleOf('billing', 'users', 'shell')
+
+    const actingModule = freezeActingModule(module)
+
+    expect(actingModule).toStrictEqual({ id: 'billing', dependsOn: ['users', 'shell'] })
+  })
+
+  it('copies only the id and dependsOn of a module with other fields', () => {
+    const module = { id: 'billing', version: '1.0.0', dependsOn: ['users'] }
+
+    const actingModule = freezeActingModule(module)
+
+    expect(actingModule).toStrictEqual({ id: 'billing', dependsOn: ['users'] })
+  })
+
+  it('returns a frozen acting module', () => {
+    const actingModule = freezeActingModule(moduleOf('billing', 'users'))
+
+    expect(Object.isFrozen(actingModule)).toBe(true)
+  })
+
+  it('returns a frozen dependsOn', () => {
+    const actingModule = freezeActingModule(moduleOf('billing', 'users'))
+
+    expect(Object.isFrozen(actingModule.dependsOn)).toBe(true)
+  })
+
+  it('keeps the id from a later change of the passed module', () => {
+    const module = { id: 'billing', dependsOn: [] }
+    const actingModule = freezeActingModule(module)
+
+    module.id = 'users'
+
+    expect(actingModule.id).toBe('billing')
+  })
+
+  it('keeps dependsOn from a later change of the passed dependsOn', () => {
+    const dependsOn: string[] = ['users']
+    const actingModule = freezeActingModule({ id: 'billing', dependsOn })
+
+    dependsOn.push('shell')
+
+    expect(actingModule.dependsOn).toEqual(['users'])
+  })
+
+  it('leaves the passed module and its dependsOn mutable', () => {
+    const dependsOn: string[] = ['users']
+    const module = { id: 'billing', dependsOn }
+
+    freezeActingModule(module)
+
+    expect(Object.isFrozen(module)).toBe(false)
+    expect(Object.isFrozen(dependsOn)).toBe(false)
+  })
+})
 
 describe.each(keyKinds)('assertKeyOwnership with a $kind key', ({ create }) => {
   it('accepts a key whose owner is the acting module', () => {

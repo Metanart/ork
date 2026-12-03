@@ -3,7 +3,8 @@ import type { IActingModule } from '../key-access/key-access.js'
 import {
   assertHostKeyOwnership,
   assertKeyAccess,
-  assertKeyOwnership
+  assertKeyOwnership,
+  freezeActingModule
 } from '../key-access/key-access.js'
 import type { IEventKey } from '../keys/keys.js'
 import type { ILogger } from '../logger/logger.js'
@@ -112,15 +113,18 @@ export function createEventBus(options: IEventBusOptions): IEventBus {
   }
 
   return Object.freeze({
-    createModuleEventBus: (module: IActingModule): IModuleEventBus =>
-      Object.freeze({
+    createModuleEventBus: (module: IActingModule): IModuleEventBus => {
+      const actingModule = freezeActingModule(module)
+
+      return Object.freeze({
         subscribe: <GPayload>(
           key: IEventKey<GPayload>,
           handler: TEventHandler<NoInfer<GPayload>>
-        ) => subscribe(module, key, handler),
+        ) => subscribe(actingModule, key, handler),
         publish: <GPayload>(key: IEventKey<GPayload>, payload: NoInfer<GPayload>) =>
-          publish(module, key, payload)
-      }),
+          publish(actingModule, key, payload)
+      })
+    },
     publishKernelEvent,
     unsubscribeModuleHandlers: (moduleId: string): void => {
       for (const keyId of subscriptionsByKeyId.keys()) {
