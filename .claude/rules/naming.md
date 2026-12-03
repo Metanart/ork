@@ -89,7 +89,7 @@ Some verbs are fixed by the specification and are used only with their own objec
 
 | Verb                        | Object                                  |
 | --------------------------- | --------------------------------------- |
-| `provide`, `get`            | a service                               |
+| `provide`                   | a service                               |
 | `declare`                   | an extension point                      |
 | `contribute`                | a contribution to an extension point    |
 | `read`                      | the contributions of an extension point |
@@ -97,6 +97,8 @@ Some verbs are fixed by the specification and are used only with their own objec
 | `publish`                   | an event                                |
 | `register`, `start`, `stop` | a module, through its hooks             |
 | `transition`                | the kernel state                        |
+
+A provided service is read with `get`, which keeps the meaning it has in the first table and is not limited to services.
 
 Opposites come in fixed pairs: `start` and `stop`, `subscribe` and `unsubscribe`. Do not pair a verb with a different opposite.
 
@@ -114,7 +116,7 @@ In test fixtures: `expect…` asserts inside a test, `capture…` runs code and 
 - An exported primitive constant is in UPPER_SNAKE_CASE: `KERNEL_ID`. Every other constant is in camelCase. A regular expression ends with `Pattern`.
 - A string literal of a closed set is in kebab-case: `"extension-point"`. An action reads as verb and object: `"provide-service"`.
 - An error code is in UPPER_SNAKE_CASE and reads as an English phrase: `DUPLICATE_SERVICE`, `SERVICE_NOT_FOUND`.
-- No abbreviations. The only ones allowed are `id` and the terms the section on components names.
+- No abbreviations. The only ones allowed are `id`, the names of the layers `ui`, `api` and `repo`, and the terms the section on components names.
 - No single-letter names, not even in a callback.
 - `data`, `info`, `item`, `value`, `result`, `object`, `manager`, `helper`, `util`, `handle` and `process` are not names. They are allowed only in code that is generic over what it handles.
 

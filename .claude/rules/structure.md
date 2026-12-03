@@ -41,12 +41,13 @@ The code of a module or an application is laid out as domain, feature, layer. Th
 | `adapter` | access to anything else outside the module: the server from a client, the file system, the network, another process, a third-party library | `model`                    |
 | `model`   | the entities, value types and business rules of the feature and, in a user interface, its state. No input or output                        | nothing                    |
 
-A layer imports only the layers listed for it, and only within its own feature. `ui` and `api` do not import each other; neither do `repo` and `adapter`.
+The table governs imports inside a feature: there a layer imports only the layers listed for it. `ui` and `api` do not import each other; neither do `repo` and `adapter`. What a layer may import from outside its feature is said under Dependencies.
 
 ## Dependencies
 
 - A feature exposes what other code may use through its `index.ts`. Another feature imports it only through that file, never a file inside it.
 - A domain exposes what other domains may use through its `index.ts`. Another domain of the same module imports it only through that file.
+- Any layer may import from outside its feature: another feature, another domain, `shared` or a package, each through its `index.ts` or its entry point. The role of the importing layer still holds for what it takes: `model` takes nothing that does input or output.
 - No cycles between features and none between domains.
 - A module never imports a file of another module. Modules interact only through the kernel: services, extension points and events.
 
