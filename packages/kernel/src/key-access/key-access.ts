@@ -1,0 +1,34 @@
+import { KernelError } from "../errors/errors.js";
+import type { TKernelErrorCode } from "../errors/errors.js";
+import type { IKey, TKeyKind } from "../keys/keys.js";
+
+export interface IActingModule {
+  readonly id: string;
+  readonly dependsOn: readonly string[];
+}
+
+const accessDeniedCodes = {
+  service: "SERVICE_ACCESS_DENIED",
+  "extension-point": "EXTENSION_ACCESS_DENIED",
+  event: "EVENT_ACCESS_DENIED",
+} as const satisfies Readonly<Record<TKeyKind, TKernelErrorCode>>;
+
+export function assertKeyOwnership(module: IActingModule, key: IKey): void {
+  if (key.isKernel || key.ownerId !== module.id) {
+    throw new KernelError("KEY_NAMESPACE_MISMATCH", {
+      message: `Module "${module.id}" does not own the key "${key.id}"`,
+      moduleId: module.id,
+    });
+  }
+}
+
+export function assertKeyAccess(module: IActingModule, key: IKey): void {
+  const isAllowed =
+    key.isKernel || key.ownerId === module.id || module.dependsOn.includes(key.ownerId);
+  if (!isAllowed) {
+    throw new KernelError(accessDeniedCodes[key.kind], {
+      message: `Module "${module.id}" has no access to the key "${key.id}"`,
+      moduleId: module.id,
+    });
+  }
+}
