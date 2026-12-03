@@ -12,14 +12,19 @@ export type {
   IModuleContribution,
   IModuleExtensionPoints
 } from './extension-point/extension-point.js'
-export type { IKernel, IKernelOptions, TModuleSource } from './kernel/kernel.js'
+export type {
+  IEnvironmentKernelOptions,
+  IKernel,
+  IKernelOptions,
+  TModuleSource
+} from './kernel/kernel.js'
 export { createKernel } from './kernel/kernel.js'
 export type { TKernelState } from './kernel-state/kernel-state.js'
 export type { IEventKey, IExtensionPointKey, IKey, IServiceKey, TKeyKind } from './keys/keys.js'
 export { createEventKey, createExtensionPointKey, createServiceKey } from './keys/keys.js'
 export type { ILogger, TLogFields } from './logger/logger.js'
 export { createConsoleLogger } from './logger/logger.js'
-export type { IModuleContext } from './module-context/module-context.js'
+export type { IModuleContext, TContextExtension } from './module-context/module-context.js'
 export type {
   IModuleDefinition,
   IModuleManifest,

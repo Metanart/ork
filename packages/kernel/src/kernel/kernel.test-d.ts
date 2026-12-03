@@ -1,21 +1,92 @@
 import { describe, expectTypeOf, it } from 'vitest'
 
+import type { IModuleContribution } from '../extension-point/extension-point.js'
 import type { TKernelState } from '../kernel-state/kernel-state.js'
-import type { IModuleContext } from '../module-context/module-context.js'
-import type { IModuleDefinition } from '../module-definition/module-definition.js'
+import { createEventKey, createExtensionPointKey, createServiceKey } from '../keys/keys.js'
+import type { ILogger } from '../logger/logger.js'
+import type { IModuleContext, TContextExtension } from '../module-context/module-context.js'
+import type { IModuleDefinition, IModuleManifest } from '../module-definition/module-definition.js'
 import { defineModule } from '../module-definition/module-definition.js'
 
-import type { IKernel, IKernelOptions, TModuleSource } from './kernel.js'
+import type { IEnvironmentKernelOptions, IKernel, IKernelOptions, TModuleSource } from './kernel.js'
 import { createKernel } from './kernel.js'
 
+interface IHttpServer {
+  readonly route: (path: string) => void
+}
+
 interface IServerContext {
-  readonly http: { readonly route: (path: string) => void }
+  readonly http: IHttpServer
+}
+
+interface IWebContext {
+  readonly navigate: (path: string) => void
+}
+
+interface IClock {
+  readonly now: () => number
+}
+
+interface ISettingsPage {
+  readonly title: string
+}
+
+interface IShutdownRequested {
+  readonly reason: string
+}
+
+declare const kernelOptions: IKernelOptions
+declare const environmentKernelOptions: IEnvironmentKernelOptions<IServerContext>
+declare const http: IHttpServer
+declare const logger: ILogger
+declare const serverContextExtension: TContextExtension<IServerContext>
+declare const kernel: IKernel
+
+const clockKey = createServiceKey<IClock>('kernel.clock')
+const settingsPageKey = createExtensionPointKey<ISettingsPage>('kernel.settings-page')
+const shutdownRequestedKey = createEventKey<IShutdownRequested>('kernel.shutdown-requested')
+
+function defineServerModule(): IModuleDefinition<IModuleContext & IServerContext> {
+  return defineModule<IModuleContext & IServerContext>({
+    id: 'billing',
+    version: '1.0.0',
+    dependsOn: [],
+    register: (context) => {
+      context.http.route('/billing')
+    }
+  })
+}
+
+function defineBaseModule(): IModuleDefinition<IModuleContext> {
+  return defineModule<IModuleContext>({
+    id: 'users',
+    version: '1.0.0',
+    dependsOn: [],
+    register: (context) => {
+      context.logger.info('registered')
+    }
+  })
+}
+
+function defineWebModule(): IModuleDefinition<IModuleContext & IWebContext> {
+  return defineModule<IModuleContext & IWebContext>({
+    id: 'shell',
+    version: '1.0.0',
+    dependsOn: [],
+    register: (context) => {
+      context.navigate('/shell')
+    }
+  })
 }
 
 describe('createKernel types', () => {
   it('takes the kernel options and returns a kernel', () => {
-    expectTypeOf(createKernel).parameters.toEqualTypeOf<[IKernelOptions]>()
+    expectTypeOf(createKernel).toBeCallableWith(kernelOptions)
     expectTypeOf(createKernel).returns.toEqualTypeOf<IKernel>()
+  })
+
+  it('takes the kernel options of an environment and returns a kernel', () => {
+    expectTypeOf(createKernel(environmentKernelOptions)).toEqualTypeOf<IKernel>()
   })
 
   it('reads the kernel state', () => {
@@ -125,5 +196,200 @@ describe('createKernel types', () => {
 
     // @ts-expect-error
     kernel.start = async () => {}
+  })
+})
+
+describe('createKernel types with a context extension', () => {
+  it('accepts modules whose hooks take the base module context together with the fields the context extension returns', () => {
+    createKernel({ modules: [defineServerModule()], contextExtension: serverContextExtension })
+  })
+
+  it('accepts modules whose hooks take the fields an inline context extension returns', () => {
+    createKernel({ modules: [defineServerModule()], contextExtension: () => ({ http }) })
+  })
+
+  it('accepts an inline context extension that reads the module manifest', () => {
+    createKernel({
+      modules: [defineBaseModule(), defineServerModule()],
+      contextExtension: (manifest) => ({
+        http: {
+          route: (path: string) => {
+            expectTypeOf(manifest).toEqualTypeOf<IModuleManifest>()
+            void path
+          }
+        }
+      })
+    })
+  })
+
+  it('accepts modules whose hooks take only the base module context', () => {
+    createKernel({ modules: [defineBaseModule()], contextExtension: serverContextExtension })
+  })
+
+  it('accepts modules of the base module context and of the environment in one list', () => {
+    createKernel({
+      modules: [defineBaseModule(), defineServerModule()],
+      contextExtension: serverContextExtension
+    })
+  })
+
+  it('accepts an asynchronous module source that returns modules whose hooks take the fields the context extension returns', () => {
+    createKernel({
+      modules: async () => [defineServerModule()],
+      contextExtension: serverContextExtension
+    })
+  })
+
+  it('does not accept modules whose hooks need a field the context extension does not return', () => {
+    createKernel({
+      // @ts-expect-error
+      modules: [defineWebModule()],
+      contextExtension: serverContextExtension
+    })
+  })
+
+  it('does not accept an asynchronous module source that returns modules whose hooks need a field the context extension does not return', () => {
+    createKernel({
+      // @ts-expect-error
+      modules: async () => [defineWebModule()],
+      contextExtension: serverContextExtension
+    })
+  })
+
+  it('does not accept modules whose hooks need fields of an environment when the context extension returns no field', () => {
+    createKernel({
+      // @ts-expect-error
+      modules: [defineServerModule()],
+      contextExtension: () => ({})
+    })
+  })
+
+  it('takes a context extension that returns the fields of the environment', () => {
+    expectTypeOf<IEnvironmentKernelOptions<IServerContext>['contextExtension']>().toEqualTypeOf<
+      TContextExtension<IServerContext>
+    >()
+  })
+
+  it('does not accept a context extension that returns something other than an object', () => {
+    createKernel({
+      modules: [defineBaseModule()],
+      // @ts-expect-error
+      contextExtension: () => 'http'
+    })
+  })
+})
+
+describe('createKernel types without a context extension', () => {
+  it('accepts modules whose hooks take the base module context when the host gives a logger', () => {
+    createKernel({ modules: [defineBaseModule()], logger })
+  })
+
+  it('does not accept modules whose hooks need fields of an environment when the host gives a logger', () => {
+    // @ts-expect-error
+    createKernel({ modules: [defineServerModule()], logger })
+  })
+})
+
+describe('createKernel types of the logger', () => {
+  it('takes the logger the host gives', () => {
+    expectTypeOf<IKernelOptions['logger']>().toEqualTypeOf<ILogger | undefined>()
+    expectTypeOf<IEnvironmentKernelOptions<IServerContext>['logger']>().toEqualTypeOf<
+      ILogger | undefined
+    >()
+  })
+
+  it('does not accept a logger without one of the levels', () => {
+    createKernel({
+      modules: [defineBaseModule()],
+      // @ts-expect-error
+      logger: { debug: () => {}, info: () => {}, warn: () => {} }
+    })
+  })
+})
+
+describe('IKernel host API types', () => {
+  it('gives the host every ability as a method of the kernel next to start, stop and the kernel state, with no setter of the logger or the context extension', () => {
+    expectTypeOf<keyof IKernel>().toEqualTypeOf<
+      | 'getState'
+      | 'start'
+      | 'stop'
+      | 'provideKernelService'
+      | 'declareKernelExtensionPoint'
+      | 'getService'
+      | 'readContributions'
+      | 'publishKernelEvent'
+    >()
+  })
+
+  it('infers the type of a service the host gets from the key', () => {
+    expectTypeOf(kernel.getService(clockKey)).toEqualTypeOf<IClock>()
+  })
+
+  it('takes a kernel service of the type of the key', () => {
+    kernel.provideKernelService(clockKey, { now: () => 0 })
+  })
+
+  it('does not accept a kernel service of the wrong type', () => {
+    // @ts-expect-error
+    kernel.provideKernelService(clockKey, { now: () => 'now' })
+  })
+
+  it('does not accept a key of another kind for a kernel service', () => {
+    // @ts-expect-error
+    kernel.provideKernelService(settingsPageKey, { title: 'Settings' })
+  })
+
+  it('declares a kernel extension point with an extension point key only', () => {
+    kernel.declareKernelExtensionPoint(settingsPageKey)
+    // @ts-expect-error
+    kernel.declareKernelExtensionPoint(clockKey)
+  })
+
+  it('infers the type of the contributions the host reads from the key', () => {
+    expectTypeOf(kernel.readContributions(settingsPageKey)).toEqualTypeOf<
+      readonly IModuleContribution<ISettingsPage>[]
+    >()
+  })
+
+  it('does not allow the contributions the host reads to be changed', () => {
+    const contributions = kernel.readContributions(settingsPageKey)
+
+    // @ts-expect-error
+    contributions.push({ moduleId: 'users', contribution: { title: 'Users' } })
+  })
+
+  it('publishes a kernel event with a payload of the type of the key and completes asynchronously', () => {
+    expectTypeOf(
+      kernel.publishKernelEvent(shutdownRequestedKey, { reason: 'update' })
+    ).toEqualTypeOf<Promise<void>>()
+  })
+
+  it('does not accept a kernel event payload of the wrong type', () => {
+    // @ts-expect-error
+    void kernel.publishKernelEvent(shutdownRequestedKey, { reason: 1 })
+  })
+
+  it('does not accept a key of another kind for a kernel event', () => {
+    // @ts-expect-error
+    void kernel.publishKernelEvent(clockKey, { now: () => 0 })
+  })
+
+  it('does not allow the host API to be changed', () => {
+    // @ts-expect-error
+    kernel.getService = () => {
+      throw new Error('replaced')
+    }
+  })
+})
+
+describe('IModuleContext isolation types', () => {
+  it('does not give a module the host API in its module context', () => {
+    expectTypeOf<IModuleContext>().not.toHaveProperty('provideKernelService')
+    expectTypeOf<IModuleContext>().not.toHaveProperty('declareKernelExtensionPoint')
+    expectTypeOf<IModuleContext>().not.toHaveProperty('getService')
+    expectTypeOf<IModuleContext>().not.toHaveProperty('readContributions')
+    expectTypeOf<IModuleContext>().not.toHaveProperty('publishKernelEvent')
+    expectTypeOf<IModuleContext>().not.toHaveProperty('start')
+    expectTypeOf<IModuleContext>().not.toHaveProperty('stop')
   })
 })

@@ -14,6 +14,12 @@ interface IInvoicePaid {
   readonly invoiceId: string
 }
 
+interface IServerContext {
+  readonly http: { readonly route: (path: string) => void }
+}
+
+declare const kernelOptions: kernel.IKernelOptions
+declare const environmentKernelOptions: kernel.IEnvironmentKernelOptions<IServerContext>
 declare const extensionPoints: kernel.IModuleExtensionPoints
 declare const menuKey: kernel.IExtensionPointKey<IMenuContribution>
 declare const eventBus: kernel.IModuleEventBus
@@ -52,7 +58,7 @@ describe('@ork/kernel entry point types', () => {
   })
 
   it('exports the kernel types', () => {
-    expectTypeOf(kernel.createKernel).parameters.toEqualTypeOf<[kernel.IKernelOptions]>()
+    expectTypeOf(kernel.createKernel).toBeCallableWith(kernelOptions)
     expectTypeOf(kernel.createKernel).returns.toEqualTypeOf<kernel.IKernel>()
     expectTypeOf<kernel.IKernel['getState']>().returns.toEqualTypeOf<kernel.TKernelState>()
     expectTypeOf<
@@ -60,6 +66,16 @@ describe('@ork/kernel entry point types', () => {
     >()
       .parameter(0)
       .toEqualTypeOf<kernel.IModuleContext>()
+  })
+
+  it('exports the kernel options type of an environment', () => {
+    expectTypeOf(kernel.createKernel(environmentKernelOptions)).toEqualTypeOf<kernel.IKernel>()
+  })
+
+  it('exports the context extension type', () => {
+    expectTypeOf<
+      kernel.IEnvironmentKernelOptions<IServerContext>['contextExtension']
+    >().toEqualTypeOf<kernel.TContextExtension<IServerContext>>()
   })
 
   it('exports the module source type', () => {
