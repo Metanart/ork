@@ -1,13 +1,41 @@
+import { createHash } from 'node:crypto'
 import { globSync } from 'node:fs'
-import { join } from 'node:path'
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+  writeFile
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import { createVitest, type TestSpecification } from 'vitest/node'
 
 const isomorphicTestSuffix = '.isomorphic.test.ts'
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url))
 const kernelDirectory = fileURLToPath(new URL('../../', import.meta.url))
 const smokeTestFile = fileURLToPath(new URL('./test-runtime.isomorphic.test.ts', import.meta.url))
+const browserProjectName = 'kernel-browser'
+const repositoryConfigurationPatterns = [
+  'package.json',
+  'vitest.config.ts',
+  'packages/*/package.json',
+  'packages/*/vitest.config.ts',
+  'packages/*/vitest.browser.config.ts'
+]
+const seededDependencyMetadata = JSON.stringify({
+  hash: 'built-by-an-earlier-run',
+  configHash: 'built-by-an-earlier-run',
+  lockfileHash: 'built-by-an-earlier-run',
+  browserHash: 'built-by-an-earlier-run',
+  optimized: {},
+  chunks: {}
+})
 
 interface ITestRun {
   readonly file: string
@@ -15,6 +43,7 @@ interface ITestRun {
   readonly inBrowser: boolean
   readonly headless: boolean
   readonly runtime: string
+  readonly isServerListening: boolean
 }
 
 function normalizePath(path: string): string {
@@ -38,13 +67,49 @@ function toTestRun(specification: TestSpecification): ITestRun {
     projectName: project.name,
     inBrowser: project.isBrowserEnabled(),
     headless: project.config.browser.headless,
-    runtime: project.config.environment
+    runtime: project.config.environment,
+    isServerListening: project.vite.httpServer?.listening === true
   }
 }
 
-async function collectKernelTestRuns(): Promise<readonly ITestRun[]> {
+async function createRepositoryCopy(): Promise<string> {
+  const copyDirectory = await mkdtemp(join(tmpdir(), 'ork-kernel-test-projects-'))
+  const nodeModulesLink = join(copyDirectory, 'node_modules')
+  onTestFinished(async () => {
+    await rm(nodeModulesLink, { force: true })
+    await rm(copyDirectory, { recursive: true, force: true })
+  })
+  await symlink(join(repositoryRoot, 'node_modules'), nodeModulesLink, 'junction')
+  for (const file of globSync(repositoryConfigurationPatterns, { cwd: repositoryRoot })) {
+    await mkdir(dirname(join(copyDirectory, file)), { recursive: true })
+    await copyFile(join(repositoryRoot, file), join(copyDirectory, file))
+  }
+  return copyDirectory
+}
+
+function resolveDependencyCacheDirectory(copyDirectory: string): string {
+  return join(copyDirectory, 'packages', 'kernel', 'node_modules', '.vite')
+}
+
+function resolveOptimizedDependencyDirectory(copyDirectory: string): string {
+  const projectHash = createHash('sha1').update(browserProjectName).digest('hex')
+  return join(resolveDependencyCacheDirectory(copyDirectory), 'vitest', projectHash, 'deps')
+}
+
+async function seedOptimizedDependencies(copyDirectory: string): Promise<void> {
+  const optimizedDependencyDirectory = resolveOptimizedDependencyDirectory(copyDirectory)
+  await mkdir(optimizedDependencyDirectory, { recursive: true })
+  await writeFile(join(optimizedDependencyDirectory, '_metadata.json'), seededDependencyMetadata)
+}
+
+async function listDependencyCacheEntries(copyDirectory: string): Promise<readonly string[]> {
+  const entries = await readdir(resolveDependencyCacheDirectory(copyDirectory), { recursive: true })
+  return entries.map(normalizePath).sort()
+}
+
+async function collectKernelTestRuns(root: string = repositoryRoot): Promise<readonly ITestRun[]> {
   const vitest = await createVitest(
-    { root: repositoryRoot, run: true, watch: false, coverage: { enabled: false } },
+    { root, run: true, watch: false, coverage: { enabled: false } },
     {},
     {}
   )
@@ -104,5 +169,35 @@ describe('kernel test projects', () => {
 
     expect(expectedFiles.filter((file) => !nodeFiles.has(file))).toEqual([])
     expect(expectedFiles).toContain(normalizePath(fileURLToPath(import.meta.url)))
+  }, 30_000)
+})
+
+describe('collectKernelTestRuns', () => {
+  it('keeps the optimized dependencies an earlier run built for the browser project', async () => {
+    const copyDirectory = await createRepositoryCopy()
+    await seedOptimizedDependencies(copyDirectory)
+
+    await collectKernelTestRuns(copyDirectory)
+
+    const metadataFile = join(resolveOptimizedDependencyDirectory(copyDirectory), '_metadata.json')
+    await expect(readFile(metadataFile, 'utf8')).resolves.toBe(seededDependencyMetadata)
+  }, 30_000)
+
+  it('adds nothing to the dependency cache of the test projects', async () => {
+    const copyDirectory = await createRepositoryCopy()
+    await seedOptimizedDependencies(copyDirectory)
+    const entriesBefore = await listDependencyCacheEntries(copyDirectory)
+
+    await collectKernelTestRuns(copyDirectory)
+
+    expect(await listDependencyCacheEntries(copyDirectory)).toEqual(entriesBefore)
+  }, 30_000)
+
+  it('starts no listening server for any test project', async () => {
+    const runs = await collectKernelTestRuns()
+
+    const runsWithListeningServer = runs.filter((run) => run.isServerListening)
+
+    expect(runsWithListeningServer).toEqual([])
   }, 30_000)
 })
