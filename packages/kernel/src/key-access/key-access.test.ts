@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { captureError } from "../../test/fixtures/capture-error.js";
+import { expectKernelError } from "../../test/fixtures/expect-kernel-error.js";
 import { isKernelError } from "../errors/errors.js";
 import type { TKernelErrorCode } from "../errors/errors.js";
 import { createEventKey, createExtensionPointKey, createServiceKey } from "../keys/keys.js";
 import type { IKey, TKeyKind } from "../keys/keys.js";
-import { assertKeyAccess, assertKeyOwnership } from "./key-access.js";
+import { assertHostKeyOwnership, assertKeyAccess, assertKeyOwnership } from "./key-access.js";
 import type { IActingModule } from "./key-access.js";
 
 interface IKeyKindCase {
@@ -136,6 +137,67 @@ describe.each(keyKinds)("assertKeyOwnership with a $kind key", ({ create }) => {
 
     expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
     expect(error).toHaveProperty("moduleId", "users");
+  });
+});
+
+describe.each(keyKinds)("assertHostKeyOwnership with a $kind key", ({ create }) => {
+  it("accepts a kernel key", () => {
+    const key = create("kernel.logger");
+
+    expect(() => assertHostKeyOwnership(key)).not.toThrow();
+  });
+
+  it("accepts a kernel key with a multi-segment name", () => {
+    const key = create("kernel.lifecycle.started");
+
+    expect(() => assertHostKeyOwnership(key)).not.toThrow();
+  });
+
+  it("accepts a kernel key whose name repeats a module id", () => {
+    const key = create("kernel.users");
+
+    expect(() => assertHostKeyOwnership(key)).not.toThrow();
+  });
+
+  it("rejects a key of a module with KEY_NAMESPACE_MISMATCH", () => {
+    const key = create("users.repository");
+
+    const error = captureError(() => assertHostKeyOwnership(key));
+
+    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
+  });
+
+  it("rejects a key of a module with a multi-segment name with KEY_NAMESPACE_MISMATCH", () => {
+    const key = create("billing.invoice.paid");
+
+    const error = captureError(() => assertHostKeyOwnership(key));
+
+    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
+  });
+
+  it("rejects a key whose owner only starts with kernel with KEY_NAMESPACE_MISMATCH", () => {
+    const key = create("kernel-tools.logger");
+
+    const error = captureError(() => assertHostKeyOwnership(key));
+
+    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
+  });
+
+  it("rejects a key of a module whose name starts with kernel with KEY_NAMESPACE_MISMATCH", () => {
+    const key = create("users.kernel.logger");
+
+    const error = captureError(() => assertHostKeyOwnership(key));
+
+    expect(isKernelError(error, "KEY_NAMESPACE_MISMATCH")).toBe(true);
+  });
+
+  it("puts no module id on the KEY_NAMESPACE_MISMATCH error", () => {
+    const key = create("users.repository");
+
+    const error = captureError(() => assertHostKeyOwnership(key));
+
+    expectKernelError(error, "KEY_NAMESPACE_MISMATCH");
+    expect(error.moduleId).toBeUndefined();
   });
 });
 

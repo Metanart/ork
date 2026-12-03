@@ -53,6 +53,7 @@ A name is part of the design. A reader must be able to tell from a name alone wh
 | handler | a function subscribed to an event | `handler` | listener, callback |
 | subscriber | the module that subscribed a handler | `subscriber` | listener |
 | subscription | the link between a handler and an event | `subscription` | binding |
+| event bus | the kernel unit that holds subscriptions and delivers published events to handlers; its module event bus acts on behalf of one module | `eventBus`, `IEventBus`, `IModuleEventBus` | dispatcher, emitter, broker, hub |
 | kernel state | one of the seven values of the kernel lifecycle | `state`, `TKernelState` | status, stage, phase |
 | kernel action | an operation that is allowed only in some kernel states | `action`, `TKernelAction` | operation, command |
 | kernel error | an error thrown by the kernel | `KernelError` | exception |

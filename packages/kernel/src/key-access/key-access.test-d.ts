@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from "vitest";
 import { createEventKey, createExtensionPointKey, createServiceKey } from "../keys/keys.js";
-import { assertKeyAccess, assertKeyOwnership } from "./key-access.js";
+import { assertHostKeyOwnership, assertKeyAccess, assertKeyOwnership } from "./key-access.js";
 import type { IActingModule } from "./key-access.js";
 
 interface IUsersService {
@@ -56,6 +56,29 @@ describe("assertKeyOwnership types", () => {
   it("does not accept a module without an id", () => {
     // @ts-expect-error
     assertKeyOwnership({ dependsOn: [] }, createServiceKey<IUsersService>("billing.users"));
+  });
+});
+
+describe("assertHostKeyOwnership types", () => {
+  it("accepts typed keys of every kind and value type", () => {
+    expectTypeOf(assertHostKeyOwnership).toBeCallableWith(
+      createServiceKey<IUsersService>("kernel.users"),
+    );
+    expectTypeOf(assertHostKeyOwnership).toBeCallableWith(
+      createExtensionPointKey<IMenuItem>("kernel.menu"),
+    );
+    expectTypeOf(assertHostKeyOwnership).toBeCallableWith(
+      createEventKey<IInvoicePaid>("kernel.invoice.paid"),
+    );
+  });
+
+  it("returns nothing", () => {
+    expectTypeOf(assertHostKeyOwnership).returns.toEqualTypeOf<void>();
+  });
+
+  it("does not accept an acting module", () => {
+    // @ts-expect-error
+    assertHostKeyOwnership(module, createServiceKey<IUsersService>("kernel.users"));
   });
 });
 

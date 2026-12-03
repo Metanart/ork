@@ -22,6 +22,14 @@ export function assertKeyOwnership(module: IActingModule, key: IKey): void {
   }
 }
 
+export function assertHostKeyOwnership(key: IKey): void {
+  if (!key.isKernel) {
+    throw new KernelError("KEY_NAMESPACE_MISMATCH", {
+      message: `The key "${key.id}" is not a kernel key`,
+    });
+  }
+}
+
 export function assertKeyAccess(module: IActingModule, key: IKey): void {
   const isAllowed =
     key.isKernel || key.ownerId === module.id || module.dependsOn.includes(key.ownerId);
