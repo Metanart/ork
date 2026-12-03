@@ -108,6 +108,42 @@ describe.each(keyFactories)("$factoryName", ({ kind, create }) => {
     },
   );
 
+  it("accepts a name of several dot-separated segments and takes the owner from the first one", () => {
+    const key = create("billing.invoice.paid");
+
+    expect(key.id).toBe("billing.invoice.paid");
+    expect(key.ownerId).toBe("billing");
+  });
+
+  it("accepts the reserved kernel as a name segment", () => {
+    const key = create("users.kernel");
+
+    expect(key.ownerId).toBe("users");
+    expect(key.isKernel).toBe(false);
+  });
+
+  it.each([
+    "users.Repository",
+    "users.my repository",
+    "users.1repository",
+    "users.repository-",
+    "users.my--repository",
+    "users.invoice..paid",
+    "users.invoice.",
+    "users.invoice.Paid",
+  ])("rejects the id %s with an invalid name with INVALID_ID", (id) => {
+    const error = captureError(() => create(id));
+
+    expect(isKernelError(error, "INVALID_ID")).toBe(true);
+  });
+
+  it("rejects an invalid id without a module id on the error", () => {
+    const error = captureError(() => create("users.Repository"));
+
+    expect(error).toHaveProperty("code", "INVALID_ID");
+    expect(error).toHaveProperty("moduleId", undefined);
+  });
+
   it("returns a frozen key", () => {
     const key = create("users.repository");
 

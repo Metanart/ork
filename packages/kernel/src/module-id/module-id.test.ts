@@ -94,4 +94,11 @@ describe("assertModuleId", () => {
 
     expect(isKernelError(error, "INVALID_ID")).toBe(true);
   });
+
+  it.each(["Users", "kernel"])("rejects the id %s without a module id on the error", (id) => {
+    const error = captureError(() => assertModuleId(id));
+
+    expect(error).toHaveProperty("code", "INVALID_ID");
+    expect(error).toHaveProperty("moduleId", undefined);
+  });
 });

@@ -6,6 +6,18 @@ interface IUsersService {
   readonly findName: (userId: string) => string;
 }
 
+interface IAdminService extends IUsersService {
+  readonly ban: (userId: string) => void;
+}
+
+interface ISubmenuItem extends IMenuItem {
+  readonly children: readonly IMenuItem[];
+}
+
+interface IInvoicePaidLate extends IInvoicePaid {
+  readonly daysLate: number;
+}
+
 interface IBillingService {
   readonly charge: (amount: number) => boolean;
 }
@@ -154,6 +166,82 @@ describe("key kinds", () => {
 
     // @ts-expect-error
     subscribe(key);
+  });
+});
+
+describe("key value type variance", () => {
+  it("does not accept a service key of a subtype where a key of its supertype is expected", () => {
+    const key = createServiceKey<IAdminService>("users.admin");
+
+    // @ts-expect-error
+    const other: IServiceKey<IUsersService> = key;
+  });
+
+  it("does not accept a service key of a supertype where a key of its subtype is expected", () => {
+    const key = createServiceKey<IUsersService>("users.service");
+
+    // @ts-expect-error
+    const other: IServiceKey<IAdminService> = key;
+  });
+
+  it("does not accept a point key of a subtype where a key of its supertype is expected", () => {
+    const key = createExtensionPointKey<ISubmenuItem>("shell.submenu");
+
+    // @ts-expect-error
+    const other: IExtensionPointKey<IMenuItem> = key;
+  });
+
+  it("does not accept a point key of a supertype where a key of its subtype is expected", () => {
+    const key = createExtensionPointKey<IMenuItem>("shell.menu");
+
+    // @ts-expect-error
+    const other: IExtensionPointKey<ISubmenuItem> = key;
+  });
+
+  it("does not accept an event key of a subtype where a key of its supertype is expected", () => {
+    const key = createEventKey<IInvoicePaidLate>("billing.invoice-paid-late");
+
+    // @ts-expect-error
+    const other: IEventKey<IInvoicePaid> = key;
+  });
+
+  it("does not accept an event key of a supertype where a key of its subtype is expected", () => {
+    const key = createEventKey<IInvoicePaid>("billing.invoice-paid");
+
+    // @ts-expect-error
+    const other: IEventKey<IInvoicePaidLate> = key;
+  });
+});
+
+describe("plain objects as keys", () => {
+  it("does not accept a plain object as a service key", () => {
+    // @ts-expect-error
+    const key: IServiceKey<IUsersService> = {
+      kind: "service",
+      id: "users.service",
+      ownerId: "users",
+      isKernel: false,
+    };
+  });
+
+  it("does not accept a plain object as an extension point key", () => {
+    // @ts-expect-error
+    const key: IExtensionPointKey<IMenuItem> = {
+      kind: "extension-point",
+      id: "shell.menu",
+      ownerId: "shell",
+      isKernel: false,
+    };
+  });
+
+  it("does not accept a plain object as an event key", () => {
+    // @ts-expect-error
+    const key: IEventKey<IInvoicePaid> = {
+      kind: "event",
+      id: "billing.invoice-paid",
+      ownerId: "billing",
+      isKernel: false,
+    };
   });
 });
 

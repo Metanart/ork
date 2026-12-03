@@ -12,26 +12,29 @@ export interface IKey<GKind extends TKeyKind = TKeyKind> {
   readonly isKernel: boolean;
 }
 
-export interface IServiceKey<GService> extends IKey<"service"> {
-  readonly [keyType]?: GService;
+interface ITypedKey<GKind extends TKeyKind, in out GValue> extends IKey<GKind> {
+  readonly [keyType]: GValue;
 }
 
-export interface IExtensionPointKey<GContribution> extends IKey<"extension-point"> {
-  readonly [keyType]?: GContribution;
-}
+export interface IServiceKey<in out GService> extends ITypedKey<"service", GService> {}
 
-export interface IEventKey<GPayload> extends IKey<"event"> {
-  readonly [keyType]?: GPayload;
-}
+export interface IExtensionPointKey<in out GContribution>
+  extends ITypedKey<"extension-point", GContribution> {}
 
-function createKey<GKind extends TKeyKind>(kind: GKind, id: string): IKey<GKind> {
-  const separatorIndex = id.indexOf(".");
-  const ownerId = id.slice(0, separatorIndex);
-  const name = id.slice(separatorIndex + 1);
-  if (separatorIndex === -1 || name === "" || !isValidModuleIdFormat(ownerId)) {
+export interface IEventKey<in out GPayload> extends ITypedKey<"event", GPayload> {}
+
+function createKey<GKind extends TKeyKind, GValue>(
+  kind: GKind,
+  id: string,
+): ITypedKey<GKind, GValue> {
+  const [ownerId = "", ...nameSegments] = id.split(".");
+  const isValid =
+    nameSegments.length > 0 && [ownerId, ...nameSegments].every(isValidModuleIdFormat);
+  if (!isValid) {
     throw new KernelError("INVALID_ID", { message: `Invalid key id "${id}"` });
   }
-  return Object.freeze({ kind, id, ownerId, isKernel: ownerId === KERNEL_ID });
+  const key: IKey<GKind> = { kind, id, ownerId, isKernel: ownerId === KERNEL_ID };
+  return Object.freeze(key) as ITypedKey<GKind, GValue>;
 }
 
 export function createServiceKey<GService>(id: string): IServiceKey<GService> {
