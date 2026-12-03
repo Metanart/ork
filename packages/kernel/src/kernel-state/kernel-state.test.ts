@@ -56,8 +56,10 @@ interface IActionStates {
 
 const actionStates: readonly IActionStates[] = [
   { action: "provide-service", allowedIn: ["registering"] },
+  { action: "provide-kernel-service", allowedIn: ["created", "registering"] },
   { action: "get-service", allowedIn: ["registering", "starting", "running", "stopping"] },
   { action: "declare-extension-point", allowedIn: ["registering"] },
+  { action: "declare-kernel-extension-point", allowedIn: ["created", "registering"] },
   { action: "contribute-to-extension-point", allowedIn: ["registering"] },
   { action: "read-contributions", allowedIn: ["starting", "running", "stopping"] },
   { action: "subscribe-to-event", allowedIn: ["registering", "starting"] },

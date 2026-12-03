@@ -12,8 +12,10 @@ describe("kernel state types", () => {
   it("defines the actions as a closed set", () => {
     expectTypeOf<TKernelAction>().toEqualTypeOf<
       | "provide-service"
+      | "provide-kernel-service"
       | "get-service"
       | "declare-extension-point"
+      | "declare-kernel-extension-point"
       | "contribute-to-extension-point"
       | "read-contributions"
       | "subscribe-to-event"

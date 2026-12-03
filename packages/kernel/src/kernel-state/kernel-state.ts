@@ -11,8 +11,10 @@ export type TKernelState =
 
 export type TKernelAction =
   | "provide-service"
+  | "provide-kernel-service"
   | "get-service"
   | "declare-extension-point"
+  | "declare-kernel-extension-point"
   | "contribute-to-extension-point"
   | "read-contributions"
   | "subscribe-to-event"
@@ -36,8 +38,10 @@ const allowedNextStatesByState: Readonly<Record<TKernelState, readonly TKernelSt
 
 const allowedStatesByAction: Readonly<Record<TKernelAction, readonly TKernelState[]>> = {
   "provide-service": ["registering"],
+  "provide-kernel-service": ["created", "registering"],
   "get-service": ["registering", "starting", "running", "stopping"],
   "declare-extension-point": ["registering"],
+  "declare-kernel-extension-point": ["created", "registering"],
   "contribute-to-extension-point": ["registering"],
   "read-contributions": ["starting", "running", "stopping"],
   "subscribe-to-event": ["registering", "starting"],
