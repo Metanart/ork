@@ -27,6 +27,7 @@ The project's instructions define the conventions: where tests live, how they ar
 5. Define the public contract of the unit of work so the tests can build and run: declarations, signatures and exports, with bodies that fail with a "not implemented" error. Stubs contain no logic.
 6. Run the new tests and the project's static checks. Every new behavior test must fail on an assertion or on the "not implemented" error. A failure caused by a missing import, a build error in a test, a typo or configuration is not a valid red: fix it and run again.
 7. Compile-time tests follow the project's rule for their red phase. If the project has none and such a test passes as soon as the contract is declared, leave it and name it in the report.
+8. For every test, name a concrete mistake in an implementation that would make it fail. A test for which you cannot name one checks nothing: rewrite it.
 
 ## Rules
 
@@ -39,7 +40,7 @@ The project's instructions define the conventions: where tests live, how they ar
 ## Report
 
 Return:
-- the tests you wrote, grouped by the scenarios of the specification, with the failure reason of each one;
+- the tests you wrote, grouped by the scenarios of the specification, each with its failure reason and the mistake in an implementation it would catch;
 - the stub and contract files you created or changed;
 - scenarios you could not test or that contradict the specification or the project's instructions, with the reason;
 - compile-time tests that passed without a red phase;

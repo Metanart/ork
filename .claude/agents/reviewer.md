@@ -36,11 +36,13 @@ Read:
 - Do not edit, create or delete project files, and do not fix anything yourself. Output written by the verification commands, such as build or coverage output, is the only thing you may leave behind.
 - Use version control only to inspect: `git status`, `git diff`, `git log`, `git show`. Do not commit, push, stash or otherwise change its state. Do not install packages.
 - Report only real problems you can point to. If something is a matter of taste, mark it as a nit.
+- Do not report a check you did not make.
 
 ## Report
 
 Return:
 - a verdict: **approve** or **changes requested**;
 - findings ordered by severity (blocker, should fix, nit), each with `file:line`, the problem, and the rule or requirement it breaks;
+- for each item of "What to check", what you examined: the files, the cases you traced, the commands. A bare "checked" is not an answer;
 - the verification commands you ran and the outcome of each;
 - if there are no findings, say so explicitly.
