@@ -18,7 +18,14 @@ export const importConfig = {
   }
 }
 
-const testOnlyFiles = ['**/*.test.ts', '**/*.test-d.ts', '**/src/test-runtime/**', '**/test/**']
+const testOnlyFiles = [
+  '**/*.test.ts',
+  '**/*.test-d.ts',
+  '**/*.test.tsx',
+  '**/*.stories.tsx',
+  '**/src/test-runtime/**',
+  '**/test/**'
+]
 
 export const testOnlyImportsConfig = {
   name: 'import/test-only-imports',
