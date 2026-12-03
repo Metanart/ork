@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: Independent read-only security review of a change. Use after the reviewer agent approves a unit of work, or on its own for any change that handles untrusted input, access control, secrets, files, the network, external processes or dependencies. Looks for exploitable weaknesses and returns findings with a verdict. Pass what to review (uncommitted changes or a commit range) and, if there is one, the specification (a file path, an issue reference or the text) and the unit of work.
+description: Independent read-only security review of a change. Use after the code-reviewer agent approves a unit of work, or on its own for any change that handles untrusted input, access control, secrets, files, the network, external processes or dependencies. Looks for exploitable weaknesses and returns findings with a verdict. Pass what to review (uncommitted changes or a commit range) and, if there is one, the specification (a file path, an issue reference or the text) and the unit of work.
 tools: Read, Grep, Glob, Bash, PowerShell
 model: opus
 effort: high

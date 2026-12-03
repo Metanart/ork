@@ -1,5 +1,5 @@
 ---
-name: architect
+name: architecture-reviewer
 description: Independent read-only architectural assessment of planned work before it is built. Use when a task, an epic, a plan or an idea needs to be judged against the project as it is. Says how well the proposal fits the current architecture, whether it is a patch where a proper design is needed, and how it affects scalability and the long-term evolution of the project. Pass the proposal (a file path, an issue reference or the text) and, if there is one, the question to answer.
 tools: Read, Grep, Glob, Bash, PowerShell
 model: opus

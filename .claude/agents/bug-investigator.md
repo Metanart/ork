@@ -1,5 +1,5 @@
 ---
-name: debugger
+name: bug-investigator
 description: Investigates a bug before anyone fixes it. Use when something behaves wrongly and there is no specification for the fix yet. Reproduces the failure, finds its cause rather than its symptom, and returns a task that can be delivered test-first, with the scenario that fails today. Does not fix anything. Pass the bug report with what happened, what was expected, and how to trigger it if known.
 tools: Read, Grep, Glob, Bash, PowerShell
 model: opus

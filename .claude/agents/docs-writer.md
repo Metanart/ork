@@ -1,5 +1,5 @@
 ---
-name: documenter
+name: docs-writer
 description: Writes and updates documentation for code that exists. Use when a package, a feature or a part of the project needs a README, a guide or a reference, or when existing documentation has gone stale. Describes what the code does as verified against the code, in the form the project uses for its documents. Pass what to document, the kind of document and where it goes, and the specification if there is one.
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell
 model: sonnet

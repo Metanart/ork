@@ -1,5 +1,5 @@
 ---
-name: auditor
+name: drift-auditor
 description: Independent read-only audit of drift in a project that already exists. Use from time to time, or after a large change, to find where the code, the rules, the vocabulary, the specifications and the recorded decisions have moved apart or contradict each other. Reports each mismatch with both sides and does not decide which side is right. Pass the scope to audit (the whole project or a part of it) and, if wanted, what to check it against.
 tools: Read, Grep, Glob, Bash, PowerShell
 model: opus
