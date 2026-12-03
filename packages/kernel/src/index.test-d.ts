@@ -6,6 +6,18 @@ interface IUsersService {
   readonly findName: (userId: string) => string
 }
 
+interface IMenuContribution {
+  readonly label: string
+}
+
+interface IInvoicePaid {
+  readonly invoiceId: string
+}
+
+declare const extensionPoints: kernel.IModuleExtensionPoints
+declare const menuKey: kernel.IExtensionPointKey<IMenuContribution>
+declare const eventBus: kernel.IModuleEventBus
+
 describe('@ork/kernel entry point types', () => {
   it('exposes the entry point as an object type', () => {
     expectTypeOf(kernel).toBeObject()
@@ -46,6 +58,32 @@ describe('@ork/kernel entry point types', () => {
     expectTypeOf<kernel.IKernelOptions['modules'][number]['register']>()
       .parameter(0)
       .toEqualTypeOf<kernel.IModuleContext>()
+  })
+
+  it('exports the type of the services of a module context', () => {
+    expectTypeOf<kernel.IModuleContext['services']>().toEqualTypeOf<kernel.IModuleServices>()
+  })
+
+  it('exports the type of the extension points of a module context', () => {
+    expectTypeOf<
+      kernel.IModuleContext['extensionPoints']
+    >().toEqualTypeOf<kernel.IModuleExtensionPoints>()
+  })
+
+  it('exports the type of the event bus of a module context', () => {
+    expectTypeOf<kernel.IModuleContext['eventBus']>().toEqualTypeOf<kernel.IModuleEventBus>()
+  })
+
+  it('exports the module contribution type read from an extension point', () => {
+    expectTypeOf(extensionPoints.read(menuKey)).toEqualTypeOf<
+      readonly kernel.IModuleContribution<IMenuContribution>[]
+    >()
+  })
+
+  it('exports the type of the handler subscribed to an event', () => {
+    expectTypeOf(eventBus.subscribe<IInvoicePaid>)
+      .parameter(1)
+      .toEqualTypeOf<kernel.TEventHandler<IInvoicePaid>>()
   })
 
   it('exports the logger interface', () => {
