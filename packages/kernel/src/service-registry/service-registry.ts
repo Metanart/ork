@@ -4,7 +4,8 @@ import type { IActingModule } from '../key-access/key-access.js'
 import {
   assertHostKeyOwnership,
   assertKeyAccess,
-  assertKeyOwnership
+  assertKeyOwnership,
+  freezeActingModule
 } from '../key-access/key-access.js'
 import type { IServiceKey } from '../keys/keys.js'
 
@@ -44,10 +45,7 @@ export function createServiceRegistry(options: IServiceRegistryOptions): IServic
   }
 
   function createModuleServices(module: IActingModule): IModuleServices {
-    const actingModule: IActingModule = Object.freeze({
-      id: module.id,
-      dependsOn: Object.freeze([...module.dependsOn])
-    })
+    const actingModule = freezeActingModule(module)
 
     return Object.freeze({
       provide: <GService>(key: IServiceKey<GService>, service: GService): void => {
