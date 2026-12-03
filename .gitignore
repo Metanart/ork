@@ -2,6 +2,7 @@ node_modules/
 .claude/worktrees/
 dist/
 coverage/
+.turbo/
 *.tsbuildinfo
 .env
 .env.*

@@ -5,11 +5,12 @@
   "type": "module",
   "description": "",
   "scripts": {
-    "build": "tsc -b",
-    "typecheck": "pnpm -r --if-present typecheck",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
     "browsers:install": "playwright install chromium",
     "pretest": "pnpm browsers:install",
-    "test": "vitest run --coverage",
+    "test": "turbo run test:run",
+    "test:run": "vitest run --coverage",
     "test:watch": "vitest",
     "changeset": "changeset",
     "version-packages": "changeset version && pnpm install --lockfile-only"
@@ -23,6 +24,7 @@
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "playwright": "^1.65.2",
+    "turbo": "^2.11.13",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
