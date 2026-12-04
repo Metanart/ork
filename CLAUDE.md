@@ -16,19 +16,19 @@ Do not add `Co-Authored-By` or any other co-author or attribution lines to commi
 
 Every unit of work has one kind. The kind sets its issue template in `.github/ISSUE_TEMPLATE/`, its label, its branch type and its PR template in `.github/PULL_REQUEST_TEMPLATE/`.
 
-| Kind                      | Covers                                                                                                      | Issue template  | Label            | Branch   | PR template     |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------- | ---------------- | -------- | --------------- |
-| Feature                   | new or changed behavior of the public API                                                                   | `feature.md`    | `feature`        | `feat/`  | `feature.md`    |
-| Bug                       | behavior that is wrong                                                                                      | `bug.md`        | `bug`            | `fix/`   | `bugfix.md`     |
-| Technical task            | internal work with logic and no change of public behavior: performance, migrations                          | `tech.md`       | `tech`           | `chore/` | `tech.md`       |
-| Refactoring               | a change of structure that keeps the behavior                                                               | `refactor.md`   | `refactor`       | `chore/` | `refactor.md`   |
-| UI and design system      | components, design tokens, styles, Storybook stories, visual regression tests                               | `ui.md`         | `ui`             | `feat/`  | `ui.md`         |
-| Unit tests                | new tests for behavior of one unit that exists and is not covered                                           | `unit-tests.md` | `unit-tests`     | `chore/` | `unit-tests.md` |
-| Integration and e2e tests | new tests for existing behavior across units, packages or modules, or of the whole system in a real runtime | `e2e-tests.md`  | `e2e-tests`      | `chore/` | `e2e-tests.md`  |
-| Infrastructure            | CI, build, tooling, configuration, dependencies                                                             | `infra.md`      | `infrastructure` | `chore/` | `infra.md`      |
-| Documentation             | a README, a guide or a reference                                                                            | `docs.md`       | `documentation`  | `chore/` | `docs.md`       |
+| Kind                      | Covers                                                                                                      | Issue template  | Label                 | Branch   | PR template     |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------- | --------------------- | -------- | --------------- |
+| Feature                   | new or changed behavior of the public API                                                                   | `feature.md`    | `kind:feature`        | `feat/`  | `feature.md`    |
+| Bug                       | behavior that is wrong                                                                                      | `bug.md`        | `kind:bug`            | `fix/`   | `bugfix.md`     |
+| Technical task            | internal work with logic and no change of public behavior: performance, migrations                          | `tech.md`       | `kind:tech`           | `chore/` | `tech.md`       |
+| Refactoring               | a change of structure that keeps the behavior                                                               | `refactor.md`   | `kind:refactor`       | `chore/` | `refactor.md`   |
+| UI and design system      | components, design tokens, styles, Storybook stories, visual regression tests                               | `ui.md`         | `kind:ui`             | `feat/`  | `ui.md`         |
+| Unit tests                | new tests for behavior of one unit that exists and is not covered                                           | `unit-tests.md` | `kind:unit-tests`     | `chore/` | `unit-tests.md` |
+| Integration and e2e tests | new tests for existing behavior across units, packages or modules, or of the whole system in a real runtime | `e2e-tests.md`  | `kind:e2e-tests`      | `chore/` | `e2e-tests.md`  |
+| Infrastructure            | CI, build, tooling, configuration, dependencies                                                             | `infra.md`      | `kind:infrastructure` | `chore/` | `infra.md`      |
+| Documentation             | a README, a guide or a reference                                                                            | `docs.md`       | `kind:documentation`  | `chore/` | `docs.md`       |
 
-- An epic is not a kind of work. It groups units of work of any kinds, from `epic.md` with the `epic` label.
+- An epic is not a kind of work. It groups units of work of any kinds, from `epic.md` with the `group:epic` label.
 - A bug that has to be fixed on a released version goes on a `hotfix/` branch with `hotfix.md`. A release goes on a `release/` branch with `release.md`.
 - Agent branches (`ai/`, `claude/`, `copilot/`, `cursor/`, `codex/`) take the PR template of the kind of their work.
 - A change with no issue takes the PR template of the kind it would have.
@@ -63,7 +63,7 @@ Specifications are kept as GitHub issues in this repository, not as local files.
 
 ## Delivery labels
 
-Delivery labels say how a task is delivered and what the owner decided. They are separate from the label of the kind of work.
+Delivery labels say how a task is delivered and what the owner decided. They are separate from the labels that describe the task. The delivery policy of the project, which defines those labels and the pipeline that follows from them, is `docs/project/delivery-policy.md`.
 
 | Label                 | Set by         | Meaning                                                           |
 | --------------------- | -------------- | ----------------------------------------------------------------- |
@@ -81,7 +81,7 @@ Delivery labels say how a task is delivered and what the owner decided. They are
 - With more than one `delivery:` label, the most restrictive holds: `delivery:manual`, then `delivery:pr-review`, then `delivery:auto-merge`.
 - An issue with no `delivery:` label is treated as `delivery:pr-review`.
 - `delivery:auto-merge` is allowed only when all of these hold, judged by the diff against `origin/main`:
-  - the change touches only new test files and documentation, meaning `**/*.md` outside `.claude/`, `.github/` and `docs/decisions/`, except `CLAUDE.md` and `docs/project/intent.md`;
+  - the change touches only new test files and documentation, meaning `**/*.md` outside `.claude/`, `.github/` and `docs/decisions/`, except `CLAUDE.md`, `docs/project/intent.md` and `docs/project/delivery-policy.md`;
   - no existing test is changed, renamed or deleted;
   - every review that was run approved, with nothing open but nits.
 - When a condition fails, the agent replaces `delivery:auto-merge` with `delivery:pr-review` on the issue and the pull request and says in the pull request which condition failed.

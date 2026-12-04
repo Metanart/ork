@@ -2,7 +2,7 @@
 name: Technical task
 about: Internal work with logic that changes no public behavior, such as performance, internal tooling or a migration, delivered test-first
 title: ''
-labels: tech
+labels: kind:tech
 ---
 
 ## Goal

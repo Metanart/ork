@@ -2,7 +2,7 @@
 name: UI and design system
 about: Components, design tokens, styles, Storybook stories and visual regression tests, delivered test-first
 title: ''
-labels: ui
+labels: kind:ui
 ---
 
 ## Goal

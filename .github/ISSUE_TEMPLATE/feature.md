@@ -2,7 +2,7 @@
 name: Feature
 about: New or changed behavior of the public API, delivered test-first
 title: ''
-labels: feature
+labels: kind:feature
 ---
 
 ## Goal

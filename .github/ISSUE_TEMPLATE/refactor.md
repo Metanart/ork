@@ -2,7 +2,7 @@
 name: Refactoring
 about: A change of structure that keeps the behavior as it is
 title: ''
-labels: refactor
+labels: kind:refactor
 ---
 
 ## Goal

@@ -2,7 +2,7 @@
 name: Epic
 about: A specification of work split into several units of work, each delivered as a sub-issue
 title: 'Epic: '
-labels: epic
+labels: group:epic
 ---
 
 ## Goal
