@@ -1,5 +1,11 @@
 # @metanart/kernel
 
+## 0.1.1
+
+### Patch Changes
+
+- 3872db2: Report a failed context extension with a message that names the context extension and the module, instead of the message of a failed `register` hook. The code, the module id, the cause and the details of the error are unchanged.
+
 ## 0.1.0
 
 ### Minor Changes
