@@ -15,7 +15,7 @@ The web part of a module calls its server part over HTTP in the web and server v
 
 ## Decision
 
-- Contracts of a module (procedures, events, errors) are described with zod in `@metanart/contracts`.
+- Contracts of a module (procedures, events, errors) are described with zod, using the functions of `@metanart/contracts`. Each module keeps its contract with its own code; `@metanart/contracts` holds the contract of no module.
 - `@metanart/api` holds a server-side registry of contract implementations with validation of input and output, and a typed client on top of a `Transport` interface.
 - Transports are separate entry points of `@metanart/api`: in-process, HTTP server, HTTP client, and later Electron IPC for the main and renderer processes.
 
