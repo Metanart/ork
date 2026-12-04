@@ -10,18 +10,18 @@ Each family says how many of its labels an issue carries.
 | ---------- | ---------------------------- | ---------------------------- |
 | `kind:`    | exactly one, none on an epic | the issue template           |
 | `group:`   | none or one                  | the issue template           |
-| `size:`    | exactly one                  | the planner, with its reason |
-| `risk:`    | exactly one                  | the planner, with its reason |
-| `area:`    | one or more                  | the planner, with its reason |
-| `concern:` | none or more                 | the planner, with its reason |
+| `size:`    | exactly one                  | the assessment, with reasons |
+| `risk:`    | exactly one                  | the assessment, with reasons |
+| `area:`    | one or more                  | the assessment, with reasons |
+| `concern:` | none or more                 | the assessment, with reasons |
 
-An epic carries `group:epic` and none of `kind:`, `size:`, `risk:`, `area:` and `concern:`: it is not delivered, its units of work are. The owner may change any of these labels. When the owner disagrees with a label the planner proposes, the planner sets the owner's choice.
+The assessment is made by the `planner` skill for an issue it creates, and by the `estimate-issue` skill for an issue that exists already. An epic carries `group:epic` and none of `kind:`, `size:`, `risk:`, `area:` and `concern:`: it is not delivered, its units of work are. The owner may change any of these labels. When the owner disagrees with a proposed label, the owner's choice is set.
 
 ## Size
 
 - `size:s`: one area, a few files, up to three test scenarios.
 - `size:m`: one or two areas, or up to eight test scenarios.
-- `size:l`: more than that. The planner first considers splitting the work and sets `size:l` only when it cannot be split into units that can each be checked on their own.
+- `size:l`: more than that. The work is first considered for splitting: the `planner` splits it, and `estimate-issue` recommends splitting it with the `planner`. `size:l` is set only when the work cannot be split into units that can each be checked on their own.
 
 ## Risk
 
