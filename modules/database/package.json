@@ -1,0 +1,41 @@
+{
+  "name": "@metanart/database-module",
+  "version": "0.0.0",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Metanart/ork.git",
+    "directory": "modules/database"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@metanart/database": "workspace:*"
+  },
+  "peerDependencies": {
+    "@metanart/kernel": "^0.1.1",
+    "kysely": "^0.29.9"
+  },
+  "devDependencies": {
+    "@metanart/kernel": "workspace:*",
+    "@metanart/tsconfig": "workspace:*",
+    "@types/node": "^26.6.11",
+    "kysely": "^0.29.9"
+  }
+}
