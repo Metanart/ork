@@ -5,6 +5,14 @@
   "changelog": "@changesets/cli/changelog",
   "commit": false,
   "ignore": [],
+  "changedFilePatterns": [
+    "**",
+    "!test/**",
+    "!**/*.test.ts",
+    "!**/*.test-d.ts",
+    "!**/*.test.tsx",
+    "!**/*.stories.tsx"
+  ],
   "fixed": [],
   "linked": [],
   "updateInternalDependencies": "patch",
