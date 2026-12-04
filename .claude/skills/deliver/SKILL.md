@@ -62,9 +62,29 @@ A review reports two kinds of point apart from each other.
 These rules hold for them:
 
 - A review approves only when no blocker and no should-fix finding is open in its report. Nits and notes for the caller never block. A review that approves by this rule ends the fixing, whatever notes for the caller it carries.
-- A note for the caller never affects a verdict, a fix cycle or a budget of review rounds. Never send one to an agent that does the work, in a brief or as a finding. Put it in your report, with the review and the round it came from.
+- A note for the caller never affects a verdict, a fix cycle or a budget of review rounds. Never send one to an agent that does the work, in a brief or as a finding. Put it among the open points of your report (see Open points of a run).
 - A point of a review, whichever kind the review gave it, that can be settled only by work outside the unit of work stops the run as the stops say (see Stops and step 4). The stop does not make a note a finding: the note still affects no verdict, fix cycle or budget, and is sent to no agent that does the work.
 - A review that is run again may be given the findings and notes of its earlier rounds, only so that it can mark repeated points (see Briefing an agent). The mark changes nothing in how you handle a point: a repeated finding is still a finding, and a repeated note is still a note.
+
+## Open points of a run
+
+Everything that is open when a run ends, whatever the outcome, is an open point:
+
+- an open finding of any review, nits included;
+- a note for the caller of any review;
+- a check that was not run: one that the pipeline or the request asks for and that did not run, one that an agent reported it did not run or could not run, or a behavior that an agent reported no test pins;
+- a question for the user: a decision or an answer that belongs to the user, that a stop asked, that an agent left open in its report or that the critique's answer left for the user to judge, and that the user has not settled.
+
+A finding that a later round confirmed as fixed is not open. A point that is reported again, in a later round or by another agent, is one point: list it once, with the agent and the round where it first appeared, and name every other agent and round that reported it. A point that fits two of the kinds, such as a note that a check cannot be run where the agents run, is listed once, in the group where the agent put it. An agent that is not a review puts it in none: its point is a question for the user when the agent says that the user or the owner has to decide it, and a check that was not run otherwise.
+
+Every open point says:
+
+- what it is, quoted from the report of the agent that gave it, or, for a point that no agent gave, stated as the step or the stop that raised it states it;
+- where it is: a file and line, an issue or a command, as the agent gave it; when it gave none, the specification of the unit of work, as its issue or as the file and the line where its part of the specification starts, or the words of the request that name the unit of work when the specification was given as text, or the command concerned when the point is about a command;
+- whom it is for: the caller, or the user when only the user can decide it or answer it;
+- where it came from: the agent and the round, or the run when the agent ran in no round, or the step or the stop that raised it when no agent gave the point.
+
+Add no judgment of your own to a point and drop none because it looks small. The open points go into your report and into the pull request (see step 10.3). Turning an open point into an issue is not part of the delivery.
 
 ## The workspace
 
@@ -167,6 +187,7 @@ Settle the kind of the unit of work first. The request names it, or the specific
        - If none exists, open it from the template of the kind of work.
        - If one exists, open no other: update its description from the template in the same way.
        - Either way, fill every section, remove the HTML comments and, when the work has an issue, close it with the keyword the project's instructions give. Name in the description the condition that failed, when step 10.1 lowered the level, and the verdict and the instruction of the user, when step 1 started the work despite a verdict.
+       - Fill the section of the template for open points with the open points of the run (see Open points of a run), each with its four fields, or with "None" when no point is open.
        - Give the pull request the same delivery level as the issue (replace the higher level on it when step 10.1 lowered it), the labels that step 5 raised, and the labels the project's instructions call for.
        - When the work was a rework, the work is done: remove the label of rework and the label of approval, from the issue and from the pull request, as the project's instructions say.
     4. **The merge.** As the labels allow, and with the command the project's instructions give: the level that lets agents merge is merged once the pull request is open. The level that leaves the merge to the owner is merged only by the owner, or with the same command after the owner added the label of approval to the pull request; before such a merge, read the events of the pull request through the `gh` CLI and check that the label of approval was added after the last push to it. If it was added before the last push, or you cannot tell when, do not merge: remove the label as the project's instructions say, report the removal for the owner, and wait for a new approval. Never use `--admin` or any other bypass of the branch ruleset.
@@ -213,8 +234,8 @@ Return to the user:
 - the kind of the work and the route you took;
 - the profile the policy gave, every raise during the delivery with its reason, the labels you set, and the model and the effort each agent had; when the delivery did not start, what the policy or the labels lack or double;
 - which agents ran, how many times, and why each repeated run was needed;
-- the last verdict of each review, with open findings and nits, and the review rounds used against each budget;
-- the notes for the caller of every review, apart from the findings, quoted, each with the review and the round it came from and marked as repeated where the review marked it;
+- the last verdict of each review, and the review rounds used against each budget; the open findings of the reviews are among the open points, not listed twice;
+- the open points of the run (see Open points of a run), or "None": the findings, the notes for the caller, the checks not run and the questions for the user, in groups apart from each other, each point with its four fields; a note and a finding the review marked as repeated stay marked, with the round where it first appeared;
 - the challenges of the critic and what each led to: a change, or an answer left for the user to judge;
 - the verification commands the code reviewer ran and their outcome;
 - where the record of the run is;

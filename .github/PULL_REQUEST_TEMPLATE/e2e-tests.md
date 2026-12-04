@@ -20,6 +20,10 @@ Closes #
 
 <!-- Issues opened for bugs the new tests revealed. Write "None" otherwise. -->
 
+## Open points
+
+<!-- What is still open after this work: each point with what it is, where it is (a file and line, an issue or a command), whom it is for (the caller or the user) and where it came from (the agent and the round). Write "None" when nothing is open. -->
+
 ## Checklist
 
 - [ ] For every test, a concrete mistake in the implementation that makes it fail was checked

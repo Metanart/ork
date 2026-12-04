@@ -49,7 +49,7 @@ Every new task is done in its own git worktree, on its own branch, and is delive
 
 ## Pull requests
 
-Write the PR description from the PR template of the kind of work. Fill every section and remove the HTML comments. A PR that delivers an issue closes it with `Closes #<number>` in the description.
+Write the PR description from the PR template of the kind of work. Fill every section and remove the HTML comments. The "Open points" section is filled from the report of the delivery, and says "None" when nothing is open. A PR that delivers an issue closes it with `Closes #<number>` in the description.
 
 ## Specifications
 
