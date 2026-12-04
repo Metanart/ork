@@ -1,20 +1,20 @@
 ---
 name: planner
-description: Turns a request into a written specification that can be delivered test-first. Covers an epic split into units of work, a single task, a change to an existing specification, and the assessment of an issue that exists already. Studies the code and the project's documents, asks the user what only the user can decide, and writes the specification. Use when asked to plan, specify or break down an epic, a feature or a task before it is built, or to assess an issue that exists already.
-argument-hint: [task | epic | change | assess] <what to plan, or the issue to assess>
+description: Turns a request into a written specification that can be delivered test-first. Covers an epic split into units of work, a single task, and a change to an existing specification. Studies the code and the project's documents, asks the user what only the user can decide, and writes the specification. Use when asked to plan, specify or break down an epic, a feature or a task before it is built.
+argument-hint: [task | epic | change] <what to plan>
 ---
 
-Write the specification for work that is not built yet: an epic split into units of work, a single task, or a change to a specification that already exists. Or assess an issue that exists already: propose the labels that describe its task, without rewriting its specification. The specification is what gets delivered later by agents who see nothing but it, so it has to be complete enough for one of them to write the tests from it alone. Do not write code or tests, and do not start the delivery: the user approves the specification first.
+Write the specification for work that is not built yet: an epic split into units of work, a single task, or a change to a specification that already exists. The specification is what gets delivered later by agents who see nothing but it, so it has to be complete enough for one of them to write the tests from it alone. Do not write code or tests, and do not start the delivery: the user approves the specification first.
 
 ## Inputs
 
 Arguments: $ARGUMENTS
 
-The arguments say what to plan: a request, an idea, or a file or an issue that describes one. When they ask to assess an issue that exists already, the run is an assessment: go to the Assessment section and skip the process below. If they are empty, take it from the conversation. If it is unclear what is wanted, ask the user before reading any code.
+The arguments say what to plan: a request, an idea, or a file or an issue that describes one. Assessing an issue that exists already is not planning: the `estimate-issue` skill does it. If they are empty, take it from the conversation. If it is unclear what is wanted, ask the user before reading any code.
 
 ## Scale
 
-Unless the run is an assessment, settle the scale before anything else, and tell the user which one it is and why. If the arguments name it, use that one. An assessment has no scale: it writes no specification.
+Settle the scale before anything else, and tell the user which one it is and why. If the arguments name it, use that one.
 
 - **Task.** One unit of work. Nothing to split and nothing to order. Ask only what blocks writing the scenarios, and keep the document short.
 - **Epic.** Several units of work. The full process and the full contents below.
@@ -34,18 +34,7 @@ The scale follows the work, not the request. If a task turns out to need more th
 
 3. **Settle the shape.** Where more than one approach is reasonable, lay the options out for the user with their trade-offs and your recommendation. The user decides; record the decision and its reason in the specification. A decision that will outlive this specification belongs in a decision record: point it out to the user.
 4. **Write the specification** where the project keeps its specifications, in the format the existing ones use. If there are none, ask the user where it goes. When the project keeps its specifications in an issue tracker, write the draft from its issue templates but do not create the issues yet.
-5. **Check it** against the two sections below, then show the user the result. The specification is a draft until the user approves it. In an issue tracker, create the issues once it is approved: an epic and one linked issue per unit of work, each from the template of its kind, in the way the project's instructions describe. When the project's instructions define labels for how a unit of work is delivered, propose one for each unit in the draft with its reason in one line, and set it when you create the issue. When the project's instructions point to a delivery policy that defines labels describing the task, read the policy, propose those labels in the draft for every unit of work, each with its reason in one line, and set them when you create the issue. Do not set them on an epic when the policy says so. When the policy says that a size is too large for one unit of work, split the work before you accept that size. When the user disagrees with a proposed label, set the user's choice. Never set a label that stands for the user's approval.
-
-## Assessment
-
-The task may be an issue that exists already: one written by hand, or one created before the policy. It is an assessment when the arguments ask to assess it. It is also one when you change a specification whose issue lacks the labels that the project's delivery policy defines to describe the task; then do it besides the change: the change follows the process above, the assessment follows the steps below.
-
-An assessment does not rewrite the specification: leave the body of the issue as it is. The assessment itself runs none of the steps of the process above.
-
-1. Read the issue with its comments, and the delivery policy the project's instructions point to.
-2. Propose the labels the policy defines to describe the task, each with its reason in one line. A family that allows exactly one label and that the issue carries more than once counts as not assessed: propose the one label that holds.
-3. Show the user the proposal and set the labels only after the user agrees. When the user disagrees with a proposed label, set the user's choice. Never set a label that stands for the user's approval. Remove one only where the delivery policy says that the change you make removes it; otherwise leave it.
-4. Follow the project's rule for a change to an issue: leave a comment on the issue that says which labels were set and why.
+5. **Check it** against the two sections below, then show the user the result. The specification is a draft until the user approves it. In an issue tracker, create the issues once it is approved: an epic and one linked issue per unit of work, each from the template of its kind, in the way the project's instructions describe. When the project's instructions define labels for how a unit of work is delivered, propose one for each unit in the draft with its reason in one line, and set it when you create the issue. When the project's instructions point to a delivery policy that defines labels describing the task, read the policy, propose those labels in the draft for every unit of work, each with its reason in one line, and set them when you create the issue. Do not set them on an epic when the policy says so. When the policy says that a size is too large for one unit of work, split the work before you accept that size. When the user disagrees with a proposed label, set the user's choice. Never set a label that stands for the user's approval. When you change a specification whose issue lacks those labels, tell the user and point to the `estimate-issue` skill.
 
 ## What a specification contains
 
@@ -79,13 +68,11 @@ A task has the same contents at a smaller size: one unit of work with its goal, 
 
 - Do not decide for the user. An assumption you had to make is listed as an assumption, not written in as a fact.
 - Ground what you say about the current code in what you read, and say where it is when the reader may want to check.
-- Write only the specification: the document or the issues. In an assessment, change only the labels of the issue and leave a comment. Do not change code, tests or configuration.
+- Write only the specification: the document or the issues. Do not change code, tests or configuration.
 - When you change an existing specification, say what changes and why, keep the rest as it is, and point out the units already delivered that the change affects.
 - Do not start the delivery and do not call for it. The `architecture-reviewer` and `critic` agents can assess the draft; run them only when the user asks.
 
 ## Result
-
-After an assessment, tell the user the issue, the labels proposed with their reasons, whether they were set, and the questions still open. Do not report a draft.
 
 When the draft is ready, tell the user:
 
