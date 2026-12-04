@@ -41,4 +41,4 @@ Return:
 - the extent;
 - why the tests did not catch it;
 - the task for delivery: the failing scenarios and the completion criteria;
-- questions that have to be answered before the fix.
+- questions for the user that have to be answered before the fix, under a heading of their own. If there is none, say so.

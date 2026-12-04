@@ -93,5 +93,6 @@ Return:
 - what you looked at: the stories, the sizes, the screenshots you took;
 - the decisions about the user's experience you made yourself, each with its reason;
 - the gaps you found in the design system;
+- questions for the user, under a heading of their own: every point where the specification is silent, wrong or in conflict with itself or with the code about what the interface has to do, or where a choice belongs to the user, when the answer could change what the unit of work delivers. If there is none, say so;
 - the verification commands you ran and the outcome of each;
 - anything you left unfinished.

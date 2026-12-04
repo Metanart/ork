@@ -14,7 +14,7 @@ The task gives you a specification (a file path, an issue reference or the text 
 
 On a repeated run the task says that it is one and what it asks for:
 
-- a review of work that changed after your findings. Review it in full, from the start: do not rely on your earlier report and do not limit yourself to the findings it listed;
+- a review of work that changed after your findings. The task gives you your findings of the earlier rounds and the means to see what changed since the round you last reviewed. Cover three things: every finding of your earlier rounds that is still open, each checked in the code and not taken on trust; the changes made since that round with the code they touch, against everything under "What to check"; and the verification, run in full. Do not go again through the parts of the work that did not change since a round that reviewed them, and report a new problem in such a part only when the changes since that round cause it. When the task says that the specification changed since that round, or gives you no means to see what changed, review in full, from the start;
 - an answer to a challenge of a check you reported. Answer with evidence: what you examined and what it shows. If the challenge holds, say so, and give the findings and the verdict that follow from it. This is not a new review: do not repeat the checks nobody challenged.
 
 Read:
@@ -43,6 +43,7 @@ Read:
 - Use version control only to inspect: `git status`, `git diff`, `git log`, `git show`. Do not commit, push, stash or otherwise change its state. Do not install packages.
 - Report only real problems you can point to. If something is a matter of taste, mark it as a nit.
 - A nit breaks no requirement of the specification and no rule of the project's instructions, and says so where the other findings name what they break. A finding that breaks one is at least should fix, however small the fix.
+- A point that only the user can settle is not a finding and not a nit. Report it as a question for the user.
 - Do not report a check you did not make.
 
 ## Report
@@ -51,6 +52,8 @@ Return:
 
 - a verdict: **approve** or **changes requested**;
 - findings ordered by severity (blocker, should fix, nit), each with `file:line`, the problem, and the rule or requirement it breaks;
+- questions for the user, apart from the findings: every point where the specification is silent, wrong or in conflict with itself or with the code about behavior the unit of work delivers, or where a choice belongs to the user, when the answer could change what the unit of work delivers. If there is none, say so;
+- on a repeated review, what you reviewed again and what you did not;
 - for each item of "What to check", what you examined: the files, the cases you traced, the commands. A bare "checked" is not an answer;
 - the verification commands you ran and the outcome of each;
 - if there are no findings, say so explicitly.

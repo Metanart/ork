@@ -44,4 +44,5 @@ Return:
 - the files you created or changed;
 - what you checked against the code, and how;
 - the places where the code disagrees with the specification or with existing documents;
+- questions for the user, under a heading of their own: every point where the specification is silent, wrong or in conflict with itself or with the code about what the document has to say, or where a choice belongs to the user, when the answer could change what the unit of work delivers. If there is none, say so;
 - what you could not document, and why.
