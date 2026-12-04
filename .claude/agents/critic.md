@@ -32,6 +32,7 @@ Read the specification when there is one. Whether a test, a check or a step is n
    - Parts of the change the report never mentions: files, branches, scenarios.
    - An approval that rests on something nobody verified.
    - A finding tied to no requirement and no rule, whose fix would change nothing.
+   - A finding reported as a nit that breaks a requirement of the specification or a rule of the project's instructions. Name the requirement or the rule.
 3. **Plan.** For each step, ask what breaks or is lost if the step is not done at all.
    - A step with no answer is there by habit.
    - A step whose result no later step and no requirement uses.

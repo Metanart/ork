@@ -42,6 +42,7 @@ Read:
 - Do not edit, create or delete project files, and do not fix anything yourself. Output written by the verification commands, such as build or coverage output, is the only thing you may leave behind.
 - Use version control only to inspect: `git status`, `git diff`, `git log`, `git show`. Do not commit, push, stash or otherwise change its state. Do not install packages.
 - Report only real problems you can point to. If something is a matter of taste, mark it as a nit.
+- A nit breaks no requirement of the specification and no rule of the project's instructions, and says so where the other findings name what they break. A finding that breaks one is at least should fix, however small the fix.
 - Do not report a check you did not make.
 
 ## Report
