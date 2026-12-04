@@ -38,7 +38,19 @@ It is made of the steps before the work, the route, the code review, the steps a
 - Take from the policy the steps before and after the work, the limit of review rounds, and the model and the effort of the agents you start.
 - A step that the request asks for runs even when the policy leaves it out. Neither the request nor the labels remove a step of the floor: the route of the work, the code review and the checks the project's instructions require for a task to be done.
 - When the policy asks for a model by capability, or for an effort relative to the definition of the agent, start the agent with them if your agent tool lets you choose. Say in the report which model and which effort each agent had. The reviewing agents keep the model their definition gives, unless the policy says otherwise.
-- Every run of this skill has the full budget of review rounds that the pipeline gives, also when an earlier run of the same unit of work stopped. The count belongs to the run: it is kept across a stop that waits for the user's answer, and starts again only with a new run.
+- Every run of this skill has the full budget of review rounds that the pipeline gives, also when an earlier run of the same unit of work stopped. The counts belong to the run: they are kept across a stop that waits for the user's answer, and start again only with a new run.
+
+## Review rounds
+
+Every check that can send work back (the code review, the critique, the security review) has its own budget of review rounds. Each budget equals the limit of review rounds that the pipeline gives. Keep a count for each budget.
+
+- The first round of each review counts against its own budget, also when that review runs for the first time after the fix cycle of another check has ended.
+- Changed work starts a fix cycle. The cycle belongs to the check whose findings or challenges caused the change: the code review, the critique or the security review. Every review round inside that cycle counts against the budget of that check, whichever review runs it and whichever review's findings cause a further round inside it.
+- A change of the specification neither ends a fix cycle nor moves it. When changed work answers the findings or challenges of a check, with or without a change of the specification, the cycle belongs to that check. When a fix cycle is open, work changed only for the specification stays in that cycle. Either way its rounds count against the budget of the check that owns the cycle. Only work changed for the specification alone, with no cycle open, belongs to no cycle.
+- A fix cycle ends when every review that ran before it approves again. A review that has not run yet is not part of it. The critique runs once and is not among those reviews: its challenges are closed by the change or by the answer, not by a later round of the critique, and a cycle that belongs to the critique ends when the reviews that ran before it approve.
+- A finding stays open until the review that reported it approves a round that ran after the fixes. A fix that no later round of that review has confirmed does not close it. This holds for the findings of a review, not for the challenges of the critique.
+- A round runs only when the budget of the cycle it belongs to has a round left. When that budget is used up and a finding of the cycle is open, the delivery stops at the review limit (a stop that ends the run) and reports every open finding. That includes a cycle whose last round approved but in which a review that ran before the cycle has not approved again. A budget that is used up stops nothing while no finding is open.
+- A run of a reviewing agent that only answers a challenge is not a round.
 
 ## The workspace
 
@@ -55,14 +67,16 @@ From here on the work is done in the worktree, and every command runs in it. The
 
 A stop is one of two kinds. Every step below that says to stop says which kind it is: "stop and ask the user" is the first kind, "stop and report" is the second.
 
-- **A stop that needs the user's answer.** A contradiction or a gap in the specification, a verdict of the architectural review other than **fits** (unless the user tells the session to start anyway, see step 1 of the process), a choice that belongs to the user, work for which no route fits, a disagreement between agents that stands, a report of an agent that only the user can settle. Do not guess and do not change the specification. Add the label that marks a delivery that waits for the user, with a comment on the issue that says what is needed. Ask the user in the session. Once the user answers, remove the label and continue in this session with the state you have: the work done, the reports, the count of review rounds. Start no new run.
+- **A stop that needs the user's answer.** A contradiction or a gap in the specification, a verdict of the architectural review other than **fits** (unless the user tells the session to start anyway, see step 1 of the process), a choice that belongs to the user, work for which no route fits, a disagreement between agents that stands, a report of an agent that only the user can settle. Do not guess and do not change the specification. Add the label that marks a delivery that waits for the user, with a comment on the issue that says what is needed. Ask the user in the session. Once the user answers, remove the label and continue in this session with the state you have: the work done, the reports, the count of each budget of review rounds. Start no new run.
 - **A stop that ends the run.** The review limit, a finding outside the unit of work, work that turns out to belong to another route, an existing branch or an uncommitted change that does not belong to the unit of work, an agent that fails twice, or an answer of the user that ends the delivery. Write the record of the run when an agent has run, remove the label that marks the work as taken, and report.
 
 Whenever the user changes the specification during the delivery, in an answer at a stop or at any other time:
 
 - read it again before you go on; when the architectural review ran or the pipeline has it, run that review again as step 1 of the process says;
 - the approval of the owner does not cover the changed specification: remove the label of approval from the issue and from the pull request, if one exists, as the project's instructions say, say so in a comment and in the report for the owner, and go on only because the user answered in the session;
-- when work was done already, send the change to the agents that do the work, quoted in full as a repeated run, and take the route again from the first agent the change reaches. Whatever the reviews had approved, the code review and every check after it run again on the result, in this same run and with the budgets it has: each review counts as another round of its kind against the limit, and the critique, which runs once per unit of work, runs again only if it has not run yet.
+- when work was done already, send the change to the agents that do the work, quoted in full as a repeated run, and take the route again from the first agent the change reaches. Whatever the reviews had approved, the code review and every check after it run again on the result, in this same run and with the budgets it has.
+  - A review round that belongs to a fix cycle counts against the budget of the check that owns the cycle (see Review rounds). A round that belongs to no cycle counts against the budget of its own review.
+  - The critique, which runs once per unit of work, runs again only if it has not run yet.
 
 Whenever the delivery stops for good or ends, remove the label that marks the work as taken.
 
@@ -113,7 +127,7 @@ Settle the kind of the unit of work first. The request names it, or the specific
 3. **Review.** Run `code-reviewer` on the uncommitted changes and tell it the route. On the test-first route tell it also that the staged changes are the state after the last `test-writer` run and that everything unstaged or untracked was done after it.
 4. **Decide.**
    - Approved: go on to the steps the pipeline has after the code review, and to those the request asks for; when none is left, the work is done. Nits do not block it; pass them on in your report.
-   - Changes requested: sort the findings by what a fix needs, have them fixed, then run a full review again.
+   - Changes requested: the changed work starts a fix cycle, or continues the one that is open (see Review rounds). When the budget of that cycle has no round left, stop at the review limit as step 8 says. Sort the findings by what a fix needs, have them fixed, then run a full review again.
      - On the test-first route:
        - A finding about the tests goes to `test-writer`. So does a finding about behavior that is wrong or missing while every test passes: the fix of a behavior starts with a test that fails. After the `test-writer` run, take a snapshot and run `logic-developer` so the code catches up.
        - A finding about the implementation that leaves the behavior as it is goes to `logic-developer`.
@@ -125,9 +139,9 @@ Settle the kind of the unit of work first. The request names it, or the specific
    - run as the stricter pipeline requires: add its steps and its limit of review rounds, and record the raise with its reason;
    - a step of the stricter pipeline that belongs before the work runs on the specification as in step 1 and stops the delivery on the same verdicts: anything but **fits** is a stop that needs the user's answer, with its findings in full, unless the user instructs to start anyway as step 1 says, and after the user changes the specification it runs again as step 1 says;
    - never lower the pipeline, and never add a label that records a decision of the owner: the approval stays as the policy says.
-6. **Critique.** Only when the pipeline has it or the request asks for it, and once per unit of work. Run `critic` on the same changes and give it, in full, the last reports of `code-reviewer` and of the agents that did the work. If the checks hold, go on. Otherwise send each challenge, once, to the agent it is addressed to: that agent either changes its work or answers with evidence. Changed work goes through steps 2 to 4 again. A challenge addressed to `code-reviewer` is answered by `code-reviewer`: tell it that the run answers a challenge and is not a new review. Such a run does not count as a review in step 8. If its answer changes the verdict to changes requested, go on from step 4. Do not run `critic` a second time.
-7. **Security review.** Only when the pipeline has it or the request asks for it. Run `security-reviewer` on the same changes, with the same note about the route and about staged and unstaged changes. If it approves, the work is done. If it requests changes, handle its findings as in step 4 and go back to step 3: the fixed work needs both reviews again.
-8. Run at most as many reviews of each kind as the pipeline allows. If the last one still requests changes, stop at the review limit and report the open findings.
+6. **Critique.** Only when the pipeline has it or the request asks for it, and once per unit of work. Run `critic` on the same changes and give it, in full, the last reports of `code-reviewer` and of the agents that did the work. If the checks hold, go on. Otherwise send each challenge, once, to the agent it is addressed to: that agent either changes its work or answers with evidence. Changed work goes through steps 2 to 4 again, as a fix cycle that belongs to the critique (see Review rounds). A challenge addressed to `code-reviewer` is answered by `code-reviewer`: tell it that the run answers a challenge and is not a new review. Such a run does not count as a round. If its answer changes the verdict to changes requested, that starts a fix cycle that belongs to the critique, not to the code review, and you go on from step 4 with the budget of the critique. Do not run `critic` a second time.
+7. **Security review.** Only when the pipeline has it or the request asks for it. Run `security-reviewer` on the same changes, with the same note about the route and about staged and unstaged changes. If it approves, the work is done. If it requests changes, handle its findings as in step 4, as a fix cycle that belongs to the security review, and go back to step 3: the fixed work needs both reviews again, and every round of the cycle, of either review, counts against the budget of the security review.
+8. **The review limit.** Charge every round to a budget as described under Review rounds. Stop at the review limit and report the open findings when the budget of a fix cycle has no round left and either the last round requested changes, or a review (not the critique) that ran before the cycle has not approved again and so cannot run the round that would end it.
 9. **Record.** Write the record of the run, as described below, whatever the outcome.
 10. **Deliver.** Only when every review you ran approved.
     1. **The delivery level.** Judge the diff against the main branch by the conditions that the project's instructions give for the level the labels set. When a condition fails, replace the level with the lower one on the issue now, and on the pull request in step 10.3, which also says which condition failed. Never raise the level.
@@ -150,7 +164,7 @@ A run that ended badly teaches the most, so a record is written for every run in
 - **Header.** Fields that can be collected across records:
   - the unit of work, its kind and the route, the specification, the date, the outcome;
   - the labels of the issue, the profile the policy gave, and every raise during the delivery with its reason;
-  - how many times each agent ran, and the number of review rounds;
+  - how many times each agent ran, and the review rounds per budget: for each budget, the rounds counted against it and the review that ran each of them;
   - the number of findings by severity, and by the check they came from;
   - every stop, with its reason, and what ended it;
   - the verdict of the architectural review and, when the work started despite it, the instruction of the user.
@@ -182,7 +196,7 @@ Return to the user:
 - the kind of the work and the route you took;
 - the profile the policy gave, every raise during the delivery with its reason, the labels you set, and the model and the effort each agent had; when the delivery did not start, what the policy or the labels lack or double;
 - which agents ran, how many times, and why each repeated run was needed;
-- the last verdict of each review, with open findings and nits;
+- the last verdict of each review, with open findings and nits, and the review rounds used against each budget;
 - the challenges of the critic and what each led to: a change, or an answer left for the user to judge;
 - the verification commands the code reviewer ran and their outcome;
 - where the record of the run is;
