@@ -43,6 +43,15 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
+      - name: Changeset
+        if: >-
+          github.event_name == 'pull_request' &&
+          (github.event.pull_request.head.repo.full_name != github.repository || github.head_ref != 'changeset-release/main') &&
+          github.event.pull_request.user.login != 'dependabot[bot]'
+        run: pnpm exec changeset status --since="$BASE_SHA"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+
       - name: Format check
         run: pnpm run format:check
 
