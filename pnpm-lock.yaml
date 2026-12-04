@@ -75,13 +75,19 @@ importers:
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0
-      kysely:
-        specifier: ^0.29.9
-        version: 0.29.9
     devDependencies:
+      '@metanart/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
       '@types/better-sqlite3':
         specifier: ^9.6.0
         version: 9.6.0
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      kysely:
+        specifier: ^0.29.9
+        version: 0.29.9
 
   packages/design-system:
     devDependencies:
