@@ -1,6 +1,6 @@
 # 0008. A module owns its tables and migrations
 
-- Status: accepted
+- Status: accepted, partly superseded by [0021](0021-modules-share-one-database.md)
 - Date: 2026-12-02
 
 ## Context

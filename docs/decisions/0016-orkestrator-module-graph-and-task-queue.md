@@ -1,6 +1,6 @@
 # 0016. An orkestrator module relates the records of modules and runs their background tasks
 
-- Status: accepted
+- Status: superseded by [0021](0021-modules-share-one-database.md)
 - Date: 2026-12-03
 
 ## Context
