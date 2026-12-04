@@ -1,6 +1,6 @@
 # 0019. Modules reach the database through a database module
 
-- Status: accepted
+- Status: superseded by [0021](0021-modules-share-one-database.md)
 - Date: 2026-12-03
 
 ## Context

@@ -1,6 +1,6 @@
 # 0021. Modules share one database and relate their records through a graph
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-04
 - Supersedes: [0016](0016-orkestrator-module-graph-and-task-queue.md), [0019](0019-database-module.md)
 - Partly supersedes: [0002](0002-modular-monolith-first.md), [0008](0008-module-owns-its-tables.md)

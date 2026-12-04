@@ -1,6 +1,6 @@
 # 0002. A modular monolith first, modules extractable into services later
 
-- Status: accepted
+- Status: accepted, partly superseded by [0021](0021-modules-share-one-database.md)
 - Date: 2026-12-02
 
 ## Context
