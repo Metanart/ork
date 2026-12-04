@@ -1,6 +1,6 @@
 # 0023. The delivery manager is a skill that also runs the workspace of the delivery
 
-- Status: accepted
+- Status: accepted, partly superseded by [0024](0024-delivery-removes-a-stale-approval.md)
 - Date: 2026-12-04
 
 ## Context
