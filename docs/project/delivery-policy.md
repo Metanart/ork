@@ -95,7 +95,7 @@ An issue that lacks a label of a required family (`kind:`, `size:`, `risk:` or `
 
 ## Raising during the delivery
 
-After the work, the diff is compared with the labels. When it touches an area the labels do not name, or calls for a stricter size, risk or concern, the delivery runs as the stricter labels require and the report names the labels that have to change. The caller changes them.
+After the work, the diff is compared with the labels. When it touches an area the labels do not name, or calls for a stricter size, risk or concern, the delivery runs as the stricter labels require. The delivery sets the stricter labels itself, on the issue and on the pull request, with a comment on the issue that gives the reason.
 
 ## Approval
 

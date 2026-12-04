@@ -37,6 +37,7 @@ Every unit of work has one kind. The kind sets its issue template in `.github/IS
 
 Every new task is done in its own git worktree, on its own branch, and is delivered as its own pull request. This holds for every agent.
 
+- A unit of work is delivered with the `deliver` skill, in a session of its own.
 - Before the first change, create a worktree under `.claude/worktrees/` with a new branch from the current `origin/main`. The branch is named by the kind of work.
 - Change files only inside that worktree. Do not change the main checkout or the worktree of another task, and do not add the task to a branch or a pull request that exists for other work.
 - A new worktree has no installed dependencies. Install them before the first commit: the git hooks need them.
