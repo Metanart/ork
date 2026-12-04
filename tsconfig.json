@@ -3,6 +3,7 @@
   "references": [
     { "path": "./packages/database/tsconfig.build.json" },
     { "path": "./packages/kernel/tsconfig.build.json" },
-    { "path": "./packages/browser-testing/tsconfig.build.json" }
+    { "path": "./packages/browser-testing/tsconfig.build.json" },
+    { "path": "./modules/database/tsconfig.build.json" }
   ]
 }
