@@ -1,4 +1,4 @@
-# 0021. The delivery manager does not deliver without a delivery policy
+# 0022. The delivery manager does not deliver without a delivery policy
 
 - Status: accepted
 - Date: 2026-12-04
