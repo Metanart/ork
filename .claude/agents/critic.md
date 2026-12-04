@@ -53,5 +53,6 @@ Return:
 
 - a verdict: **holds** or **challenged**;
 - the challenges, the weightiest first, each with what it concerns (`file:line` or the part of the report or plan), what is doubtful, the evidence, the agent or author who has to answer, and what would settle it;
+- questions for the user, apart from the challenges: every point where the specification is silent, wrong or in conflict with itself or with the code about behavior the unit of work delivers, or where a choice belongs to the user, when the answer could change what the unit of work delivers. If there is none, say so;
 - what you examined and what you did not;
 - if there are no challenges, say so explicitly.

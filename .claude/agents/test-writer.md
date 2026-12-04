@@ -50,5 +50,6 @@ Return:
 - the tests you wrote, grouped by the scenarios of the specification, each with its failure reason and the mistake in an implementation it would catch;
 - the stub and contract files you created or changed;
 - scenarios you could not test or that contradict the specification or the project's instructions, with the reason;
+- questions for the user, under a heading of their own: every point where the specification is silent, wrong or in conflict with itself or with the code about behavior the unit of work delivers, or where a choice belongs to the user, when the answer could change what the unit of work delivers. Include every case you wrote no test for because the specification does not settle it. If there is none, say so;
 - the tests that passed without a red phase, compile-time or behavior, each with the reason;
 - the exact commands you ran and their outcome.

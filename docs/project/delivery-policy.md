@@ -66,8 +66,8 @@ A profile is the set of steps above the floor.
 | Profile    | Before the work     | After the code review | Review rounds | Model of the agents that do the work | Effort of the agents that do the work | Effort of the reviewing agents |
 | ---------- | ------------------- | --------------------- | ------------- | ------------------------------------ | ------------------------------------- | ------------------------------ |
 | `light`    | —                   | —                     | 2             | a faster one than the agent defines  | lower than the agent defines          | as the agent defines           |
-| `standard` | —                   | critique              | 3             | as the agent defines                 | as the agent defines                  | as the agent defines           |
-| `full`     | architecture review | critique              | 3             | the most capable                     | higher than the agent defines         | higher than the agent defines  |
+| `standard` | —                   | critique              | 2             | as the agent defines                 | as the agent defines                  | as the agent defines           |
+| `full`     | architecture review | critique              | 2             | the most capable                     | higher than the agent defines         | higher than the agent defines  |
 
 The agents that do the work are `test-writer`, `logic-developer`, `ui-developer`, `docs-writer`, `infra-developer` and `bug-investigator`. The reviewing agents are `code-reviewer`, `critic`, `security-reviewer` and `architecture-reviewer`. Where an agent already has the highest or the lowest level, it keeps it.
 

@@ -47,4 +47,5 @@ Return:
 - what you could not verify, and how the caller can check it;
 - the dependencies you added, upgraded or removed, each with its reason;
 - the steps left for the caller outside the working tree;
+- questions for the user, under a heading of their own: every point where the specification is silent, wrong or in conflict with itself or with the project as it is about what the change has to do, or where a choice belongs to the user, when the answer could change what the unit of work delivers. Include every choice you made yourself because the specification does not settle it. If there is none, say so;
 - anything you left unfinished.

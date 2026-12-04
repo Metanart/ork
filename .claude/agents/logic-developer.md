@@ -48,4 +48,5 @@ Return:
 - the tests you moved, renamed or updated to follow restructured code, each with what changed in it;
 - the verification commands you ran and the outcome of each;
 - the findings you did not fix because they need a test first;
+- questions for the user, under a heading of their own: every point where the specification is silent, wrong or in conflict with itself or with the code about behavior the unit of work delivers, or where a choice belongs to the user, when the answer could change what the unit of work delivers. Include every behavior you chose yourself because neither the specification nor a test settles it. If there is none, say so;
 - any test you believe is wrong, with the reason, and anything you left unfinished.
