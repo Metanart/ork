@@ -49,8 +49,22 @@ Every check that can send work back (the code review, the critique, the security
 - A change of the specification neither ends a fix cycle nor moves it. When changed work answers the findings or challenges of a check, with or without a change of the specification, the cycle belongs to that check. When a fix cycle is open, work changed only for the specification stays in that cycle. Either way its rounds count against the budget of the check that owns the cycle. Only work changed for the specification alone, with no cycle open, belongs to no cycle.
 - A fix cycle ends when every review that ran before it approves again. A review that has not run yet is not part of it. The critique runs once and is not among those reviews: its challenges are closed by the change or by the answer, not by a later round of the critique, and a cycle that belongs to the critique ends when the reviews that ran before it approve.
 - A finding stays open until the review that reported it approves a round that ran after the fixes. A fix that no later round of that review has confirmed does not close it. This holds for the findings of a review, not for the challenges of the critique.
-- A round runs only when the budget of the cycle it belongs to has a round left. When that budget is used up and a finding of the cycle is open, the delivery stops at the review limit (a stop that ends the run) and reports every open finding. That includes a cycle whose last round approved but in which a review that ran before the cycle has not approved again. A budget that is used up stops nothing while no finding is open.
+- A round runs only when the budget of the cycle it belongs to has a round left. When that budget is used up and a blocker or a should-fix finding of the cycle is open, the delivery stops at the review limit (a stop that ends the run) and reports every open finding, nits included. That includes a cycle whose last round approved but in which a review that ran before the cycle has not approved again. A budget that is used up stops nothing while no blocker and no should-fix finding is open: an open nit does not stop it.
 - A run of a reviewing agent that only answers a challenge is not a round.
+
+## Findings and notes for the caller
+
+A review reports two kinds of point apart from each other.
+
+- A finding is a problem in the work of the unit that the agents doing the work can fix inside the unit of work. It has a severity: blocker, should fix or nit.
+- A note for the caller is a point those agents cannot act on: a label, the specification being wrong, silent or in conflict with the code, a decision that belongs to the user, or a check that cannot be run where the agents run.
+
+These rules hold for them:
+
+- A review approves only when no blocker and no should-fix finding is open in its report. Nits and notes for the caller never block. A review that approves by this rule ends the fixing, whatever notes for the caller it carries.
+- A note for the caller never affects a verdict, a fix cycle or a budget of review rounds. Never send one to an agent that does the work, in a brief or as a finding. Put it in your report, with the review and the round it came from.
+- A point of a review, whichever kind the review gave it, that can be settled only by work outside the unit of work stops the run as the stops say (see Stops and step 4). The stop does not make a note a finding: the note still affects no verdict, fix cycle or budget, and is sent to no agent that does the work.
+- A review that is run again may be given the findings and notes of its earlier rounds, only so that it can mark repeated points (see Briefing an agent). The mark changes nothing in how you handle a point: a repeated finding is still a finding, and a repeated note is still a note.
 
 ## The workspace
 
@@ -68,7 +82,7 @@ From here on the work is done in the worktree, and every command runs in it. The
 A stop is one of two kinds. Every step below that says to stop says which kind it is: "stop and ask the user" is the first kind, "stop and report" is the second.
 
 - **A stop that needs the user's answer.** A contradiction or a gap in the specification, a verdict of the architectural review other than **fits** (unless the user tells the session to start anyway, see step 1 of the process), a choice that belongs to the user, work for which no route fits, a disagreement between agents that stands, a report of an agent that only the user can settle. Do not guess and do not change the specification. Add the label that marks a delivery that waits for the user, with a comment on the issue that says what is needed. Ask the user in the session. Once the user answers, remove the label and continue in this session with the state you have: the work done, the reports, the count of each budget of review rounds. Start no new run.
-- **A stop that ends the run.** The review limit, a finding outside the unit of work, work that turns out to belong to another route, an existing branch or an uncommitted change that does not belong to the unit of work, an agent that fails twice, or an answer of the user that ends the delivery. Write the record of the run when an agent has run, remove the label that marks the work as taken, and report.
+- **A stop that ends the run.** The review limit, a point of a review (a finding or a note) that needs work outside the unit of work, work that turns out to belong to another route, an existing branch or an uncommitted change that does not belong to the unit of work, an agent that fails twice, or an answer of the user that ends the delivery. Write the record of the run when an agent has run, remove the label that marks the work as taken, and report.
 
 Whenever the user changes the specification during the delivery, in an answer at a stop or at any other time:
 
@@ -87,7 +101,10 @@ An agent knows only what you write to it. Every task you give states:
 - the worktree: its absolute path, and that the agent works and runs every command there and changes no file outside it, whatever its own working directory is;
 - the specification, as the same path or text you received, never your retelling of it;
 - the unit of work;
-- on a repeated run, that it is a repeated run, and what has to change and why: the findings or the objection, quoted in full with their file and line.
+- on a repeated run, that it is a repeated run, and what has to change and why: the findings or the objection, quoted in full with their file and line;
+- on a repeated review, the findings and the notes for the caller that this review reported in the earlier rounds of the unit of work, quoted in full with the round of each, and that they are given only so that it can mark repeated points. The review is still done in full, from the start.
+
+A brief to an agent that does the work holds no note for the caller.
 
 Do not tell an agent how to solve its task, and do not pass on your own opinion of the code or of another agent's work.
 
@@ -126,14 +143,14 @@ Settle the kind of the unit of work first. The request names it, or the specific
    - **Infrastructure.** Run `infra-developer`. If it reports that the work needs logic, stop and report it (a stop that ends the run): that part is test-first work.
 3. **Review.** Run `code-reviewer` on the uncommitted changes and tell it the route. On the test-first route tell it also that the staged changes are the state after the last `test-writer` run and that everything unstaged or untracked was done after it.
 4. **Decide.**
-   - Approved: go on to the steps the pipeline has after the code review, and to those the request asks for; when none is left, the work is done. Nits do not block it; pass them on in your report.
-   - Changes requested: the changed work starts a fix cycle, or continues the one that is open (see Review rounds). When the budget of that cycle has no round left, stop at the review limit as step 8 says. Sort the findings by what a fix needs, have them fixed, then run a full review again.
+   - Approved, by the rule under Findings and notes for the caller: go on to the steps the pipeline has after the code review, and to those the request asks for; when none is left, the work is done. Nits and notes for the caller do not block it; pass them on in your report.
+   - Changes requested: the changed work starts a fix cycle, or continues the one that is open (see Review rounds). When the budget of that cycle has no round left, stop at the review limit as step 8 says. Sort the findings, without the notes for the caller, by what a fix needs, have them fixed, then run a full review again.
      - On the test-first route:
        - A finding about the tests goes to `test-writer`. So does a finding about behavior that is wrong or missing while every test passes: the fix of a behavior starts with a test that fails. After the `test-writer` run, take a snapshot and run `logic-developer` so the code catches up.
        - A finding about the implementation that leaves the behavior as it is goes to `logic-developer`.
        - If `logic-developer` reports a finding it did not fix because the fix needs a test first, send that finding to `test-writer`, take a snapshot and run `logic-developer` again.
-     - On the interface route a finding goes to `ui-developer`, and so does a finding about behavior of the interface that is wrong or missing: that behavior is part of the unit of work. A finding that needs a change outside the interface, such as a business rule or access to data, is outside the unit of work: stop and report it (a stop that ends the run).
-     - On the tests only, restructure, documentation and infrastructure routes a finding goes to the agent that did the work. These routes keep the behavior of the code as it is, so a finding that asks for a change of behavior is outside such a unit of work: stop and report it (a stop that ends the run).
+     - On the interface route a finding goes to `ui-developer`, and so does a finding about behavior of the interface that is wrong or missing: that behavior is part of the unit of work. A point of a review, a finding or a note, that needs a change outside the interface, such as a business rule or access to data, is outside the unit of work: stop and report it (a stop that ends the run).
+     - On the tests only, restructure, documentation and infrastructure routes a finding goes to the agent that did the work. These routes keep the behavior of the code as it is, so a point of a review, a finding or a note, that asks for a change of behavior is outside such a unit of work: stop and report it (a stop that ends the run).
 5. **Compare with the labels.** Once the code review approves, compare the diff with the labels of the issue as the policy says. When the diff calls for a stricter pipeline than the one you composed, for example because it touches an area the labels do not name:
    - set the labels that the diff calls for on the issue now and on the pull request in step 10.3, and leave a comment on the issue that gives the reason;
    - run as the stricter pipeline requires: add its steps and its limit of review rounds, and record the raise with its reason;
@@ -197,6 +214,7 @@ Return to the user:
 - the profile the policy gave, every raise during the delivery with its reason, the labels you set, and the model and the effort each agent had; when the delivery did not start, what the policy or the labels lack or double;
 - which agents ran, how many times, and why each repeated run was needed;
 - the last verdict of each review, with open findings and nits, and the review rounds used against each budget;
+- the notes for the caller of every review, apart from the findings, quoted, each with the review and the round it came from and marked as repeated where the review marked it;
 - the challenges of the critic and what each led to: a change, or an answer left for the user to judge;
 - the verification commands the code reviewer ran and their outcome;
 - where the record of the run is;
