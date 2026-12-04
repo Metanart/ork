@@ -2,7 +2,7 @@
 name: Integration and e2e tests
 about: New tests for behavior that already exists across several units, packages or modules, or of the whole system in a real runtime
 title: ''
-labels: e2e-tests
+labels: kind:e2e-tests
 ---
 
 ## Goal

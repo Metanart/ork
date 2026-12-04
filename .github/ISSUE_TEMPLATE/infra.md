@@ -2,7 +2,7 @@
 name: Infrastructure
 about: CI, build, tooling, configuration or dependencies, with no logic of the product
 title: ''
-labels: infrastructure
+labels: kind:infrastructure
 ---
 
 ## Goal

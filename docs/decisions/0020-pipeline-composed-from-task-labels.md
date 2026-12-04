@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-03
+- Its point on delivery without a policy is superseded by [0021](0021-no-delivery-without-a-policy.md).
 
 ## Context
 

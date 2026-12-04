@@ -2,7 +2,7 @@
 name: Bug
 about: Something behaves wrongly; the fix starts with a test that reproduces it
 title: ''
-labels: bug
+labels: kind:bug
 ---
 
 ## What happens

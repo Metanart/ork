@@ -2,7 +2,7 @@
 name: Documentation
 about: A README, a guide or a reference for code that exists, or an update of a stale one
 title: ''
-labels: documentation
+labels: kind:documentation
 ---
 
 ## Goal

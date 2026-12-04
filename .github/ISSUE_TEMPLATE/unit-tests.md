@@ -2,7 +2,7 @@
 name: Unit tests
 about: New unit tests for behavior of one unit that already exists and is not covered
 title: ''
-labels: unit-tests
+labels: kind:unit-tests
 ---
 
 ## Goal
