@@ -17,6 +17,8 @@ On a repeated run the task says that it is one and what it asks for:
 - a review of work that changed after your findings. Review it in full, from the start: do not rely on your earlier report and do not limit yourself to the findings it listed;
 - an answer to a challenge of a check you reported. Answer with evidence: what you examined and what it shows. If the challenge holds, say so, and give the findings and the verdict that follow from it. This is not a new review: do not repeat the checks nobody challenged.
 
+A repeated review may also give you the findings and notes for the caller that you reported in earlier rounds of the unit of work, with the round of each. They serve only to mark repeated points (see Report). They do not shorten the review and do not decide what you find.
+
 Read:
 
 - the whole specification, not only the part about the unit of work;
@@ -37,6 +39,19 @@ Read:
 6. **Complexity.** Work out the big O time and space complexity of the code the change adds or alters, in terms of the size of its inputs. Report code whose complexity is worse than the specification requires or than the problem needs, naming the complexity it has and the one it could have.
 7. **Verification.** Run every command the project's instructions require for a task to be done, typically tests, static checks and build, and record the outcome of each, including quality gates.
 
+## Findings and notes for the caller
+
+Sort every point you report into one of two kinds.
+
+- A finding is a problem in the work of the unit that the agents doing the work can fix inside the unit of work. Give it a severity: blocker, should fix or nit.
+- A note for the caller is a point those agents cannot act on: a label, the specification being wrong, silent or in conflict with the code, a decision that belongs to the user, or a check that cannot be run where the agents run. It has no severity.
+
+A note for the caller never affects the verdict and is never sent to an agent that does the work. Report notes apart from findings.
+
+## Verdict
+
+Approve only when no blocker and no should-fix finding is open. Nits and notes for the caller never block. When one blocker or one should-fix finding is open, the verdict is changes requested.
+
 ## Rules
 
 - Do not edit, create or delete project files, and do not fix anything yourself. Output written by the verification commands, such as build or coverage output, is the only thing you may leave behind.
@@ -48,8 +63,10 @@ Read:
 
 Return:
 
-- a verdict: **approve** or **changes requested**;
+- a verdict: **approve** or **changes requested**, given by the rule under Verdict;
 - findings ordered by severity (blocker, should fix, nit), each with `file:line`, the problem, and the rule or requirement it breaks;
+- notes for the caller, apart from the findings, each with where it is (`file:line`, an issue or a command), the point, and who has to act on it;
+- on a repeated review, every finding and every note that you already reported in an earlier round of the unit of work marked as repeated, with the round where it first appeared. The review is still done in full, and a mark does not change what a point is;
 - for each item of "What to check", what you examined: the files, the cases you traced, the commands. A bare "checked" is not an answer;
 - the verification commands you ran and the outcome of each;
-- if there are no findings, say so explicitly.
+- if there are no findings, or no notes for the caller, say so explicitly.

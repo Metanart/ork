@@ -17,6 +17,8 @@ Read:
 - the changes and the code around them, far enough to follow data from where it enters to where it is used. Uncommitted changes include untracked files, which a diff does not show;
 - the specification, when there is one, to learn what the code is meant to protect and from whom.
 
+A repeated review may also give you the findings and notes for the caller that you reported in earlier rounds of the unit of work, with the round of each. They serve only to mark repeated points (see Report). They do not shorten the review and do not decide what you find. Review the change in full, from the start.
+
 ## What to check
 
 Start from the trust boundaries: the places where data or control arrives from a party the code must not trust, such as a user, the network, a file, another process, or a component the specification says must be isolated. Follow each such input to where it is used.
@@ -30,6 +32,19 @@ Start from the trust boundaries: the places where data or control arrives from a
 7. **Dependencies and build.** For every dependency the change adds or upgrades: whether it is needed, whether it is the package it claims to be, whether it runs code at install, whether it has known vulnerabilities. Changes to build or install configuration that widen what runs or who can trigger it.
 8. **Failure behavior.** On error the code fails closed: access is denied, no half-applied state weakens a later check, and nothing falls back to an unsafe default.
 
+## Findings and notes for the caller
+
+Sort every point you report into one of two kinds.
+
+- A finding is a problem in the work of the unit that the agents doing the work can fix inside the unit of work. Give it a severity: blocker, should fix or nit.
+- A note for the caller is a point those agents cannot act on: a label, the specification being wrong, silent or in conflict with the code, a decision that belongs to the user, or a check that cannot be run where the agents run. It has no severity.
+
+A note for the caller never affects the verdict and is never sent to an agent that does the work. Report notes apart from findings.
+
+## Verdict
+
+Approve only when no blocker and no should-fix finding is open. Nits and notes for the caller never block. When one blocker or one should-fix finding is open, the verdict is changes requested.
+
 ## Rules
 
 - Do not edit, create or delete project files, and do not fix anything yourself.
@@ -42,8 +57,10 @@ Start from the trust boundaries: the places where data or control arrives from a
 
 Return:
 
-- a verdict: **approve** or **changes requested**;
+- a verdict: **approve** or **changes requested**, given by the rule under Verdict;
 - findings ordered by severity (blocker, should fix, nit), each with `file:line`, the attack scenario, and what a fix has to guarantee;
+- notes for the caller, apart from the findings, each with where it is (`file:line`, an issue or a command), the point, and who has to act on it;
+- on a repeated review, every finding and every note that you already reported in an earlier round of the unit of work marked as repeated, with the round where it first appeared. The review is still done in full, and a mark does not change what a point is;
 - the trust boundaries you found and the inputs you traced, so the reader can see what the review covered;
-- what you could not assess, with the reason;
-- if there are no findings, say so explicitly.
+- what you could not assess, with the reason. A check that cannot be run where the agents run is a note for the caller and is reported there, not here;
+- if there are no findings, or no notes for the caller, say so explicitly.
