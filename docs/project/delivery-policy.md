@@ -1,6 +1,6 @@
 # ork — delivery policy
 
-The labels that describe a task and the profile of the delivery that follows from them. This document is the only place where the labels of the pipeline and their meaning are written down. The reasons are in [ADR 0020](../decisions/0020-pipeline-composed-from-task-labels.md) and [ADR 0021](../decisions/0021-no-delivery-without-a-policy.md).
+The labels that describe a task and the profile of the delivery that follows from them. This document is the only place where the labels of the pipeline and their meaning are written down. The reasons are in [ADR 0020](../decisions/0020-pipeline-composed-from-task-labels.md) and [ADR 0022](../decisions/0022-no-delivery-without-a-policy.md).
 
 ## Families
 
