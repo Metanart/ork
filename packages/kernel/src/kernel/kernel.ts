@@ -62,7 +62,6 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
   const moduleSource =
     typeof options.modules === 'function' ? options.modules : [...options.modules]
   const contextExtension = 'contextExtension' in options ? options.contextExtension : undefined
-  let modules: readonly IModuleDefinition<IModuleContext>[] = []
   const logger = options.logger ?? createConsoleLogger()
   const stateHolder = createKernelStateHolder()
   const serviceRegistry = createServiceRegistry({ stateHolder })
@@ -70,7 +69,9 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
   const eventBus = createEventBus({ stateHolder, logger })
   let contextsByDefinition: TContextsByDefinition = new Map()
 
-  function createContextsByDefinition(): TContextsByDefinition {
+  function createContextsByDefinition(
+    modules: readonly IModuleDefinition<IModuleContext>[]
+  ): TContextsByDefinition {
     for (const definition of modules) {
       assertManifest(definition)
     }
@@ -99,20 +100,38 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
     try {
       return contextExtension(manifest)
     } catch (cause) {
-      throw createLifecycleError('register', definition, cause, [])
+      throw createLifecycleError(
+        `The context extension failed for module "${definition.id}"`,
+        definition,
+        cause,
+        []
+      )
     }
   }
 
-  function createLifecycleError(
+  function createHookError(
     hookName: TStartHookName,
     definition: IModuleDefinition<IModuleContext>,
     cause: unknown,
     failures: readonly IStopFailure[]
   ): KernelError<'LIFECYCLE_FAILED'> {
-    const moduleId = definition.id
+    return createLifecycleError(
+      `The ${hookName} hook of module "${definition.id}" failed`,
+      definition,
+      cause,
+      failures
+    )
+  }
+
+  function createLifecycleError(
+    message: string,
+    definition: IModuleDefinition<IModuleContext>,
+    cause: unknown,
+    failures: readonly IStopFailure[]
+  ): KernelError<'LIFECYCLE_FAILED'> {
     return new KernelError('LIFECYCLE_FAILED', {
-      message: `The ${hookName} hook of module "${moduleId}" failed`,
-      moduleId,
+      message,
+      moduleId: definition.id,
       cause,
       details: { failures }
     })
@@ -148,7 +167,7 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
       try {
         await definition.register(context)
       } catch (cause) {
-        throw createLifecycleError('register', definition, cause, [])
+        throw createHookError('register', definition, cause, [])
       }
     }
   }
@@ -161,18 +180,18 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
       } catch (cause) {
         unsubscribeUnstartedModuleHandlers(startedContextsByDefinition)
         const failures = await stopModules(startedContextsByDefinition)
-        throw createLifecycleError('start', definition, cause, failures)
+        throw createHookError('start', definition, cause, failures)
       }
       startedContextsByDefinition.set(definition, context)
     }
   }
 
-  async function loadModules(): Promise<readonly IModuleDefinition<IModuleContext>[]> {
+  async function getModules(): Promise<readonly IModuleDefinition<IModuleContext>[]> {
     if (typeof moduleSource !== 'function') {
       return moduleSource
     }
     try {
-      return [...(await moduleSource())]
+      return await moduleSource()
     } catch (cause) {
       throw new KernelError('MODULE_SOURCE_FAILED', {
         message: 'The module source failed to return the module list',
@@ -182,8 +201,8 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
   }
 
   async function runStart(): Promise<void> {
-    modules = await loadModules()
-    contextsByDefinition = createContextsByDefinition()
+    const modules = await getModules()
+    contextsByDefinition = createContextsByDefinition(modules)
     await registerModules()
     stateHolder.transitionTo('starting')
     await startModules()
