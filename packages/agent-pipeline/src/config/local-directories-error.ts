@@ -2,12 +2,16 @@ import type { TLocalDirectoriesErrorCode } from './resolve-local-directories.typ
 
 export class LocalDirectoriesError extends Error {
   readonly code: TLocalDirectoriesErrorCode
-  readonly startDirectory: string
+  readonly details: Readonly<Record<string, string>>
 
-  constructor(code: TLocalDirectoriesErrorCode, message: string, startDirectory: string) {
+  constructor(
+    code: TLocalDirectoriesErrorCode,
+    message: string,
+    details: Readonly<Record<string, string>>
+  ) {
     super(message)
     this.name = 'LocalDirectoriesError'
     this.code = code
-    this.startDirectory = startDirectory
+    this.details = details
   }
 }

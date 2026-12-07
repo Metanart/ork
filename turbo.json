@@ -17,7 +17,6 @@
         "!packages/**/.turbo/**",
         "!packages/**/.mastra/**",
         "!packages/**/.data/**",
-        "!packages/agent-pipeline/workspace/**",
         "scripts/**",
         "vitest.config.ts",
         "package.json"
