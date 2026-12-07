@@ -21,6 +21,13 @@
 ## Asynchronous Code
 
 - Use `async/await` instead of promise chains where possible.
+- Do not block the event loop with synchronous I/O or long computations: on the server it stalls every request, in the browser it freezes the UI.
+
+## Frequency Control
+
+- Debounce work that reacts to a burst of events and needs only the last one: search as the user types, input validation, autosave, file watchers.
+- Throttle work that reacts to a continuous stream of events: scroll, resize, pointer move, progress updates.
+- Keep calls to external APIs within their rate limits.
 
 ## Side Effects
 
