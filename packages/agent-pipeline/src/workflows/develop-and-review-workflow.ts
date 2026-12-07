@@ -1,10 +1,24 @@
+import { access } from 'node:fs/promises'
+import { join } from 'node:path'
 import { z } from 'zod'
 import type { Agent } from '@mastra/core/agent'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
 
 import { AGENT_SPECIALTIES, HANDOVER_FILE_NAME } from '@/shared'
+import {
+  finishTaskSession,
+  openTaskFolder,
+  startTaskSession,
+  type TTaskFolder,
+  type TTaskSession
+} from '@/tasks'
+import { createSessionRequestContext } from '@/workspaces'
 
 import { DevelopAndReviewError } from './develop-and-review-error.js'
+
+const WORKFLOW_ID = 'develop-and-review'
+const REPORT_FILE_NAME = 'report.md'
+const REVIEW_FILE_NAME = 'review.md'
 
 const specialtySchema = z.enum(AGENT_SPECIALTIES)
 
@@ -13,55 +27,123 @@ type TSpecialty = z.infer<typeof specialtySchema>
 interface IDevelopAndReviewWorkflowOptions {
   readonly developerAgentsBySpecialty: Readonly<Record<TSpecialty, Agent>>
   readonly reviewerAgentsBySpecialty: Readonly<Record<TSpecialty, Agent>>
+  readonly tasksDirectory: string
   readonly maxReviewRounds: number
   readonly maxDeveloperSessions: number
 }
 
-const taskSchema = z.object({ task: z.string(), specialty: specialtySchema })
+interface IContractFile {
+  readonly kind: string
+  readonly fileName: string
+}
 
-const developmentSchema = z.object({
-  status: z.enum(['done', 'handover']),
-  report: z.string()
-})
-
-const reviewSchema = z.object({
-  verdict: z.enum(['approve', 'request-changes']),
-  findings: z.array(z.string())
-})
-
-const pendingRoundSchema = z.object({
+const taskSchema = z.object({
+  taskId: z.string(),
   task: z.string(),
-  specialty: specialtySchema,
+  specialty: specialtySchema
+})
+
+const developmentSchema = z.object({ status: z.enum(['done', 'handover']) })
+
+const reviewSchema = z.object({ verdict: z.enum(['approve', 'request-changes']) })
+
+const pendingRoundSchema = taskSchema.extend({
   round: z.number(),
-  review: reviewSchema.optional()
+  reviewPath: z.string().optional()
 })
 
 const reviewedRoundSchema = z.object({
+  taskId: z.string(),
   task: z.string(),
+  taskDirectory: z.string(),
   specialty: specialtySchema,
   round: z.number(),
   developerSessionCount: z.number(),
-  developerReport: z.string(),
-  review: reviewSchema
+  verdict: reviewSchema.shape.verdict,
+  reviewPath: z.string()
 })
 
-const continuationNote = `An earlier session of this task stopped close to its limit and left ${HANDOVER_FILE_NAME} in the root of the workspace. Read it first and continue from where that session stopped. Delete ${HANDOVER_FILE_NAME} when the task is done.`
+const workflowOutputSchema = reviewedRoundSchema.omit({ task: true })
 
-function formatDeveloperPrompt(task: string, findings: readonly string[]): string {
-  if (findings.length === 0) {
-    return `Task:\n${task}`
-  }
-  const findingList = findings.map((finding) => `- ${finding}`).join('\n')
-  return `Task:\n${task}\n\nThe reviewer requested changes to your work in the workspace. Resolve every finding:\n${findingList}`
+function formatTaskPath(taskRelativePath: string): string {
+  return `/task/${taskRelativePath}`
 }
 
-function formatReviewerPrompt(task: string, developerReport: string): string {
-  return `Task:\n${task}\n\nReport of the developer:\n${developerReport}\n\nReview the files in the workspace against the task.`
+function formatDeveloperPrompt(reviewPath: string | undefined, handoverPath: string | undefined) {
+  const lines = [`The task is in ${formatTaskPath('task.md')}.`]
+  if (reviewPath) {
+    lines.push(
+      `The reviewer requested changes in ${formatTaskPath(reviewPath)}. Resolve every finding of that review.`
+    )
+  }
+  if (handoverPath) {
+    lines.push(
+      `An earlier session of this task stopped close to its limit and left a handover in ${formatTaskPath(handoverPath)}. Read it first and continue from where that session stopped.`
+    )
+  }
+  lines.push(
+    `When the task is done, write the report to /session/${REPORT_FILE_NAME}.`,
+    `When a reminder says the session is close to its limit, write the handover to /session/${HANDOVER_FILE_NAME}.`
+  )
+  return lines.join('\n')
+}
+
+function formatReviewerPrompt(reportPath: string): string {
+  return [
+    `The task is in ${formatTaskPath('task.md')}.`,
+    `The report of the developer is in ${formatTaskPath(reportPath)}.`,
+    'The work is in /work.',
+    `Write the review to /session/${REVIEW_FILE_NAME}.`
+  ].join('\n')
+}
+
+async function hasFile(path: string): Promise<boolean> {
+  try {
+    await access(path)
+    return true
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+      return false
+    }
+    throw error
+  }
+}
+
+function createRequestContext(taskFolder: TTaskFolder, session: TTaskSession) {
+  return createSessionRequestContext({
+    taskDirectory: taskFolder.taskDirectory,
+    sessionDirectory: session.sessionDirectory,
+    workDirectory: taskFolder.workDirectory
+  })
+}
+
+async function finishWithContractFile(
+  taskFolder: TTaskFolder,
+  session: TTaskSession,
+  agentId: string,
+  status: string,
+  contractFile: IContractFile
+): Promise<string> {
+  if (!(await hasFile(join(session.sessionDirectory, contractFile.fileName)))) {
+    await finishTaskSession(taskFolder, { number: session.number, status, contractFiles: [] })
+    throw new DevelopAndReviewError(
+      'CONTRACT_FILE_MISSING',
+      `The session ${String(session.number)} of ${agentId} ended without ${contractFile.fileName}`,
+      { agentId, sessionNumber: session.number, kind: contractFile.kind }
+    )
+  }
+  await finishTaskSession(taskFolder, {
+    number: session.number,
+    status,
+    contractFiles: [contractFile]
+  })
+  return `${session.sessionPath}/${contractFile.fileName}`
 }
 
 export function createDevelopAndReviewWorkflow({
   developerAgentsBySpecialty,
   reviewerAgentsBySpecialty,
+  tasksDirectory,
   maxReviewRounds,
   maxDeveloperSessions
 }: IDevelopAndReviewWorkflowOptions) {
@@ -69,29 +151,43 @@ export function createDevelopAndReviewWorkflow({
     id: 'develop-and-review-round',
     inputSchema: pendingRoundSchema,
     outputSchema: reviewedRoundSchema,
-    execute: async ({ inputData, tracingContext }) => {
+    execute: async ({ inputData, runId, tracingContext }) => {
       const tracingOptions = tracingContext ? { tracingContext } : {}
-      const { task, specialty } = inputData
+      const { taskId, task, specialty } = inputData
       const round = inputData.round + 1
       const developerAgent = developerAgentsBySpecialty[specialty]
       const reviewerAgent = reviewerAgentsBySpecialty[specialty]
-      const developerPrompt = formatDeveloperPrompt(task, inputData.review?.findings ?? [])
+      const taskFolder = await openTaskFolder({ tasksDirectory, taskId, task })
+      const startSession = (agent: Agent, role: string) =>
+        startTaskSession(taskFolder, {
+          runId,
+          workflowId: WORKFLOW_ID,
+          agentId: agent.id,
+          role,
+          labels: { round, specialty }
+        })
+      let handoverPath: string | undefined
 
       for (
         let developerSessionCount = 1;
         developerSessionCount <= maxDeveloperSessions;
         developerSessionCount += 1
       ) {
+        const developerSession = await startSession(developerAgent, 'developer')
         const session = await developerAgent.generate(
-          developerSessionCount === 1
-            ? developerPrompt
-            : `${developerPrompt}\n\n${continuationNote}`,
+          formatDeveloperPrompt(inputData.reviewPath, handoverPath),
           {
             structuredOutput: { schema: developmentSchema, jsonPromptInjection: 'auto' },
+            requestContext: createRequestContext(taskFolder, developerSession),
             ...tracingOptions
           }
         )
         if (session.tripwire) {
+          await finishTaskSession(taskFolder, {
+            number: developerSession.number,
+            status: 'stopped',
+            contractFiles: []
+          })
           throw new DevelopAndReviewError('DEVELOPER_SESSION_STOPPED', session.tripwire.reason, {
             specialty,
             round,
@@ -101,29 +197,59 @@ export function createDevelopAndReviewWorkflow({
         }
         const development = developmentSchema.safeParse(session.object)
         if (!development.success) {
+          await finishTaskSession(taskFolder, {
+            number: developerSession.number,
+            status: 'result-missing',
+            contractFiles: []
+          })
           throw new DevelopAndReviewError(
             'DEVELOPER_RESULT_MISSING',
-            'A developer session ended without a status and a report',
+            'A developer session ended without a status',
             { specialty, round, developerSessionCount }
           )
         }
-        if (development.data.status === 'handover') {
+        const { status } = development.data
+        if (status === 'handover') {
+          handoverPath = await finishWithContractFile(
+            taskFolder,
+            developerSession,
+            developerAgent.id,
+            status,
+            { kind: 'handover', fileName: HANDOVER_FILE_NAME }
+          )
           continue
         }
-        const review = await reviewerAgent.generate(
-          formatReviewerPrompt(task, development.data.report),
-          {
-            structuredOutput: { schema: reviewSchema, jsonPromptInjection: 'auto' },
-            ...tracingOptions
-          }
+        const reportPath = await finishWithContractFile(
+          taskFolder,
+          developerSession,
+          developerAgent.id,
+          status,
+          { kind: 'report', fileName: REPORT_FILE_NAME }
+        )
+
+        const reviewerSession = await startSession(reviewerAgent, 'reviewer')
+        const review = await reviewerAgent.generate(formatReviewerPrompt(reportPath), {
+          structuredOutput: { schema: reviewSchema, jsonPromptInjection: 'auto' },
+          requestContext: createRequestContext(taskFolder, reviewerSession),
+          ...tracingOptions
+        })
+        const { verdict } = reviewSchema.parse(review.object)
+        const reviewPath = await finishWithContractFile(
+          taskFolder,
+          reviewerSession,
+          reviewerAgent.id,
+          verdict,
+          { kind: 'review', fileName: REVIEW_FILE_NAME }
         )
         return {
+          taskId,
           task,
+          taskDirectory: taskFolder.taskDirectory,
           specialty,
           round,
           developerSessionCount,
-          developerReport: development.data.report,
-          review: review.object
+          verdict,
+          reviewPath
         }
       }
 
@@ -136,19 +262,23 @@ export function createDevelopAndReviewWorkflow({
   })
 
   return createWorkflow({
-    id: 'develop-and-review',
+    id: WORKFLOW_ID,
     inputSchema: taskSchema,
-    outputSchema: reviewedRoundSchema
+    outputSchema: workflowOutputSchema
   })
-    .map(async ({ inputData }) => ({
-      task: inputData.task,
-      specialty: inputData.specialty,
-      round: 0
-    }))
+    .map(async ({ inputData }) => ({ ...inputData, round: 0 }))
     .dountil(
       roundStep,
-      async ({ inputData }) =>
-        inputData.review.verdict === 'approve' || inputData.round >= maxReviewRounds
+      async ({ inputData }) => inputData.verdict === 'approve' || inputData.round >= maxReviewRounds
     )
+    .map(async ({ inputData }) => ({
+      taskId: inputData.taskId,
+      taskDirectory: inputData.taskDirectory,
+      specialty: inputData.specialty,
+      round: inputData.round,
+      developerSessionCount: inputData.developerSessionCount,
+      verdict: inputData.verdict,
+      reviewPath: inputData.reviewPath
+    }))
     .commit()
 }

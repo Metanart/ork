@@ -6,7 +6,7 @@ import { LibSQLStore } from '@mastra/libsql'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 
 import { agents } from '@/agents'
-import { dataDirectory } from '@/config'
+import { dataDirectory, workspaceDirectory } from '@/config'
 import { createDevelopAndReviewWorkflow } from '@/workflows'
 
 const MAX_REVIEW_ROUNDS = 2
@@ -15,6 +15,7 @@ const MAX_DEVELOPER_SESSIONS = 3
 const developAndReviewWorkflow = createDevelopAndReviewWorkflow({
   developerAgentsBySpecialty: agents.byRole.developer,
   reviewerAgentsBySpecialty: agents.byRole.reviewer,
+  tasksDirectory: workspaceDirectory,
   maxReviewRounds: MAX_REVIEW_ROUNDS,
   maxDeveloperSessions: MAX_DEVELOPER_SESSIONS
 })

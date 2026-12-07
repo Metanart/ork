@@ -10,6 +10,7 @@
       "@/config": ["./src/config/public-api.ts"],
       "@/processors": ["./src/processors/public-api.ts"],
       "@/shared": ["./src/shared/public-api.ts"],
+      "@/tasks": ["./src/tasks/public-api.ts"],
       "@/workflows": ["./src/workflows/public-api.ts"],
       "@/workspaces": ["./src/workspaces/public-api.ts"],
       "@/test/*": ["./test/*"]

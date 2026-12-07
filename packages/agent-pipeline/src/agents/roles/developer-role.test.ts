@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
 import { createScriptedModel, type TScriptedReply } from '@/test/fixtures/scripted-model.js'
+import {
+  createTemporarySession,
+  type ITemporarySession
+} from '@/test/fixtures/temporary-session.js'
 
 import type { TDeveloperAgentLimits } from '../agent-definition.types.js'
 
@@ -16,6 +22,16 @@ const LIMITS: TDeveloperAgentLimits = {
   maxTokenCount: 10_000,
   handoverReserveTokenCount: 1_000
 }
+
+let session: ITemporarySession
+
+beforeEach(async () => {
+  session = await createTemporarySession()
+})
+
+afterEach(async () => {
+  await session.remove()
+})
 
 function createDeveloperAgent(
   limits: Partial<TDeveloperAgentLimits>,
@@ -39,7 +55,8 @@ async function runSession(
   const prompts: string[] = []
   const agent = createDeveloperAgent(limits, replies, prompts)
   const response = await agent.generate('Write a sum function.', {
-    toolsets: { test: { noteTool } }
+    toolsets: { test: { noteTool } },
+    requestContext: session.requestContext
   })
   return { prompts, tripwire: response.tripwire }
 }
@@ -58,12 +75,20 @@ describe('buildDeveloperAgent', () => {
     expect(instructions).toContain(SPECIALTY_INSTRUCTIONS)
   })
 
-  it('lets the developer change the workspace', async () => {
+  it('lets the developer write the work and the files of its session', async () => {
     const agent = createDeveloperAgent({}, ['Done.'], [])
+    const workspace = await agent.getWorkspace({ requestContext: session.requestContext })
 
-    const workspace = await agent.getWorkspace()
+    await workspace?.filesystem?.writeFile('/work/sum.ts', 'export const sum = 1')
+    await workspace?.filesystem?.writeFile('/session/handover.md', 'Next: tests.')
 
-    expect(workspace?.id).toBe('developer-workspace')
+    const work = await readFile(join(session.directories.workDirectory, 'sum.ts'), 'utf8')
+    const handover = await readFile(
+      join(session.directories.sessionDirectory, 'handover.md'),
+      'utf8'
+    )
+    expect(work).toBe('export const sum = 1')
+    expect(handover).toBe('Next: tests.')
   })
 
   it('stops the session after the steps of its limits', async () => {
