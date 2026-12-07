@@ -10,7 +10,8 @@ paths:
 ## Files
 
 - Name test files `.test.ts`, or `.test.tsx` for components. Do not use `.spec`.
-- Put a test file next to the code it tests: `user.ts` → `user.test.ts`, `user.test-d.ts`.
+- Put a unit test file next to the code it tests: `user.ts` → `user.test.ts`, `user.test-d.ts`.
+- Put e2e tests in `packages/browser-testing/specs/`.
 - Do not create `__tests__` or `tests` folders.
 
 ## Behavior
