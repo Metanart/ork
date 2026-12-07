@@ -4,6 +4,7 @@ import { Agent } from '@mastra/core/agent'
 import { noteTool, noteToolCall } from '../../../test/fixtures/note-tool.js'
 import { createScriptedModel, type TScriptedReply } from '../../../test/fixtures/scripted-model.js'
 import { HANDOVER_FILE_NAME } from '../handover-file.js'
+import { createHandoverReminderProcessor } from '../processors/handover-reminder-processor.js'
 
 import { createDevelopAndReviewWorkflow } from './develop-and-review-workflow.js'
 
@@ -19,6 +20,7 @@ interface IWorkflowRunOptions {
   readonly developerReplies?: readonly TScriptedReply[]
   readonly specialty?: TSpecialty
   readonly maxDeveloperSessions?: number
+  readonly maxTokenCount?: number
 }
 
 interface IWorkflowRun {
@@ -38,7 +40,8 @@ const handoverReply = JSON.stringify({ status: 'handover', report: 'Wrote half o
 function createDeveloperAgent(
   specialty: TSpecialty,
   replies: readonly TScriptedReply[],
-  receivedPrompts: string[]
+  receivedPrompts: string[],
+  maxTokenCount: number
 ): Agent {
   return new Agent({
     id: `${specialty}-developer-agent`,
@@ -46,6 +49,13 @@ function createDeveloperAgent(
     instructions: 'Do the task.',
     model: createScriptedModel(replies, receivedPrompts),
     tools: { noteTool },
+    inputProcessors: [
+      createHandoverReminderProcessor({
+        reminderStepNumber: 9,
+        reminderTokenCount: 10_000,
+        maxTokenCount
+      })
+    ],
     defaultOptions: { maxSteps: 2 }
   })
 }
@@ -70,7 +80,8 @@ async function runWorkflow({
   reviews,
   developerReplies = [doneReply],
   specialty = 'logic',
-  maxDeveloperSessions = 3
+  maxDeveloperSessions = 3,
+  maxTokenCount = 10_000
 }: IWorkflowRunOptions): Promise<IWorkflowRun> {
   const developerPromptsBySpecialty: Record<TSpecialty, string[]> = {
     logic: [],
@@ -84,12 +95,23 @@ async function runWorkflow({
   }
   const workflow = createDevelopAndReviewWorkflow({
     developerAgentsBySpecialty: {
-      logic: createDeveloperAgent('logic', developerReplies, developerPromptsBySpecialty.logic),
-      ui: createDeveloperAgent('ui', developerReplies, developerPromptsBySpecialty.ui),
+      logic: createDeveloperAgent(
+        'logic',
+        developerReplies,
+        developerPromptsBySpecialty.logic,
+        maxTokenCount
+      ),
+      ui: createDeveloperAgent(
+        'ui',
+        developerReplies,
+        developerPromptsBySpecialty.ui,
+        maxTokenCount
+      ),
       database: createDeveloperAgent(
         'database',
         developerReplies,
-        developerPromptsBySpecialty.database
+        developerPromptsBySpecialty.database,
+        maxTokenCount
       )
     },
     reviewerAgentsBySpecialty: {
@@ -273,6 +295,21 @@ describe('createDevelopAndReviewWorkflow', () => {
     expect(error).toMatchObject({
       code: 'DEVELOPER_RESULT_MISSING',
       details: { specialty: 'logic', developerSessionCount: 1 }
+    })
+    expect(reviewerPromptsBySpecialty.logic).toHaveLength(0)
+  })
+
+  it('fails with DEVELOPER_SESSION_STOPPED when a processor stops a developer session', async () => {
+    const { status, error, reviewerPromptsBySpecialty } = await runWorkflow({
+      reviews: [approval],
+      developerReplies: [noteToolCall],
+      maxTokenCount: 30
+    })
+
+    expect(status).toBe('failed')
+    expect(error).toMatchObject({
+      code: 'DEVELOPER_SESSION_STOPPED',
+      details: { specialty: 'logic', developerSessionCount: 1, processorId: 'handover-reminder' }
     })
     expect(reviewerPromptsBySpecialty.logic).toHaveLength(0)
   })

@@ -1,5 +1,5 @@
 export type TDevelopAndReviewErrorCode =
-  'DEVELOPER_RESULT_MISSING' | 'DEVELOPER_SESSION_LIMIT_REACHED'
+  'DEVELOPER_RESULT_MISSING' | 'DEVELOPER_SESSION_LIMIT_REACHED' | 'DEVELOPER_SESSION_STOPPED'
 
 export type TDevelopAndReviewErrorDetails = Readonly<Record<string, string | number>>
 
