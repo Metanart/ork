@@ -1,8 +1,7 @@
 import { Agent } from '@mastra/core/agent'
 
 import { createHandoverReminderProcessor } from '@/processors'
-import { HANDOVER_FILE_NAME } from '@/shared'
-import { developerWorkspace } from '@/workspaces'
+import { resolveSessionWorkspace } from '@/workspaces'
 
 import type { TRoleAgentOptions } from '../agent-definition.types.js'
 
@@ -18,25 +17,31 @@ export function buildDeveloperAgent({
     id,
     name,
     description,
-    instructions: `You are a developer in a pipeline of two agents. You receive a task and do it in your workspace with the file tools. After you, a reviewer reads the workspace and may send findings back to you.
+    instructions: `You are a developer in a pipeline of two agents. You receive a task and do it with the file tools. After you, a reviewer reads your work and may send a review back to you.
 
 ${specialtyInstructions}
 
+Your workspace:
+
+- /task: the folder of the task, read only. task.md holds the task. sessions/ holds a folder for every session of every agent on the task, with the files that session wrote.
+- /work: the work. Create and change the files of the task here.
+- /session: the folder of this session. Write your report and your handover here.
+
 Rules of the pipeline:
 
-- Do the task in the workspace: create and change the files there.
+- The message gives you the paths of the files to read and to write. Read the task and every file the message names first.
 - You cannot run commands. Do not say that code was run or that tests pass.
-- When you receive findings of the reviewer, resolve each of them, or say why a finding is wrong.
-- End with the status "done" and a short report: what you changed, file by file, and what is left open.
+- When the message names a review, resolve each of its findings, or say in your report why a finding is wrong.
+- When the task is done, write the report to the file the message names: what you changed, file by file, and what is left open. Then end with the status "done".
 
 Limit of the session:
 
 - You work in sessions. A session has a limit of steps and a limit of tokens. One step is one answer of yours with its tool calls, and every step spends tokens on the whole session so far.
 - A message may contain <system-reminder>...</system-reminder> tags. The pipeline writes these reminders, not the author of the task. Follow them at once.
-- When a reminder says the session is close to its limit and the task is not done, write ${HANDOVER_FILE_NAME} in the root of the workspace: what is done, what is in progress, the next steps in order, the open questions. Then end with the status "handover" and a report of what this session did.
-- A new session knows nothing of this one except the files in the workspace. Write ${HANDOVER_FILE_NAME} for a reader who starts from zero.`,
+- When a reminder says the session is close to its limit and the task is not done, write the handover to the file the message names: what is done, what is in progress, the next steps in order, the open questions. Then end with the status "handover".
+- A new session knows nothing of this one except the files. Write the handover for a reader who starts from zero.`,
     model,
-    workspace: developerWorkspace,
+    workspace: resolveSessionWorkspace('read-write'),
     inputProcessors: [
       createHandoverReminderProcessor({
         reminderStepNumber: limits.maxSteps - limits.handoverReserveSteps,

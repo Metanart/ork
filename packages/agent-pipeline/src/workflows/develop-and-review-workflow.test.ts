@@ -1,26 +1,30 @@
-import { describe, expect, it } from 'vitest'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Agent } from '@mastra/core/agent'
 
 import { createHandoverReminderProcessor } from '@/processors'
-import { HANDOVER_FILE_NAME } from '@/shared'
+import { openTaskFolder, readTaskJournal } from '@/tasks'
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
-import { createScriptedModel, type TScriptedReply } from '@/test/fixtures/scripted-model.js'
+import {
+  createScriptedModel,
+  type IScriptedToolCall,
+  type TScriptedReply
+} from '@/test/fixtures/scripted-model.js'
+import { resolveSessionWorkspace } from '@/workspaces'
 
 import { createDevelopAndReviewWorkflow } from './develop-and-review-workflow.js'
 
 type TSpecialty = 'logic' | 'ui' | 'database'
 
-interface IReview {
-  verdict: 'approve' | 'request-changes'
-  findings: string[]
-}
-
 interface IWorkflowRunOptions {
-  readonly reviews: readonly IReview[]
   readonly developerReplies?: readonly TScriptedReply[]
+  readonly reviewerReplies?: readonly TScriptedReply[]
   readonly specialty?: TSpecialty
   readonly maxDeveloperSessions?: number
   readonly maxTokenCount?: number
+  readonly taskId?: string
 }
 
 interface IWorkflowRun {
@@ -31,11 +35,39 @@ interface IWorkflowRun {
   reviewerPromptsBySpecialty: Record<TSpecialty, string[]>
 }
 
-const approval: IReview = { verdict: 'approve', findings: [] }
-const missingTestFinding = 'sum.ts has no test for negative numbers'
-const changeRequest: IReview = { verdict: 'request-changes', findings: [missingTestFinding] }
-const doneReply = JSON.stringify({ status: 'done', report: 'Wrote sum.ts.' })
-const handoverReply = JSON.stringify({ status: 'handover', report: 'Wrote half of sum.ts.' })
+const TASK = 'Write a sum function.'
+const TASK_ID = 'sum-function'
+
+function writeFileCall(path: string, content: string): IScriptedToolCall {
+  return { toolName: 'mastra_workspace_write_file', toolInput: { path, content } }
+}
+
+const writeReport = writeFileCall('/session/report.md', 'Wrote sum.ts.')
+const writeHandover = writeFileCall('/session/handover.md', 'Next: negative numbers.')
+const writeReview = writeFileCall('/session/review.md', 'sum.ts has no test for negatives.')
+const doneReply = JSON.stringify({ status: 'done' })
+const handoverReply = JSON.stringify({ status: 'handover' })
+const approveReply = JSON.stringify({ verdict: 'approve' })
+const changeRequestReply = JSON.stringify({ verdict: 'request-changes' })
+
+const developerSession: readonly TScriptedReply[] = [writeReport, doneReply]
+const handoverSession: readonly TScriptedReply[] = [writeHandover, handoverReply]
+const approval: readonly TScriptedReply[] = [writeReview, approveReply]
+const changeRequest: readonly TScriptedReply[] = [writeReview, changeRequestReply]
+
+let tasksDirectory: string
+
+beforeEach(async () => {
+  tasksDirectory = await mkdtemp(join(tmpdir(), 'develop-and-review-'))
+})
+
+afterEach(async () => {
+  await rm(tasksDirectory, { recursive: true, force: true })
+})
+
+function selectFirstPromptsOfSessions(prompts: readonly string[]): string[] {
+  return prompts.filter((_prompt, index) => index % 2 === 0)
+}
 
 function createDeveloperAgent(
   specialty: TSpecialty,
@@ -49,6 +81,7 @@ function createDeveloperAgent(
     instructions: 'Do the task.',
     model: createScriptedModel(replies, receivedPrompts),
     tools: { noteTool },
+    workspace: resolveSessionWorkspace('read-write'),
     inputProcessors: [
       createHandoverReminderProcessor({
         reminderStepNumber: 9,
@@ -62,27 +95,27 @@ function createDeveloperAgent(
 
 function createReviewerAgent(
   specialty: TSpecialty,
-  reviews: readonly IReview[],
+  replies: readonly TScriptedReply[],
   receivedPrompts: string[]
 ): Agent {
   return new Agent({
     id: `${specialty}-reviewer-agent`,
     name: `${specialty} reviewer`,
     instructions: 'Review the work.',
-    model: createScriptedModel(
-      reviews.map((review) => JSON.stringify(review)),
-      receivedPrompts
-    )
+    model: createScriptedModel(replies, receivedPrompts),
+    workspace: resolveSessionWorkspace('read-only'),
+    defaultOptions: { maxSteps: 2 }
   })
 }
 
 async function runWorkflow({
-  reviews,
-  developerReplies = [doneReply],
+  developerReplies = developerSession,
+  reviewerReplies = approval,
   specialty = 'logic',
   maxDeveloperSessions = 3,
-  maxTokenCount = 10_000
-}: IWorkflowRunOptions): Promise<IWorkflowRun> {
+  maxTokenCount = 10_000,
+  taskId = TASK_ID
+}: IWorkflowRunOptions = {}): Promise<IWorkflowRun> {
   const developerPromptsBySpecialty: Record<TSpecialty, string[]> = {
     logic: [],
     ui: [],
@@ -93,39 +126,32 @@ async function runWorkflow({
     ui: [],
     database: []
   }
+  const createDeveloper = (agentSpecialty: TSpecialty) =>
+    createDeveloperAgent(
+      agentSpecialty,
+      developerReplies,
+      developerPromptsBySpecialty[agentSpecialty],
+      maxTokenCount
+    )
+  const createReviewer = (agentSpecialty: TSpecialty) =>
+    createReviewerAgent(agentSpecialty, reviewerReplies, reviewerPromptsBySpecialty[agentSpecialty])
   const workflow = createDevelopAndReviewWorkflow({
     developerAgentsBySpecialty: {
-      logic: createDeveloperAgent(
-        'logic',
-        developerReplies,
-        developerPromptsBySpecialty.logic,
-        maxTokenCount
-      ),
-      ui: createDeveloperAgent(
-        'ui',
-        developerReplies,
-        developerPromptsBySpecialty.ui,
-        maxTokenCount
-      ),
-      database: createDeveloperAgent(
-        'database',
-        developerReplies,
-        developerPromptsBySpecialty.database,
-        maxTokenCount
-      )
+      logic: createDeveloper('logic'),
+      ui: createDeveloper('ui'),
+      database: createDeveloper('database')
     },
     reviewerAgentsBySpecialty: {
-      logic: createReviewerAgent('logic', reviews, reviewerPromptsBySpecialty.logic),
-      ui: createReviewerAgent('ui', reviews, reviewerPromptsBySpecialty.ui),
-      database: createReviewerAgent('database', reviews, reviewerPromptsBySpecialty.database)
+      logic: createReviewer('logic'),
+      ui: createReviewer('ui'),
+      database: createReviewer('database')
     },
+    tasksDirectory,
     maxReviewRounds: 2,
     maxDeveloperSessions
   })
   const run = await workflow.createRun()
-  const result = await run.start({
-    inputData: { task: 'Write a sum function.', specialty }
-  })
+  const result = await run.start({ inputData: { taskId, task: TASK, specialty } })
   return {
     status: result.status,
     output: result.status === 'success' ? result.result : undefined,
@@ -135,28 +161,46 @@ async function runWorkflow({
   }
 }
 
+async function readJournal() {
+  const taskFolder = await openTaskFolder({ tasksDirectory, taskId: TASK_ID, task: TASK })
+  return readTaskJournal(taskFolder)
+}
+
 describe('createDevelopAndReviewWorkflow', () => {
   it('finishes after one round when the reviewer approves', async () => {
-    const { status, output, developerPromptsBySpecialty } = await runWorkflow({
-      reviews: [approval]
-    })
+    const { status, output } = await runWorkflow()
 
     expect(status).toBe('success')
     expect(output).toEqual({
-      task: 'Write a sum function.',
+      taskId: TASK_ID,
+      taskDirectory: join(tasksDirectory, TASK_ID),
       specialty: 'logic',
       round: 1,
       developerSessionCount: 1,
-      developerReport: 'Wrote sum.ts.',
-      review: approval
+      verdict: 'approve',
+      reviewPath: 'sessions/002-logic-reviewer-agent/review.md'
     })
-    expect(developerPromptsBySpecialty.logic).toHaveLength(1)
   })
 
-  it('gives the task to the developer', async () => {
-    const { developerPromptsBySpecialty } = await runWorkflow({ reviews: [approval] })
+  it('writes the task into the task folder', async () => {
+    await runWorkflow()
 
-    expect(developerPromptsBySpecialty.logic[0]).toContain('Write a sum function.')
+    const task = await readFile(join(tasksDirectory, TASK_ID, 'task.md'), 'utf8')
+    expect(task).toBe(TASK)
+  })
+
+  it('gives the developer the path of the task instead of its text', async () => {
+    const { developerPromptsBySpecialty } = await runWorkflow()
+
+    expect(developerPromptsBySpecialty.logic[0]).toContain('/task/task.md')
+    expect(developerPromptsBySpecialty.logic[0]).not.toContain(TASK)
+  })
+
+  it('names the file of the developer report and of the handover', async () => {
+    const { developerPromptsBySpecialty } = await runWorkflow()
+
+    expect(developerPromptsBySpecialty.logic[0]).toContain('/session/report.md')
+    expect(developerPromptsBySpecialty.logic[0]).toContain('/session/handover.md')
   })
 
   it.each([
@@ -167,12 +211,12 @@ describe('createDevelopAndReviewWorkflow', () => {
     'gives the task only to the developer and the reviewer of the $specialty specialty when the input names it',
     async ({ specialty, idleSpecialties }) => {
       const { output, developerPromptsBySpecialty, reviewerPromptsBySpecialty } = await runWorkflow(
-        { reviews: [approval], specialty }
+        { specialty }
       )
 
       expect(output).toMatchObject({ specialty })
-      expect(developerPromptsBySpecialty[specialty]).toHaveLength(1)
-      expect(reviewerPromptsBySpecialty[specialty]).toHaveLength(1)
+      expect(developerPromptsBySpecialty[specialty]).not.toHaveLength(0)
+      expect(reviewerPromptsBySpecialty[specialty]).not.toHaveLength(0)
       for (const idleSpecialty of idleSpecialties) {
         expect(developerPromptsBySpecialty[idleSpecialty]).toHaveLength(0)
         expect(reviewerPromptsBySpecialty[idleSpecialty]).toHaveLength(0)
@@ -180,114 +224,210 @@ describe('createDevelopAndReviewWorkflow', () => {
     }
   )
 
+  it('gives the reviewer the path of the developer report and names the file of the review', async () => {
+    const { reviewerPromptsBySpecialty } = await runWorkflow()
+
+    expect(reviewerPromptsBySpecialty.logic[0]).toContain('/task/task.md')
+    expect(reviewerPromptsBySpecialty.logic[0]).toContain(
+      '/task/sessions/001-logic-developer-agent/report.md'
+    )
+    expect(reviewerPromptsBySpecialty.logic[0]).toContain('/session/review.md')
+  })
+
   it('runs another round when the reviewer requests changes', async () => {
     const { output, developerPromptsBySpecialty } = await runWorkflow({
-      reviews: [changeRequest, approval]
-    })
-
-    expect(output).toMatchObject({ round: 2, review: approval })
-    expect(developerPromptsBySpecialty.logic).toHaveLength(2)
-  })
-
-  it('gives the next round to the developer and the reviewer of the same specialty', async () => {
-    const { developerPromptsBySpecialty, reviewerPromptsBySpecialty } = await runWorkflow({
-      reviews: [changeRequest, approval],
-      specialty: 'database'
-    })
-
-    expect(developerPromptsBySpecialty.database).toHaveLength(2)
-    expect(reviewerPromptsBySpecialty.database).toHaveLength(2)
-    expect(developerPromptsBySpecialty.logic).toHaveLength(0)
-    expect(reviewerPromptsBySpecialty.logic).toHaveLength(0)
-    expect(developerPromptsBySpecialty.ui).toHaveLength(0)
-    expect(reviewerPromptsBySpecialty.ui).toHaveLength(0)
-  })
-
-  it('gives the report of the developer to the reviewer', async () => {
-    const { reviewerPromptsBySpecialty } = await runWorkflow({
-      reviews: [approval],
-      specialty: 'ui'
-    })
-
-    expect(reviewerPromptsBySpecialty.ui[0]).toContain('Wrote sum.ts.')
-  })
-
-  it('gives the findings of the reviewer to the developer in the next round', async () => {
-    const { developerPromptsBySpecialty } = await runWorkflow({
-      reviews: [changeRequest, approval]
-    })
-
-    expect(developerPromptsBySpecialty.logic[0]).not.toContain(missingTestFinding)
-    expect(developerPromptsBySpecialty.logic[1]).toContain(missingTestFinding)
-  })
-
-  it('stops at the limit of review rounds when the reviewer keeps requesting changes', async () => {
-    const { status, output, developerPromptsBySpecialty } = await runWorkflow({
-      reviews: [changeRequest, changeRequest, changeRequest]
-    })
-
-    expect(status).toBe('success')
-    expect(output).toMatchObject({ round: 2, review: changeRequest })
-    expect(developerPromptsBySpecialty.logic).toHaveLength(2)
-  })
-
-  it('starts another developer session when the developer hands the task over', async () => {
-    const { output, developerPromptsBySpecialty, reviewerPromptsBySpecialty } = await runWorkflow({
-      reviews: [approval],
-      developerReplies: [handoverReply, doneReply]
+      developerReplies: [...developerSession, ...developerSession],
+      reviewerReplies: [...changeRequest, ...approval]
     })
 
     expect(output).toMatchObject({
-      round: 1,
-      developerSessionCount: 2,
-      developerReport: 'Wrote sum.ts.'
+      round: 2,
+      verdict: 'approve',
+      reviewPath: 'sessions/004-logic-reviewer-agent/review.md'
     })
-    expect(developerPromptsBySpecialty.logic).toHaveLength(2)
-    expect(reviewerPromptsBySpecialty.logic).toHaveLength(1)
+    expect(selectFirstPromptsOfSessions(developerPromptsBySpecialty.logic)).toHaveLength(2)
   })
 
-  it('names the handover file only to a session that continues the task', async () => {
+  it('gives the developer of the next round the path of the review', async () => {
     const { developerPromptsBySpecialty } = await runWorkflow({
-      reviews: [approval],
-      developerReplies: [handoverReply, doneReply]
+      developerReplies: [...developerSession, ...developerSession],
+      reviewerReplies: [...changeRequest, ...approval]
     })
 
-    expect(developerPromptsBySpecialty.logic[0]).not.toContain(HANDOVER_FILE_NAME)
-    expect(developerPromptsBySpecialty.logic[1]).toContain(HANDOVER_FILE_NAME)
-    expect(developerPromptsBySpecialty.logic[1]).toContain('Write a sum function.')
+    const [firstSession, secondSession] = selectFirstPromptsOfSessions(
+      developerPromptsBySpecialty.logic
+    )
+    const reviewPath = '/task/sessions/002-logic-reviewer-agent/review.md'
+    expect(firstSession).not.toContain(reviewPath)
+    expect(secondSession).toContain(reviewPath)
   })
 
-  it('gives the findings of the reviewer to a session that continues the task', async () => {
-    const { developerPromptsBySpecialty } = await runWorkflow({
-      reviews: [changeRequest, approval],
-      developerReplies: [doneReply, handoverReply, doneReply]
+  it('stops at the limit of review rounds when the reviewer keeps requesting changes', async () => {
+    const { status, output } = await runWorkflow({
+      developerReplies: [...developerSession, ...developerSession],
+      reviewerReplies: [...changeRequest, ...changeRequest]
     })
 
-    expect(developerPromptsBySpecialty.logic).toHaveLength(3)
-    expect(developerPromptsBySpecialty.logic[2]).toContain(missingTestFinding)
-    expect(developerPromptsBySpecialty.logic[2]).toContain(HANDOVER_FILE_NAME)
+    expect(status).toBe('success')
+    expect(output).toMatchObject({ round: 2, verdict: 'request-changes' })
+  })
+
+  it('starts another developer session when the developer hands the task over', async () => {
+    const { output, reviewerPromptsBySpecialty } = await runWorkflow({
+      developerReplies: [...handoverSession, ...developerSession]
+    })
+
+    expect(output).toMatchObject({ round: 1, developerSessionCount: 2 })
+    expect(reviewerPromptsBySpecialty.logic[0]).toContain(
+      '/task/sessions/002-logic-developer-agent/report.md'
+    )
+  })
+
+  it('gives the path of the handover only to the session that continues the task', async () => {
+    const { developerPromptsBySpecialty } = await runWorkflow({
+      developerReplies: [...handoverSession, ...developerSession]
+    })
+
+    const [firstSession, secondSession] = selectFirstPromptsOfSessions(
+      developerPromptsBySpecialty.logic
+    )
+    const handoverPath = '/task/sessions/001-logic-developer-agent/handover.md'
+    expect(firstSession).not.toContain(handoverPath)
+    expect(secondSession).toContain(handoverPath)
+    expect(secondSession).toContain('/task/task.md')
+  })
+
+  it('gives the paths of the review and of the handover to a session that continues the next round', async () => {
+    const { developerPromptsBySpecialty } = await runWorkflow({
+      developerReplies: [...developerSession, ...handoverSession, ...developerSession],
+      reviewerReplies: [...changeRequest, ...approval]
+    })
+
+    const sessions = selectFirstPromptsOfSessions(developerPromptsBySpecialty.logic)
+    expect(sessions).toHaveLength(3)
+    expect(sessions[2]).toContain('/task/sessions/002-logic-reviewer-agent/review.md')
+    expect(sessions[2]).toContain('/task/sessions/003-logic-developer-agent/handover.md')
+  })
+
+  it('records every session in the journal of the task', async () => {
+    await runWorkflow({ developerReplies: [...handoverSession, ...developerSession] })
+
+    const journal = await readJournal()
+    expect(journal).toMatchObject([
+      {
+        type: 'session-started',
+        number: 1,
+        agentId: 'logic-developer-agent',
+        role: 'developer',
+        workflowId: 'develop-and-review',
+        labels: { round: 1 }
+      },
+      {
+        type: 'session-finished',
+        number: 1,
+        status: 'handover',
+        contractFiles: [
+          { kind: 'handover', path: 'sessions/001-logic-developer-agent/handover.md' }
+        ]
+      },
+      { type: 'session-started', number: 2, role: 'developer' },
+      {
+        type: 'session-finished',
+        number: 2,
+        status: 'done',
+        contractFiles: [{ kind: 'report', path: 'sessions/002-logic-developer-agent/report.md' }]
+      },
+      { type: 'session-started', number: 3, agentId: 'logic-reviewer-agent', role: 'reviewer' },
+      {
+        type: 'session-finished',
+        number: 3,
+        status: 'approve',
+        contractFiles: [{ kind: 'review', path: 'sessions/003-logic-reviewer-agent/review.md' }]
+      }
+    ])
+  })
+
+  it('keeps the files of the sessions after the run', async () => {
+    await runWorkflow({ developerReplies: [...handoverSession, ...developerSession] })
+
+    const handover = await readFile(
+      join(tasksDirectory, TASK_ID, 'sessions', '001-logic-developer-agent', 'handover.md'),
+      'utf8'
+    )
+    expect(handover).toBe('Next: negative numbers.')
+  })
+
+  it('continues the numbering of the sessions in a later run of the same task', async () => {
+    await runWorkflow()
+
+    const { output } = await runWorkflow()
+
+    expect(output).toMatchObject({ reviewPath: 'sessions/004-logic-reviewer-agent/review.md' })
+  })
+
+  it('fails with CONTRACT_FILE_MISSING when the developer ends as done without a report', async () => {
+    const { status, error, reviewerPromptsBySpecialty } = await runWorkflow({
+      developerReplies: [writeHandover, doneReply]
+    })
+
+    expect(status).toBe('failed')
+    expect(error).toMatchObject({
+      code: 'CONTRACT_FILE_MISSING',
+      details: { agentId: 'logic-developer-agent', sessionNumber: 1, kind: 'report' }
+    })
+    expect(reviewerPromptsBySpecialty.logic).toHaveLength(0)
+  })
+
+  it('fails with CONTRACT_FILE_MISSING when the developer hands over without a handover', async () => {
+    const { status, error } = await runWorkflow({
+      developerReplies: [writeReport, handoverReply]
+    })
+
+    expect(status).toBe('failed')
+    expect(error).toMatchObject({
+      code: 'CONTRACT_FILE_MISSING',
+      details: { agentId: 'logic-developer-agent', sessionNumber: 1, kind: 'handover' }
+    })
+  })
+
+  it('fails with CONTRACT_FILE_MISSING when the reviewer ends without a review', async () => {
+    const { status, error } = await runWorkflow({
+      reviewerReplies: [noteToolCall, approveReply]
+    })
+
+    expect(status).toBe('failed')
+    expect(error).toMatchObject({
+      code: 'CONTRACT_FILE_MISSING',
+      details: { agentId: 'logic-reviewer-agent', sessionNumber: 2, kind: 'review' }
+    })
+  })
+
+  it('records a session that failed its contract in the journal', async () => {
+    await runWorkflow({ developerReplies: [writeHandover, doneReply] })
+
+    const journal = await readJournal()
+    expect(journal).toMatchObject([
+      { type: 'session-started', number: 1 },
+      { type: 'session-finished', number: 1, status: 'done', contractFiles: [] }
+    ])
   })
 
   it('fails with DEVELOPER_SESSION_LIMIT_REACHED when the developer hands the task over in every session', async () => {
-    const { status, error, developerPromptsBySpecialty, reviewerPromptsBySpecialty } =
-      await runWorkflow({
-        reviews: [approval],
-        developerReplies: [handoverReply],
-        maxDeveloperSessions: 2
-      })
+    const { status, error, reviewerPromptsBySpecialty } = await runWorkflow({
+      developerReplies: [...handoverSession, ...handoverSession],
+      maxDeveloperSessions: 2
+    })
 
     expect(status).toBe('failed')
     expect(error).toMatchObject({
       code: 'DEVELOPER_SESSION_LIMIT_REACHED',
       details: { specialty: 'logic', maxDeveloperSessions: 2 }
     })
-    expect(developerPromptsBySpecialty.logic).toHaveLength(2)
     expect(reviewerPromptsBySpecialty.logic).toHaveLength(0)
   })
 
   it('fails with DEVELOPER_RESULT_MISSING when a developer session ends without a result', async () => {
     const { status, error, reviewerPromptsBySpecialty } = await runWorkflow({
-      reviews: [approval],
       developerReplies: [noteToolCall]
     })
 
@@ -301,7 +441,6 @@ describe('createDevelopAndReviewWorkflow', () => {
 
   it('fails with DEVELOPER_SESSION_STOPPED when a processor stops a developer session', async () => {
     const { status, error, reviewerPromptsBySpecialty } = await runWorkflow({
-      reviews: [approval],
       developerReplies: [noteToolCall],
       maxTokenCount: 30
     })
@@ -312,5 +451,12 @@ describe('createDevelopAndReviewWorkflow', () => {
       details: { specialty: 'logic', developerSessionCount: 1, processorId: 'handover-reminder' }
     })
     expect(reviewerPromptsBySpecialty.logic).toHaveLength(0)
+  })
+
+  it('fails with INVALID_TASK_ID when the task id is not a kebab-case slug', async () => {
+    const { status, error } = await runWorkflow({ taskId: '../outside' })
+
+    expect(status).toBe('failed')
+    expect(error).toMatchObject({ code: 'INVALID_TASK_ID' })
   })
 })

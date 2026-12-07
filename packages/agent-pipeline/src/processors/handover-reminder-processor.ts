@@ -11,7 +11,7 @@ interface IHandoverReminderProcessorOptions {
 const reminder = `You are close to the limit of this session. Finish the action you are in the middle of and start nothing new.
 
 - When the task is done, end with the status "done".
-- When the task is not done, write ${HANDOVER_FILE_NAME} in the root of the workspace: what is done, what is in progress, the next steps in order, the open questions. Then end with the status "handover". A new session continues the task from that file.`
+- When the task is not done, write the handover to /session/${HANDOVER_FILE_NAME}: what is done, what is in progress, the next steps in order, the open questions. Then end with the status "handover". A new session continues the task from that file.`
 
 export function createHandoverReminderProcessor({
   reminderStepNumber,

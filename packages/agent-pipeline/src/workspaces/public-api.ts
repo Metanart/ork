@@ -1,2 +1,7 @@
-export { developerWorkspace } from './developer-workspace.js'
-export { reviewerWorkspace } from './reviewer-workspace.js'
+export { createSessionRequestContext, resolveSessionWorkspace } from './session-workspace.js'
+export type {
+  TSessionDirectories,
+  TSessionWorkspaceErrorCode,
+  TWorkAccess
+} from './session-workspace.types.js'
+export { SessionWorkspaceError } from './session-workspace-error.js'
