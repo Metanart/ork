@@ -28,7 +28,8 @@ describe('openTaskFolder', () => {
     expect(taskFolder).toEqual({
       taskId: TASK_ID,
       taskDirectory,
-      taskFile: join(taskDirectory, 'task.md'),
+      taskFileDirectory: join(taskDirectory, 'task'),
+      taskFile: join(taskDirectory, 'task', 'task.md'),
       journalFile: join(taskDirectory, 'journal.jsonl'),
       sessionsDirectory: join(taskDirectory, 'sessions'),
       workDirectory: join(taskDirectory, 'work')

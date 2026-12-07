@@ -1,20 +1,48 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CONTRACT_FILES, formatContractTemplate } from '@/contracts'
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
-import { createScriptedModel, type TScriptedReply } from '@/test/fixtures/scripted-model.js'
+import {
+  createScriptedModel,
+  HANGING_REPLY,
+  type TScriptedReply
+} from '@/test/fixtures/scripted-model.js'
+import { stubSessionTimeout } from '@/test/fixtures/session-timeout.js'
 import {
   createTemporarySession,
   type ITemporarySession
 } from '@/test/fixtures/temporary-session.js'
 
-import type { TReviewerAgentLimits } from '../agent-definition.types.js'
+import type { TAgentLimits } from '../agent-definition.types.js'
 
 import { buildReviewerAgent } from './reviewer-role.js'
 
 const SPECIALTY_INSTRUCTIONS = 'You are the logic reviewer.'
+const REMINDER = 'You are close to the limit of this session'
+
+const LIMITS: TAgentLimits = {
+  maxSteps: 10,
+  reminderReserveSteps: 1,
+  maxTokenCount: 10_000,
+  reminderReserveTokenCount: 1_000,
+  maxDurationMilliseconds: 60_000
+}
+
+function countReminders(prompt: string | undefined): number {
+  return (prompt ?? '').split(REMINDER).length - 1
+}
+
+async function runReview(limits: Partial<TAgentLimits>): Promise<string[]> {
+  const prompts: string[] = []
+  const agent = createReviewerAgent({ ...LIMITS, ...limits }, [noteToolCall], prompts)
+  await agent.generate('Review the work.', {
+    toolsets: { test: { noteTool } },
+    requestContext: session.requestContext
+  })
+  return prompts
+}
 
 let session: ITemporarySession
 
@@ -23,11 +51,12 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   await session.remove()
 })
 
 function createReviewerAgent(
-  limits: TReviewerAgentLimits,
+  limits: TAgentLimits,
   replies: readonly TScriptedReply[],
   prompts: string[]
 ) {
@@ -44,7 +73,17 @@ function createReviewerAgent(
 
 describe('buildReviewerAgent', () => {
   it('puts the specialty instructions into the instructions of the reviewer', async () => {
-    const agent = createReviewerAgent({ maxSteps: 5, maxTokenCount: 10_000 }, ['Done.'], [])
+    const agent = createReviewerAgent(
+      {
+        maxSteps: 5,
+        reminderReserveSteps: 1,
+        maxTokenCount: 10_000,
+        reminderReserveTokenCount: 30,
+        maxDurationMilliseconds: 60_000
+      },
+      ['Done.'],
+      []
+    )
 
     const instructions = await agent.getInstructions()
 
@@ -53,7 +92,17 @@ describe('buildReviewerAgent', () => {
   })
 
   it('gives the reviewer the template and the size limit of the review', async () => {
-    const agent = createReviewerAgent({ maxSteps: 5, maxTokenCount: 10_000 }, ['Done.'], [])
+    const agent = createReviewerAgent(
+      {
+        maxSteps: 5,
+        reminderReserveSteps: 1,
+        maxTokenCount: 10_000,
+        reminderReserveTokenCount: 30,
+        maxDurationMilliseconds: 60_000
+      },
+      ['Done.'],
+      []
+    )
 
     const instructions = await agent.getInstructions()
 
@@ -64,7 +113,17 @@ describe('buildReviewerAgent', () => {
   })
 
   it('lets the reviewer write the files of its session', async () => {
-    const agent = createReviewerAgent({ maxSteps: 5, maxTokenCount: 10_000 }, ['Done.'], [])
+    const agent = createReviewerAgent(
+      {
+        maxSteps: 5,
+        reminderReserveSteps: 1,
+        maxTokenCount: 10_000,
+        reminderReserveTokenCount: 30,
+        maxDurationMilliseconds: 60_000
+      },
+      ['Done.'],
+      []
+    )
     const workspace = await agent.getWorkspace({ requestContext: session.requestContext })
 
     await workspace?.filesystem?.writeFile('/session/review.md', 'Approve.')
@@ -74,7 +133,17 @@ describe('buildReviewerAgent', () => {
   })
 
   it('does not let the reviewer change the work', async () => {
-    const agent = createReviewerAgent({ maxSteps: 5, maxTokenCount: 10_000 }, ['Done.'], [])
+    const agent = createReviewerAgent(
+      {
+        maxSteps: 5,
+        reminderReserveSteps: 1,
+        maxTokenCount: 10_000,
+        reminderReserveTokenCount: 30,
+        maxDurationMilliseconds: 60_000
+      },
+      ['Done.'],
+      []
+    )
     const workspace = await agent.getWorkspace({ requestContext: session.requestContext })
 
     await expect(
@@ -91,7 +160,13 @@ describe('buildReviewerAgent', () => {
       model: createScriptedModel([noteToolCall, 'Done.'], [], providerOptions),
       specialtyInstructions: SPECIALTY_INSTRUCTIONS,
       effort: 'low',
-      limits: { maxSteps: 5, maxTokenCount: 10_000 }
+      limits: {
+        maxSteps: 5,
+        reminderReserveSteps: 1,
+        maxTokenCount: 10_000,
+        reminderReserveTokenCount: 30,
+        maxDurationMilliseconds: 60_000
+      }
     })
 
     await agent.generate('Review the work.', {
@@ -105,10 +180,93 @@ describe('buildReviewerAgent', () => {
     expect(providerOptions).toEqual([effortRequest, effortRequest])
   })
 
+  it('asks the model to cache the prompt in every step', async () => {
+    const providerOptions: unknown[] = []
+    const agent = buildReviewerAgent({
+      id: 'logic-reviewer-agent',
+      name: 'Logic reviewer',
+      description: 'Reviews logic.',
+      model: createScriptedModel([noteToolCall, 'Done.'], [], providerOptions),
+      specialtyInstructions: SPECIALTY_INSTRUCTIONS,
+      effort: 'medium',
+      limits: {
+        maxSteps: 5,
+        reminderReserveSteps: 1,
+        maxTokenCount: 10_000,
+        reminderReserveTokenCount: 30,
+        maxDurationMilliseconds: 60_000
+      }
+    })
+
+    await agent.generate('Review the work.', {
+      toolsets: { test: { noteTool } },
+      requestContext: session.requestContext
+    })
+
+    const cacheRequest = expect.objectContaining({
+      anthropic: expect.objectContaining({ cacheControl: { type: 'ephemeral' } })
+    })
+    expect(providerOptions).toEqual([cacheRequest, cacheRequest])
+  })
+
+  it('stops the review when its duration limit passes', async () => {
+    const timeout = stubSessionTimeout()
+    const prompts: string[] = []
+    const agent = createReviewerAgent(
+      {
+        maxSteps: 5,
+        reminderReserveSteps: 1,
+        maxTokenCount: 10_000,
+        reminderReserveTokenCount: 30,
+        maxDurationMilliseconds: 5_000
+      },
+      [HANGING_REPLY],
+      prompts
+    )
+
+    const generation = agent.generate('Review the work.', {
+      requestContext: session.requestContext
+    })
+    await vi.waitFor(() => {
+      expect(prompts).toHaveLength(1)
+    })
+    timeout.expire()
+    const response = await generation
+
+    expect(response.finishReason).toBe('aborted')
+    expect(new Set(timeout.requestedDurations)).toEqual(new Set([5_000]))
+  })
+
+  it('reminds to write the review the reserved steps before the step limit', async () => {
+    const prompts = await runReview({ maxSteps: 4, reminderReserveSteps: 2 })
+
+    expect(countReminders(prompts[1])).toBe(0)
+    expect(countReminders(prompts[2])).toBe(1)
+  })
+
+  it('reminds to write the review the reserved tokens before the token limit', async () => {
+    const prompts = await runReview({ maxTokenCount: 1_000, reminderReserveTokenCount: 940 })
+
+    expect(countReminders(prompts[1])).toBe(0)
+    expect(countReminders(prompts[2])).toBe(1)
+  })
+
+  it('names the file of the review in the reminder', async () => {
+    const prompts = await runReview({ maxSteps: 2, reminderReserveSteps: 1 })
+
+    expect(prompts[1]).toContain(`/session/${CONTRACT_FILES.review.fileName}`)
+  })
+
   it('stops the review after the steps of its limits', async () => {
     const prompts: string[] = []
     const agent = createReviewerAgent(
-      { maxSteps: 2, maxTokenCount: 10_000 },
+      {
+        maxSteps: 2,
+        reminderReserveSteps: 1,
+        maxTokenCount: 10_000,
+        reminderReserveTokenCount: 30,
+        maxDurationMilliseconds: 60_000
+      },
       [noteToolCall],
       prompts
     )
@@ -123,7 +281,17 @@ describe('buildReviewerAgent', () => {
 
   it('stops the review at the token limit', async () => {
     const prompts: string[] = []
-    const agent = createReviewerAgent({ maxSteps: 10, maxTokenCount: 60 }, [noteToolCall], prompts)
+    const agent = createReviewerAgent(
+      {
+        maxSteps: 10,
+        reminderReserveSteps: 1,
+        maxTokenCount: 60,
+        reminderReserveTokenCount: 30,
+        maxDurationMilliseconds: 60_000
+      },
+      [noteToolCall],
+      prompts
+    )
 
     const response = await agent.generate('Review the work.', {
       toolsets: { test: { noteTool } },

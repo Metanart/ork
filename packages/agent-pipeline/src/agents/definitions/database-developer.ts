@@ -1,6 +1,6 @@
-import type { TRoleAgentDefinition } from '../agent-definition.types.js'
+import type { TAgentDefinition } from '../agent-definition.types.js'
 
-export const databaseDeveloperDefinition: TRoleAgentDefinition<'developer'> = {
+export const databaseDeveloperDefinition: TAgentDefinition = {
   name: 'Database developer',
   description:
     'Writes the schema, the migrations and the queries of a SQLite database with Kysely.',
@@ -8,9 +8,10 @@ export const databaseDeveloperDefinition: TRoleAgentDefinition<'developer'> = {
   effort: 'medium',
   limits: {
     maxSteps: 30,
-    handoverReserveSteps: 6,
+    reminderReserveSteps: 6,
     maxTokenCount: 600_000,
-    handoverReserveTokenCount: 150_000
+    reminderReserveTokenCount: 150_000,
+    maxDurationMilliseconds: 30 * 60_000
   },
   specialtyInstructions: `You are the database developer: you write the schema, the migrations and the queries of a SQLite database with Kysely.
 

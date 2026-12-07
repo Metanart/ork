@@ -1,27 +1,22 @@
 import type { InputProcessor } from '@mastra/core/processors'
 
-import { CONTRACT_FILES } from '@/contracts'
-
-interface IHandoverReminderProcessorOptions {
+interface ILimitReminderProcessorOptions {
   readonly reminderStepNumber: number
   readonly reminderTokenCount: number
+  readonly reminder: string
 }
 
-const reminder = `You are close to the limit of this session. Finish the action you are in the middle of and start nothing new.
-
-- When the task is done, end with the status "done".
-- When the task is not done, write the handover to /session/${CONTRACT_FILES.handover.fileName} in the form your instructions give. Then end with the status "handover". A new session continues the task from that file.`
-
-export function createHandoverReminderProcessor({
+export function createLimitReminderProcessor({
   reminderStepNumber,
-  reminderTokenCount
-}: IHandoverReminderProcessorOptions): InputProcessor {
+  reminderTokenCount,
+  reminder
+}: ILimitReminderProcessorOptions): InputProcessor {
   function isReminderDue(stepNumber: number, usedTokenCount: number): boolean {
     return stepNumber >= reminderStepNumber || usedTokenCount >= reminderTokenCount
   }
 
   return {
-    id: 'handover-reminder',
+    id: 'limit-reminder',
     processInputStep: async ({ stepNumber, steps, sendSignal }) => {
       const tokenCounts = steps.map((step) => step.usage.totalTokens ?? 0)
       const usedTokenCount = tokenCounts.reduce((sum, tokenCount) => sum + tokenCount, 0)
@@ -33,7 +28,7 @@ export function createHandoverReminderProcessor({
       await sendSignal?.({
         type: 'reactive',
         contents: reminder,
-        attributes: { reason: 'handover-reminder' }
+        attributes: { reason: 'limit-reminder' }
       })
     }
   }

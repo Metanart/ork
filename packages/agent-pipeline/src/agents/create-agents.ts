@@ -6,14 +6,14 @@ import { buildDeveloperAgent } from './roles/developer-role.js'
 import { buildReviewerAgent } from './roles/reviewer-role.js'
 import type {
   TAgentDefinitionMatrix,
+  TAgentOptions,
   TAgentRole,
-  TAgents,
-  TRoleAgentOptions
+  TAgents
 } from './agent-definition.types.js'
 
 function createRoleAgents<GRole extends TAgentRole>(
   role: GRole,
-  buildAgent: (options: TRoleAgentOptions<GRole>) => Agent,
+  buildAgent: (options: TAgentOptions) => Agent,
   definitions: TAgentDefinitionMatrix[GRole]
 ): Readonly<Record<TAgentSpecialty, Agent>> {
   const agentEntries = AGENT_SPECIALTIES.map((specialty) => {

@@ -14,12 +14,13 @@ export interface ITemporarySession {
 export async function createTemporarySession(): Promise<ITemporarySession> {
   const rootDirectory = await mkdtemp(join(tmpdir(), 'agent-pipeline-session-'))
   const directories: TSessionDirectories = {
-    taskDirectory: rootDirectory,
+    taskFileDirectory: join(rootDirectory, 'task'),
     sessionDirectory: join(rootDirectory, 'sessions', '001-test-agent'),
     workDirectory: join(rootDirectory, 'work')
   }
   await mkdir(directories.sessionDirectory, { recursive: true })
   await mkdir(directories.workDirectory, { recursive: true })
+  await mkdir(directories.taskFileDirectory, { recursive: true })
   return {
     directories,
     requestContext: createSessionRequestContext(directories),

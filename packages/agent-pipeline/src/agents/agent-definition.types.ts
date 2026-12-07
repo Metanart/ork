@@ -13,21 +13,12 @@ export type TAgentMatrix<GValueByRole extends Readonly<Record<TAgentRole, unknow
   readonly [GRole in TAgentRole]: Readonly<Record<TAgentSpecialty, GValueByRole[GRole]>>
 }
 
-export type TDeveloperAgentLimits = {
+export type TAgentLimits = {
   readonly maxSteps: number
-  readonly handoverReserveSteps: number
+  readonly reminderReserveSteps: number
   readonly maxTokenCount: number
-  readonly handoverReserveTokenCount: number
-}
-
-export type TReviewerAgentLimits = {
-  readonly maxSteps: number
-  readonly maxTokenCount: number
-}
-
-export type TAgentLimitsByRole = {
-  readonly developer: TDeveloperAgentLimits
-  readonly reviewer: TReviewerAgentLimits
+  readonly reminderReserveTokenCount: number
+  readonly maxDurationMilliseconds: number
 }
 
 export type TAgentEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
@@ -38,15 +29,10 @@ export type TAgentDefinition = {
   readonly model: TAnthropicModelPath
   readonly effort: TAgentEffort
   readonly specialtyInstructions: string
+  readonly limits: TAgentLimits
 }
 
-export type TRoleAgentDefinition<GRole extends TAgentRole> = TAgentDefinition & {
-  readonly limits: TAgentLimitsByRole[GRole]
-}
-
-export type TAgentDefinitionMatrix = TAgentMatrix<{
-  readonly [GRole in TAgentRole]: TRoleAgentDefinition<GRole>
-}>
+export type TAgentDefinitionMatrix = TAgentMatrix<Readonly<Record<TAgentRole, TAgentDefinition>>>
 
 export type TAgentsMatrix = TAgentMatrix<Readonly<Record<TAgentRole, Agent>>>
 
@@ -55,10 +41,7 @@ export type TAgents = {
   readonly byId: Readonly<Record<string, Agent>>
 }
 
-export type TRoleAgentOptions<GRole extends TAgentRole> = Omit<
-  TRoleAgentDefinition<GRole>,
-  'model'
-> & {
+export type TAgentOptions = Omit<TAgentDefinition, 'model'> & {
   readonly id: TAgentId
   readonly model: MastraModelConfig
 }

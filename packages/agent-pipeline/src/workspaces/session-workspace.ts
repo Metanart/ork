@@ -35,18 +35,29 @@ export function resolveSessionWorkspace(
   workAccess: TWorkAccess
 ): (context: { requestContext: RequestContext }) => Promise<AnyWorkspace> {
   return async ({ requestContext }) => {
-    const { taskDirectory, sessionDirectory, workDirectory } =
-      readSessionDirectories(requestContext)
+    const {
+      taskFileDirectory,
+      sessionDirectory,
+      workDirectory,
+      sessionsDirectory,
+      reportDirectory
+    } = readSessionDirectories(requestContext)
     return new Workspace({
       id: 'session-workspace',
       name: 'Session workspace',
       mounts: {
-        '/task': new LocalFilesystem({ basePath: taskDirectory, readOnly: true }),
+        '/task': new LocalFilesystem({ basePath: taskFileDirectory, readOnly: true }),
         '/session': new LocalFilesystem({ basePath: sessionDirectory }),
         '/work': new LocalFilesystem({
           basePath: workDirectory,
           readOnly: workAccess === 'read-only'
-        })
+        }),
+        ...(sessionsDirectory
+          ? { '/sessions': new LocalFilesystem({ basePath: sessionsDirectory, readOnly: true }) }
+          : {}),
+        ...(reportDirectory
+          ? { '/report': new LocalFilesystem({ basePath: reportDirectory, readOnly: true }) }
+          : {})
       },
       tools: {
         [WORKSPACE_TOOLS.FILESYSTEM.WRITE_FILE]: { requireReadBeforeWrite: true },

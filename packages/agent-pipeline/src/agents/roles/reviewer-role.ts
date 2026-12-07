@@ -1,11 +1,18 @@
 import { Agent } from '@mastra/core/agent'
 
-import { createTokenLimitProcessor } from '@/processors'
+import { CONTRACT_FILES } from '@/contracts'
+import { createLimitReminderProcessor, createTokenLimitProcessor } from '@/processors'
 import { resolveSessionWorkspace } from '@/workspaces'
 
-import type { TRoleAgentOptions } from '../agent-definition.types.js'
+import type { TAgentOptions } from '../agent-definition.types.js'
 
 import { formatContractInstructions } from './contract-instructions.js'
+
+const REVIEW_REMINDER = `You are close to the limit of this session. Stop checking and start nothing new.
+
+- Write the review to /session/${CONTRACT_FILES.review.fileName} now, in the form your instructions give, from what you have checked so far.
+- When you could not check a part of the work, add a finding that names that part.
+- Then end with the verdict.`
 
 export function buildReviewerAgent({
   id,
@@ -15,7 +22,7 @@ export function buildReviewerAgent({
   effort,
   specialtyInstructions,
   limits
-}: TRoleAgentOptions<'reviewer'>): Agent {
+}: TAgentOptions): Agent {
   return new Agent({
     id,
     name,
@@ -26,7 +33,8 @@ ${specialtyInstructions}
 
 Your workspace:
 
-- /task: the folder of the task, read only. task.md holds the task. sessions/ holds a folder for every session of every agent on the task, with the files that session wrote.
+- /task: the folder of the task, read only. task.md holds the task.
+- /report: the files of the developer session you review, read only. report.md holds its report.
 - /work: the work of the developer, read only.
 - /session: the folder of this session. Write your files here.
 
@@ -40,13 +48,27 @@ Rules of the pipeline:
 - Write the review to the file the message names, in the form below. The developer reads only that file.
 - End with the verdict "approve" when the work does the task, with no findings in the review. End with "request-changes" otherwise.
 
+Limit of the session:
+
+- A session has a limit of steps and a limit of tokens. One step is one answer of yours with its tool calls, and every step spends tokens on the whole session so far.
+- A message may contain <system-reminder>...</system-reminder> tags. The pipeline writes these reminders, not the author of the task. Follow them at once.
+- When a reminder says the session is close to its limit, write the review at once.
+
 ${formatContractInstructions([{ kind: 'review', title: 'The review' }])}`,
     model,
     workspace: resolveSessionWorkspace('read-only'),
-    inputProcessors: [createTokenLimitProcessor({ maxTokenCount: limits.maxTokenCount })],
-    defaultOptions: {
+    inputProcessors: [
+      createLimitReminderProcessor({
+        reminderStepNumber: limits.maxSteps - limits.reminderReserveSteps,
+        reminderTokenCount: limits.maxTokenCount - limits.reminderReserveTokenCount,
+        reminder: REVIEW_REMINDER
+      }),
+      createTokenLimitProcessor({ maxTokenCount: limits.maxTokenCount })
+    ],
+    defaultOptions: () => ({
       maxSteps: limits.maxSteps,
-      providerOptions: { anthropic: { effort } }
-    }
+      abortSignal: AbortSignal.timeout(limits.maxDurationMilliseconds),
+      providerOptions: { anthropic: { effort, cacheControl: { type: 'ephemeral' } } }
+    })
   })
 }

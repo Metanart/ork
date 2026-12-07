@@ -9,10 +9,12 @@ export const SESSIONS_FOLDER_NAME = 'sessions'
 
 function describeTaskFolder(tasksDirectory: string, taskId: string): TTaskFolder {
   const taskDirectory = join(tasksDirectory, taskId)
+  const taskFileDirectory = join(taskDirectory, 'task')
   return {
     taskId,
     taskDirectory,
-    taskFile: join(taskDirectory, 'task.md'),
+    taskFileDirectory,
+    taskFile: join(taskFileDirectory, 'task.md'),
     journalFile: join(taskDirectory, 'journal.jsonl'),
     sessionsDirectory: join(taskDirectory, SESSIONS_FOLDER_NAME),
     workDirectory: join(taskDirectory, 'work')
@@ -55,6 +57,7 @@ export async function openTaskFolder({
     )
   }
   const taskFolder = describeTaskFolder(tasksDirectory, taskId)
+  await mkdir(taskFolder.taskFileDirectory, { recursive: true })
   await mkdir(taskFolder.sessionsDirectory, { recursive: true })
   await mkdir(taskFolder.workDirectory, { recursive: true })
   await writeTaskText(taskFolder, task)

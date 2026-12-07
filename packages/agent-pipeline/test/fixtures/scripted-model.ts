@@ -5,7 +5,21 @@ export interface IScriptedToolCall {
   readonly toolInput: Readonly<Record<string, unknown>>
 }
 
-export type TScriptedReply = string | IScriptedToolCall
+export interface IScriptedHang {
+  readonly isHanging: true
+}
+
+export type TScriptedReply = string | IScriptedToolCall | IScriptedHang
+
+export const HANGING_REPLY: IScriptedHang = { isHanging: true }
+
+function waitForAbort(abortSignal: AbortSignal | undefined): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    abortSignal?.addEventListener('abort', () => {
+      reject(abortSignal.reason)
+    })
+  })
+}
 
 export function createScriptedModel(
   replies: readonly TScriptedReply[],
@@ -18,12 +32,15 @@ export function createScriptedModel(
     provider: 'scripted-provider',
     modelId: 'scripted-model',
     supportedUrls: {},
-    doGenerate: async ({ prompt, providerOptions }) => {
+    doGenerate: async ({ prompt, providerOptions, abortSignal }) => {
       receivedPrompts.push(JSON.stringify(prompt))
       receivedProviderOptions.push(providerOptions)
       const reply = replies[Math.min(callCount, replies.length - 1)] ?? ''
       callCount += 1
       const usage = { inputTokens: 10, outputTokens: 20, totalTokens: 30 }
+      if (typeof reply !== 'string' && 'isHanging' in reply) {
+        return waitForAbort(abortSignal)
+      }
       if (typeof reply === 'string') {
         return {
           content: [{ type: 'text', text: reply }],

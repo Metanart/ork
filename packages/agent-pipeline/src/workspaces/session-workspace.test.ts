@@ -12,16 +12,21 @@ import type { TSessionDirectories } from './session-workspace.types.js'
 
 let rootDirectory: string
 let directories: TSessionDirectories
+let sessionsDirectory: string
+let reportDirectory: string
 
 beforeEach(async () => {
   rootDirectory = await mkdtemp(join(tmpdir(), 'session-workspace-'))
-  const taskDirectory = join(rootDirectory, 'task')
+  sessionsDirectory = join(rootDirectory, 'sessions')
+  reportDirectory = join(sessionsDirectory, '001-logic-developer-agent')
   directories = {
-    taskDirectory,
-    sessionDirectory: join(taskDirectory, 'sessions', '001-logic-developer-agent'),
-    workDirectory: join(taskDirectory, 'work')
+    taskFileDirectory: join(rootDirectory, 'task'),
+    sessionDirectory: join(sessionsDirectory, '002-logic-reviewer-agent'),
+    workDirectory: join(rootDirectory, 'work')
   }
+  await mkdir(directories.taskFileDirectory, { recursive: true })
   await mkdir(directories.sessionDirectory, { recursive: true })
+  await mkdir(reportDirectory, { recursive: true })
   await mkdir(directories.workDirectory, { recursive: true })
 })
 
@@ -29,9 +34,12 @@ afterEach(async () => {
   await rm(rootDirectory, { recursive: true, force: true })
 })
 
-async function openWorkspace(workAccess: 'read-write' | 'read-only') {
+async function openWorkspace(
+  workAccess: 'read-write' | 'read-only',
+  sessionDirectories: TSessionDirectories = directories
+) {
   const workspace = await resolveSessionWorkspace(workAccess)({
-    requestContext: createSessionRequestContext(directories)
+    requestContext: createSessionRequestContext(sessionDirectories)
   })
   const { filesystem } = workspace
   if (!filesystem) {
@@ -41,8 +49,8 @@ async function openWorkspace(workAccess: 'read-write' | 'read-only') {
 }
 
 describe('resolveSessionWorkspace', () => {
-  it('reads the files of the task under /task', async () => {
-    await writeFile(join(directories.taskDirectory, 'task.md'), 'Write a sum function.')
+  it('reads the task under /task', async () => {
+    await writeFile(join(directories.taskFileDirectory, 'task.md'), 'Write a sum function.')
     const filesystem = await openWorkspace('read-write')
 
     const content = await filesystem.readFile('/task/task.md', { encoding: 'utf8' })
@@ -59,16 +67,46 @@ describe('resolveSessionWorkspace', () => {
     expect(content).toBe('Approve.')
   })
 
-  it('shows a file written under /session to /task', async () => {
-    const filesystem = await openWorkspace('read-write')
+  it('shows a file written under /session to /sessions when the request names the sessions folder', async () => {
+    const filesystem = await openWorkspace('read-write', { ...directories, sessionsDirectory })
 
     await filesystem.writeFile('/session/handover.md', 'Next: tests.')
 
-    const content = await filesystem.readFile(
-      '/task/sessions/001-logic-developer-agent/handover.md',
-      { encoding: 'utf8' }
-    )
+    const content = await filesystem.readFile('/sessions/002-logic-reviewer-agent/handover.md', {
+      encoding: 'utf8'
+    })
     expect(content).toBe('Next: tests.')
+  })
+
+  it('shows no /sessions when the request names no sessions folder', async () => {
+    const filesystem = await openWorkspace('read-write')
+
+    await expect(filesystem.exists('/sessions')).resolves.toBe(false)
+  })
+
+  it('refuses to write under /sessions', async () => {
+    const filesystem = await openWorkspace('read-write', { ...directories, sessionsDirectory })
+
+    await expect(
+      filesystem.writeFile('/sessions/001-logic-developer-agent/report.md', 'Changed.')
+    ).rejects.toMatchObject({ code: 'EACCES' })
+  })
+
+  it('reads the files of the reviewed session under /report when the request names it', async () => {
+    await writeFile(join(reportDirectory, 'report.md'), 'Added sum.')
+    const filesystem = await openWorkspace('read-only', { ...directories, reportDirectory })
+
+    const content = await filesystem.readFile('/report/report.md', { encoding: 'utf8' })
+
+    expect(content).toBe('Added sum.')
+  })
+
+  it('refuses to write under /report', async () => {
+    const filesystem = await openWorkspace('read-only', { ...directories, reportDirectory })
+
+    await expect(filesystem.writeFile('/report/report.md', 'Changed.')).rejects.toMatchObject({
+      code: 'EACCES'
+    })
   })
 
   it('refuses to write under /task', async () => {

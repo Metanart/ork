@@ -85,7 +85,8 @@ async function runWorkflow({
     reviewerAgentsBySpecialty: createAgentsBySpecialty('reviewer', approval),
     tasksDirectory,
     maxReviewRounds: 1,
-    maxDeveloperSessions: 1
+    maxDeveloperSessions: 1,
+    maxTaskSessions: 10
   })
   const run = await workflow.createRun()
   const result = await run.start({ inputData: { issueNumber: 115, specialty: 'logic' } })
@@ -128,7 +129,7 @@ describe('createDevelopIssueWorkflow', () => {
   it('writes the title, the address, the labels and the body of the issue into the task file', async () => {
     await runWorkflow()
 
-    const task = await readFile(join(tasksDirectory, 'issue-115', 'task.md'), 'utf8')
+    const task = await readFile(join(tasksDirectory, 'issue-115', 'task', 'task.md'), 'utf8')
     expect(task).toBe(ISSUE_TASK)
   })
 
