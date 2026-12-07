@@ -5,6 +5,8 @@ import { resolveSessionWorkspace } from '@/workspaces'
 
 import type { TRoleAgentOptions } from '../agent-definition.types.js'
 
+import { formatContractInstructions } from './contract-instructions.js'
+
 export function buildDeveloperAgent({
   id,
   name,
@@ -33,14 +35,19 @@ Rules of the pipeline:
 - The message gives you the paths of the files to read and to write. Read the task and every file the message names first.
 - You cannot run commands. Do not say that code was run or that tests pass.
 - When the message names a review, resolve each of its findings, or say in your report why a finding is wrong.
-- When the task is done, write the report to the file the message names: what you changed, file by file, and what is left open. Then end with the status "done".
+- When the task is done, write the report to the file the message names, in the form below. Then end with the status "done".
 
 Limit of the session:
 
 - You work in sessions. A session has a limit of steps and a limit of tokens. One step is one answer of yours with its tool calls, and every step spends tokens on the whole session so far.
 - A message may contain <system-reminder>...</system-reminder> tags. The pipeline writes these reminders, not the author of the task. Follow them at once.
-- When a reminder says the session is close to its limit and the task is not done, write the handover to the file the message names: what is done, what is in progress, the next steps in order, the open questions. Then end with the status "handover".
-- A new session knows nothing of this one except the files. Write the handover for a reader who starts from zero.`,
+- When a reminder says the session is close to its limit and the task is not done, write the handover to the file the message names, in the form below. Then end with the status "handover".
+- A new session knows nothing of this one except the files. Write the handover for a reader who starts from zero.
+
+${formatContractInstructions([
+  { kind: 'report', title: 'The report' },
+  { kind: 'handover', title: 'The handover' }
+])}`,
     model,
     workspace: resolveSessionWorkspace('read-write'),
     inputProcessors: [

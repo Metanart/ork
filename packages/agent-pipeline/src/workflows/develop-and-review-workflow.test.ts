@@ -6,6 +6,7 @@ import { Agent } from '@mastra/core/agent'
 
 import { createHandoverReminderProcessor, createTokenLimitProcessor } from '@/processors'
 import { openTaskFolder, readTaskJournal } from '@/tasks'
+import { HANDOVER_TEXT, REPORT_TEXT, REVIEW_TEXT } from '@/test/fixtures/contract-file-texts.js'
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
 import {
   createScriptedModel,
@@ -43,9 +44,9 @@ function writeFileCall(path: string, content: string): IScriptedToolCall {
   return { toolName: 'mastra_workspace_write_file', toolInput: { path, content } }
 }
 
-const writeReport = writeFileCall('/session/report.md', 'Wrote sum.ts.')
-const writeHandover = writeFileCall('/session/handover.md', 'Next: negative numbers.')
-const writeReview = writeFileCall('/session/review.md', 'sum.ts has no test for negatives.')
+const writeReport = writeFileCall('/session/report.md', REPORT_TEXT)
+const writeHandover = writeFileCall('/session/handover.md', HANDOVER_TEXT)
+const writeReview = writeFileCall('/session/review.md', REVIEW_TEXT)
 const doneReply = JSON.stringify({ status: 'done' })
 const handoverReply = JSON.stringify({ status: 'handover' })
 const approveReply = JSON.stringify({ verdict: 'approve' })
@@ -360,7 +361,7 @@ describe('createDevelopAndReviewWorkflow', () => {
       join(tasksDirectory, TASK_ID, 'sessions', '001-logic-developer-agent', 'handover.md'),
       'utf8'
     )
-    expect(handover).toBe('Next: negative numbers.')
+    expect(handover).toBe(HANDOVER_TEXT)
   })
 
   it('continues the numbering of the sessions in a later run of the same task', async () => {
@@ -406,6 +407,57 @@ describe('createDevelopAndReviewWorkflow', () => {
       code: 'CONTRACT_FILE_MISSING',
       details: { agentId: 'logic-reviewer-agent', sessionNumber: 2, kind: 'review' }
     })
+  })
+
+  it('fails with CONTRACT_FILE_INVALID when the report lacks a section of its form', async () => {
+    const reportWithoutDecisions = REPORT_TEXT.replace('## Decisions', 'Decisions:')
+    const { status, error, reviewerPromptsBySpecialty } = await runWorkflow({
+      developerReplies: [writeFileCall('/session/report.md', reportWithoutDecisions), doneReply]
+    })
+
+    expect(status).toBe('failed')
+    expect(error).toMatchObject({
+      code: 'CONTRACT_FILE_INVALID',
+      details: {
+        agentId: 'logic-developer-agent',
+        sessionNumber: 1,
+        kind: 'report',
+        missingSections: 'Decisions',
+        emptySections: ''
+      }
+    })
+    expect(reviewerPromptsBySpecialty.logic).toHaveLength(0)
+  })
+
+  it('fails with CONTRACT_FILE_INVALID when the review is longer than its limit', async () => {
+    const longReview = REVIEW_TEXT.padEnd(8_001, '.')
+    const { status, error } = await runWorkflow({
+      reviewerReplies: [writeFileCall('/session/review.md', longReview), approveReply]
+    })
+
+    expect(status).toBe('failed')
+    expect(error).toMatchObject({
+      code: 'CONTRACT_FILE_INVALID',
+      details: {
+        agentId: 'logic-reviewer-agent',
+        sessionNumber: 2,
+        kind: 'review',
+        characterCount: 8_001,
+        maxCharacterCount: 8_000
+      }
+    })
+  })
+
+  it('records a session with an invalid contract file without the file in the journal', async () => {
+    await runWorkflow({
+      developerReplies: [writeFileCall('/session/report.md', 'Done.'), doneReply]
+    })
+
+    const journal = await readJournal()
+    expect(journal).toMatchObject([
+      { type: 'session-started', number: 1 },
+      { type: 'session-finished', number: 1, status: 'done', contractFiles: [] }
+    ])
   })
 
   it('records a session that failed its contract in the journal', async () => {

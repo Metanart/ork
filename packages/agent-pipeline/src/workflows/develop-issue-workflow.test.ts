@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Agent } from '@mastra/core/agent'
 
 import { GithubIssueError, type TGithubIssue } from '@/github'
+import { REPORT_TEXT, REVIEW_TEXT } from '@/test/fixtures/contract-file-texts.js'
 import { createScriptedModel, type TScriptedReply } from '@/test/fixtures/scripted-model.js'
 import { resolveSessionWorkspace } from '@/workspaces'
 
@@ -40,11 +41,11 @@ function writeFileCall(path: string, content: string): TScriptedReply {
 }
 
 const developerSession: readonly TScriptedReply[] = [
-  writeFileCall('/session/report.md', 'Wrote parse-duration.ts.'),
+  writeFileCall('/session/report.md', REPORT_TEXT),
   JSON.stringify({ status: 'done' })
 ]
 const approval: readonly TScriptedReply[] = [
-  writeFileCall('/session/review.md', 'Looks right.'),
+  writeFileCall('/session/review.md', REVIEW_TEXT),
   JSON.stringify({ verdict: 'approve' })
 ]
 

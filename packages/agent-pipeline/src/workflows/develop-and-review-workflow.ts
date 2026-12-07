@@ -1,10 +1,11 @@
-import { access } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import type { Agent } from '@mastra/core/agent'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
 
-import { AGENT_SPECIALTIES, HANDOVER_FILE_NAME } from '@/shared'
+import { checkContractFile, CONTRACT_FILES, type TContractKind } from '@/contracts'
+import { AGENT_SPECIALTIES } from '@/shared'
 import {
   finishTaskSession,
   openTaskFolder,
@@ -17,8 +18,6 @@ import { createSessionRequestContext } from '@/workspaces'
 import { DevelopAndReviewError } from './develop-and-review-error.js'
 
 const WORKFLOW_ID = 'develop-and-review'
-const REPORT_FILE_NAME = 'report.md'
-const REVIEW_FILE_NAME = 'review.md'
 
 const specialtySchema = z.enum(AGENT_SPECIALTIES)
 
@@ -30,11 +29,6 @@ export interface IDevelopAndReviewWorkflowOptions {
   readonly tasksDirectory: string
   readonly maxReviewRounds: number
   readonly maxDeveloperSessions: number
-}
-
-interface IContractFile {
-  readonly kind: string
-  readonly fileName: string
 }
 
 const taskSchema = z.object({
@@ -84,8 +78,8 @@ function formatDeveloperPrompt(reviewPath: string | undefined, handoverPath: str
     )
   }
   lines.push(
-    `When the task is done, write the report to /session/${REPORT_FILE_NAME}.`,
-    `When a reminder says the session is close to its limit, write the handover to /session/${HANDOVER_FILE_NAME}.`
+    `When the task is done, write the report to /session/${CONTRACT_FILES.report.fileName}.`,
+    `When a reminder says the session is close to its limit, write the handover to /session/${CONTRACT_FILES.handover.fileName}.`
   )
   return lines.join('\n')
 }
@@ -95,17 +89,16 @@ function formatReviewerPrompt(reportPath: string): string {
     `The task is in ${formatTaskPath('task.md')}.`,
     `The report of the developer is in ${formatTaskPath(reportPath)}.`,
     'The work is in /work.',
-    `Write the review to /session/${REVIEW_FILE_NAME}.`
+    `Write the review to /session/${CONTRACT_FILES.review.fileName}.`
   ].join('\n')
 }
 
-async function hasFile(path: string): Promise<boolean> {
+async function readFileIfPresent(path: string): Promise<string | undefined> {
   try {
-    await access(path)
-    return true
+    return await readFile(path, 'utf8')
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
-      return false
+      return undefined
     }
     throw error
   }
@@ -124,22 +117,41 @@ async function finishWithContractFile(
   session: TTaskSession,
   agentId: string,
   status: string,
-  contractFile: IContractFile
+  kind: TContractKind
 ): Promise<string> {
-  if (!(await hasFile(join(session.sessionDirectory, contractFile.fileName)))) {
+  const { fileName } = CONTRACT_FILES[kind]
+  const text = await readFileIfPresent(join(session.sessionDirectory, fileName))
+  if (text === undefined) {
     await finishTaskSession(taskFolder, { number: session.number, status, contractFiles: [] })
     throw new DevelopAndReviewError(
       'CONTRACT_FILE_MISSING',
-      `The session ${String(session.number)} of ${agentId} ended without ${contractFile.fileName}`,
-      { agentId, sessionNumber: session.number, kind: contractFile.kind }
+      `The session ${String(session.number)} of ${agentId} ended without ${fileName}`,
+      { agentId, sessionNumber: session.number, kind }
+    )
+  }
+  const check = checkContractFile(kind, text)
+  if (!check.isValid) {
+    await finishTaskSession(taskFolder, { number: session.number, status, contractFiles: [] })
+    throw new DevelopAndReviewError(
+      'CONTRACT_FILE_INVALID',
+      `The session ${String(session.number)} of ${agentId} wrote ${fileName} out of its form`,
+      {
+        agentId,
+        sessionNumber: session.number,
+        kind,
+        missingSections: check.missingSections.join(', '),
+        emptySections: check.emptySections.join(', '),
+        characterCount: check.characterCount,
+        maxCharacterCount: check.maxCharacterCount
+      }
     )
   }
   await finishTaskSession(taskFolder, {
     number: session.number,
     status,
-    contractFiles: [contractFile]
+    contractFiles: [{ kind, fileName }]
   })
-  return `${session.sessionPath}/${contractFile.fileName}`
+  return `${session.sessionPath}/${fileName}`
 }
 
 export function createDevelopAndReviewSteps({
@@ -217,7 +229,7 @@ export function createDevelopAndReviewSteps({
             developerSession,
             developerAgent.id,
             status,
-            { kind: 'handover', fileName: HANDOVER_FILE_NAME }
+            'handover'
           )
           continue
         }
@@ -226,7 +238,7 @@ export function createDevelopAndReviewSteps({
           developerSession,
           developerAgent.id,
           status,
-          { kind: 'report', fileName: REPORT_FILE_NAME }
+          'report'
         )
 
         const reviewerSession = await startSession(reviewerAgent, 'reviewer')
@@ -266,7 +278,7 @@ export function createDevelopAndReviewSteps({
           reviewerSession,
           reviewerAgent.id,
           verdict,
-          { kind: 'review', fileName: REVIEW_FILE_NAME }
+          'review'
         )
         return {
           taskId,

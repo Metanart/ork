@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { CONTRACT_FILES, formatContractTemplate } from '@/contracts'
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
 import { createScriptedModel, type TScriptedReply } from '@/test/fixtures/scripted-model.js'
 import {
@@ -49,6 +50,17 @@ describe('buildReviewerAgent', () => {
 
     expect(instructions).toMatch(/^You are a reviewer in a pipeline of two agents\./)
     expect(instructions).toContain(SPECIALTY_INSTRUCTIONS)
+  })
+
+  it('gives the reviewer the template and the size limit of the review', async () => {
+    const agent = createReviewerAgent({ maxSteps: 5, maxTokenCount: 10_000 }, ['Done.'], [])
+
+    const instructions = await agent.getInstructions()
+
+    expect(instructions).toContain(formatContractTemplate('review'))
+    expect(instructions).toContain(
+      `at most ${String(CONTRACT_FILES.review.maxCharacterCount)} characters`
+    )
   })
 
   it('lets the reviewer write the files of its session', async () => {
