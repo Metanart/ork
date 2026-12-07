@@ -10,6 +10,7 @@ import type {
 
 const HOME_DIRECTORY_VARIABLE = 'AGENT_PIPELINE_HOME'
 const WORKSPACE_DIRECTORY_NAME = 'workspace'
+const RULES_DIRECTORY_PATH = ['.claude', 'rules'] as const
 
 function findDirectoryUp(
   startDirectory: string,
@@ -45,24 +46,24 @@ function findPackageRoot(
   return packageRoot
 }
 
+function findCheckoutRoot(packageRoot: string, readGitEntry: TGitEntryReader): string | undefined {
+  return findDirectoryUp(packageRoot, (directory) => readGitEntry(directory) !== undefined)
+}
+
 function findMainRepositoryRoot(
-  packageRoot: string,
+  checkoutRoot: string | undefined,
   readGitEntry: TGitEntryReader
 ): string | undefined {
-  const repositoryRoot = findDirectoryUp(
-    packageRoot,
-    (directory) => readGitEntry(directory) !== undefined
-  )
-  if (repositoryRoot === undefined) {
+  if (checkoutRoot === undefined) {
     return undefined
   }
-  const gitEntry = readGitEntry(repositoryRoot)
+  const gitEntry = readGitEntry(checkoutRoot)
   if (gitEntry?.kind !== 'file') {
-    return repositoryRoot
+    return checkoutRoot
   }
-  const gitDirectory = resolve(repositoryRoot, gitEntry.gitDirectory)
+  const gitDirectory = resolve(checkoutRoot, gitEntry.gitDirectory)
   const isWorktree = basename(dirname(gitDirectory)) === 'worktrees'
-  return isWorktree ? dirname(dirname(dirname(gitDirectory))) : repositoryRoot
+  return isWorktree ? dirname(dirname(dirname(gitDirectory))) : checkoutRoot
 }
 
 function isInside(directory: string, parentDirectory: string): boolean {
@@ -107,13 +108,17 @@ export function resolveLocalDirectories({
   homeDirectoryOverride
 }: TResolveLocalDirectoriesOptions): TLocalDirectories {
   const packageRoot = findPackageRoot(startDirectory, packageName, readPackageName)
-  const repositoryRoot = findMainRepositoryRoot(packageRoot, readGitEntry)
+  const checkoutRoot = findCheckoutRoot(packageRoot, readGitEntry)
+  const repositoryRoot = findMainRepositoryRoot(checkoutRoot, readGitEntry)
   const homeDirectory =
     homeDirectoryOverride === undefined
       ? resolveDefaultHome(packageRoot, repositoryRoot)
       : checkHomeOverride(homeDirectoryOverride, repositoryRoot)
   return {
     dataDirectory: join(packageRoot, '.data'),
-    workspaceDirectory: join(homeDirectory, WORKSPACE_DIRECTORY_NAME)
+    workspaceDirectory: join(homeDirectory, WORKSPACE_DIRECTORY_NAME),
+    ...(checkoutRoot === undefined
+      ? {}
+      : { rulesDirectory: join(checkoutRoot, ...RULES_DIRECTORY_PATH) })
   }
 }

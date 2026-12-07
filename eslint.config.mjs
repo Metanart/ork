@@ -17,9 +17,10 @@ import {
 const AGENT_PIPELINE_SOURCE = 'packages/agent-pipeline/src'
 
 const AGENT_PIPELINE_DOMAIN_IMPORTS = {
-  agents: ['processors', 'workspaces', 'contracts', 'config', 'shared'],
-  workflows: ['github', 'tasks', 'workspaces', 'contracts', 'shared'],
+  agents: ['processors', 'rules', 'workspaces', 'contracts', 'config', 'shared'],
+  workflows: ['github', 'tasks', 'rules', 'workspaces', 'contracts', 'shared'],
   processors: ['contracts'],
+  rules: [],
   workspaces: [],
   tasks: [],
   contracts: [],

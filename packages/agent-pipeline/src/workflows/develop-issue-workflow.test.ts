@@ -89,7 +89,9 @@ async function runWorkflow({
     maxTaskSessions: 10
   })
   const run = await workflow.createRun()
-  const result = await run.start({ inputData: { issueNumber: 115, specialty: 'logic' } })
+  const result = await run.start({
+    inputData: { issueNumber: 115, specialty: 'logic', targetPaths: ['packages/agent-pipeline'] }
+  })
   return {
     status: result.status,
     output: result.status === 'success' ? result.result : undefined,

@@ -6,7 +6,7 @@ import { LibSQLStore } from '@mastra/libsql'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 
 import { agents } from '@/agents'
-import { dataDirectory, readGithubSettings, workspaceDirectory } from '@/config'
+import { dataDirectory, readGithubSettings, rulesDirectory, workspaceDirectory } from '@/config'
 import { fetchGithubIssue } from '@/github'
 import { createDevelopAndReviewWorkflow, createDevelopIssueWorkflow } from '@/workflows'
 
@@ -22,7 +22,8 @@ const developAndReviewOptions = {
   tasksDirectory: workspaceDirectory,
   maxReviewRounds: MAX_REVIEW_ROUNDS,
   maxDeveloperSessions: MAX_DEVELOPER_SESSIONS,
-  maxTaskSessions: MAX_TASK_SESSIONS
+  maxTaskSessions: MAX_TASK_SESSIONS,
+  ...(rulesDirectory ? { rulesDirectory } : {})
 }
 
 const developAndReviewWorkflow = createDevelopAndReviewWorkflow(developAndReviewOptions)

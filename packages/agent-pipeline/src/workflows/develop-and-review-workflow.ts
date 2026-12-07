@@ -5,6 +5,7 @@ import type { Agent } from '@mastra/core/agent'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
 
 import { checkContractFile, CONTRACT_FILES, type TContractKind } from '@/contracts'
+import { readProjectRules, selectProjectRules, setProjectRules, type TProjectRule } from '@/rules'
 import { AGENT_SPECIALTIES } from '@/shared'
 import {
   finishTaskSession,
@@ -31,12 +32,14 @@ export interface IDevelopAndReviewWorkflowOptions {
   readonly maxReviewRounds: number
   readonly maxDeveloperSessions: number
   readonly maxTaskSessions: number
+  readonly rulesDirectory?: string
 }
 
 const taskSchema = z.object({
   taskId: z.string(),
   task: z.string(),
-  specialty: specialtySchema
+  specialty: specialtySchema,
+  targetPaths: z.array(z.string().min(1)).min(1)
 })
 
 const developmentSchema = z.object({ status: z.enum(['done', 'handover']) })
@@ -53,13 +56,14 @@ const reviewedRoundSchema = z.object({
   task: z.string(),
   taskDirectory: z.string(),
   specialty: specialtySchema,
+  targetPaths: taskSchema.shape.targetPaths,
   round: z.number(),
   developerSessionCount: z.number(),
   verdict: reviewSchema.shape.verdict,
   reviewPath: z.string()
 })
 
-const workflowOutputSchema = reviewedRoundSchema.omit({ task: true })
+const workflowOutputSchema = reviewedRoundSchema.omit({ task: true, targetPaths: true })
 
 type TReviewedRound = z.infer<typeof reviewedRoundSchema>
 
@@ -108,26 +112,45 @@ async function readFileIfPresent(path: string): Promise<string | undefined> {
   }
 }
 
-function createDeveloperRequestContext(taskFolder: TTaskFolder, session: TTaskSession) {
-  return createSessionRequestContext({
+async function readTaskProjectRules(
+  rulesDirectory: string | undefined,
+  targetPaths: readonly string[]
+): Promise<readonly TProjectRule[]> {
+  if (rulesDirectory === undefined) {
+    return []
+  }
+  return selectProjectRules(await readProjectRules(rulesDirectory), targetPaths)
+}
+
+function createDeveloperRequestContext(
+  taskFolder: TTaskFolder,
+  session: TTaskSession,
+  projectRules: readonly TProjectRule[]
+) {
+  const requestContext = createSessionRequestContext({
     taskFileDirectory: taskFolder.taskFileDirectory,
     sessionDirectory: session.sessionDirectory,
     workDirectory: taskFolder.workDirectory,
     sessionsDirectory: taskFolder.sessionsDirectory
   })
+  setProjectRules(requestContext, projectRules)
+  return requestContext
 }
 
 function createReviewerRequestContext(
   taskFolder: TTaskFolder,
   session: TTaskSession,
-  reviewedSession: TTaskSession
+  reviewedSession: TTaskSession,
+  projectRules: readonly TProjectRule[]
 ) {
-  return createSessionRequestContext({
+  const requestContext = createSessionRequestContext({
     taskFileDirectory: taskFolder.taskFileDirectory,
     sessionDirectory: session.sessionDirectory,
     workDirectory: taskFolder.workDirectory,
     reportDirectory: reviewedSession.sessionDirectory
   })
+  setProjectRules(requestContext, projectRules)
+  return requestContext
 }
 
 async function checkTaskSessionLimit(
@@ -193,7 +216,8 @@ export function createDevelopAndReviewSteps({
   tasksDirectory,
   maxReviewRounds,
   maxDeveloperSessions,
-  maxTaskSessions
+  maxTaskSessions,
+  rulesDirectory
 }: IDevelopAndReviewWorkflowOptions) {
   const roundStep = createStep({
     id: 'develop-and-review-round',
@@ -201,11 +225,12 @@ export function createDevelopAndReviewSteps({
     outputSchema: reviewedRoundSchema,
     execute: async ({ inputData, runId, tracingContext }) => {
       const tracingOptions = tracingContext ? { tracingContext } : {}
-      const { taskId, task, specialty } = inputData
+      const { taskId, task, specialty, targetPaths } = inputData
       const round = inputData.round + 1
       const developerAgent = developerAgentsBySpecialty[specialty]
       const reviewerAgent = reviewerAgentsBySpecialty[specialty]
       const taskFolder = await openTaskFolder({ tasksDirectory, taskId, task })
+      const projectRules = await readTaskProjectRules(rulesDirectory, targetPaths)
       const startSession = async (agent: Agent, role: string) => {
         await checkTaskSessionLimit(taskFolder, maxTaskSessions)
         return startTaskSession(taskFolder, {
@@ -228,7 +253,11 @@ export function createDevelopAndReviewSteps({
           formatDeveloperPrompt(inputData.reviewPath, handoverPath),
           {
             structuredOutput: { schema: developmentSchema, jsonPromptInjection: 'auto' },
-            requestContext: createDeveloperRequestContext(taskFolder, developerSession),
+            requestContext: createDeveloperRequestContext(
+              taskFolder,
+              developerSession,
+              projectRules
+            ),
             ...tracingOptions
           }
         )
@@ -295,7 +324,8 @@ export function createDevelopAndReviewSteps({
           requestContext: createReviewerRequestContext(
             taskFolder,
             reviewerSession,
-            developerSession
+            developerSession,
+            projectRules
           ),
           ...tracingOptions
         })
@@ -349,6 +379,7 @@ export function createDevelopAndReviewSteps({
           task,
           taskDirectory: taskFolder.taskDirectory,
           specialty,
+          targetPaths,
           round,
           developerSessionCount,
           verdict,
