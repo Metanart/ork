@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { Agent } from '@mastra/core/agent'
-import type { MastraModelConfig } from '@mastra/core/llm'
+
+import { noteTool, noteToolCall } from '../../../test/fixtures/note-tool.js'
+import { createScriptedModel, type TScriptedReply } from '../../../test/fixtures/scripted-model.js'
+import { HANDOVER_FILE_NAME } from '../handover-file.js'
 
 import { createDevelopAndReviewWorkflow } from './develop-and-review-workflow.js'
 
@@ -11,9 +14,17 @@ interface IReview {
   findings: string[]
 }
 
+interface IWorkflowRunOptions {
+  readonly reviews: readonly IReview[]
+  readonly developerReplies?: readonly TScriptedReply[]
+  readonly specialty?: TSpecialty
+  readonly maxDeveloperSessions?: number
+}
+
 interface IWorkflowRun {
   status: string
   output: unknown
+  error: unknown
   developerPromptsBySpecialty: Record<TSpecialty, string[]>
   reviewerPromptsBySpecialty: Record<TSpecialty, string[]>
 }
@@ -21,40 +32,21 @@ interface IWorkflowRun {
 const approval: IReview = { verdict: 'approve', findings: [] }
 const missingTestFinding = 'sum.ts has no test for negative numbers'
 const changeRequest: IReview = { verdict: 'request-changes', findings: [missingTestFinding] }
+const doneReply = JSON.stringify({ status: 'done', report: 'Wrote sum.ts.' })
+const handoverReply = JSON.stringify({ status: 'handover', report: 'Wrote half of sum.ts.' })
 
-function createModel(
-  responses: readonly string[],
-  receivedPrompts: string[] = []
-): MastraModelConfig {
-  let callCount = 0
-  return {
-    specificationVersion: 'v2',
-    provider: 'fake-provider',
-    modelId: 'fake-model',
-    supportedUrls: {},
-    doGenerate: async ({ prompt }) => {
-      receivedPrompts.push(JSON.stringify(prompt))
-      const response = responses[Math.min(callCount, responses.length - 1)] ?? ''
-      callCount += 1
-      return {
-        content: [{ type: 'text', text: response }],
-        finishReason: 'stop',
-        usage: { inputTokens: 10, outputTokens: 20, totalTokens: 30 },
-        warnings: []
-      }
-    },
-    doStream: async () => {
-      throw new Error('The fake model does not stream')
-    }
-  }
-}
-
-function createDeveloperAgent(specialty: TSpecialty, receivedPrompts: string[]): Agent {
+function createDeveloperAgent(
+  specialty: TSpecialty,
+  replies: readonly TScriptedReply[],
+  receivedPrompts: string[]
+): Agent {
   return new Agent({
     id: `${specialty}-developer-agent`,
     name: `${specialty} developer`,
     instructions: 'Do the task.',
-    model: createModel(['Wrote sum.ts.'], receivedPrompts)
+    model: createScriptedModel(replies, receivedPrompts),
+    tools: { noteTool },
+    defaultOptions: { maxSteps: 2 }
   })
 }
 
@@ -67,18 +59,19 @@ function createReviewerAgent(
     id: `${specialty}-reviewer-agent`,
     name: `${specialty} reviewer`,
     instructions: 'Review the work.',
-    model: createModel(
+    model: createScriptedModel(
       reviews.map((review) => JSON.stringify(review)),
       receivedPrompts
     )
   })
 }
 
-async function runWorkflow(
-  reviews: readonly IReview[],
-  maxReviewRounds: number,
-  specialty: TSpecialty = 'logic'
-): Promise<IWorkflowRun> {
+async function runWorkflow({
+  reviews,
+  developerReplies = [doneReply],
+  specialty = 'logic',
+  maxDeveloperSessions = 3
+}: IWorkflowRunOptions): Promise<IWorkflowRun> {
   const developerPromptsBySpecialty: Record<TSpecialty, string[]> = {
     logic: [],
     ui: [],
@@ -91,16 +84,21 @@ async function runWorkflow(
   }
   const workflow = createDevelopAndReviewWorkflow({
     developerAgentsBySpecialty: {
-      logic: createDeveloperAgent('logic', developerPromptsBySpecialty.logic),
-      ui: createDeveloperAgent('ui', developerPromptsBySpecialty.ui),
-      database: createDeveloperAgent('database', developerPromptsBySpecialty.database)
+      logic: createDeveloperAgent('logic', developerReplies, developerPromptsBySpecialty.logic),
+      ui: createDeveloperAgent('ui', developerReplies, developerPromptsBySpecialty.ui),
+      database: createDeveloperAgent(
+        'database',
+        developerReplies,
+        developerPromptsBySpecialty.database
+      )
     },
     reviewerAgentsBySpecialty: {
       logic: createReviewerAgent('logic', reviews, reviewerPromptsBySpecialty.logic),
       ui: createReviewerAgent('ui', reviews, reviewerPromptsBySpecialty.ui),
       database: createReviewerAgent('database', reviews, reviewerPromptsBySpecialty.database)
     },
-    maxReviewRounds
+    maxReviewRounds: 2,
+    maxDeveloperSessions
   })
   const run = await workflow.createRun()
   const result = await run.start({
@@ -109,6 +107,7 @@ async function runWorkflow(
   return {
     status: result.status,
     output: result.status === 'success' ? result.result : undefined,
+    error: result.status === 'failed' ? result.error : undefined,
     developerPromptsBySpecialty,
     reviewerPromptsBySpecialty
   }
@@ -116,13 +115,16 @@ async function runWorkflow(
 
 describe('createDevelopAndReviewWorkflow', () => {
   it('finishes after one round when the reviewer approves', async () => {
-    const { status, output, developerPromptsBySpecialty } = await runWorkflow([approval], 2)
+    const { status, output, developerPromptsBySpecialty } = await runWorkflow({
+      reviews: [approval]
+    })
 
     expect(status).toBe('success')
     expect(output).toEqual({
       task: 'Write a sum function.',
       specialty: 'logic',
       round: 1,
+      developerSessionCount: 1,
       developerReport: 'Wrote sum.ts.',
       review: approval
     })
@@ -130,7 +132,7 @@ describe('createDevelopAndReviewWorkflow', () => {
   })
 
   it('gives the task to the developer', async () => {
-    const { developerPromptsBySpecialty } = await runWorkflow([approval], 2)
+    const { developerPromptsBySpecialty } = await runWorkflow({ reviews: [approval] })
 
     expect(developerPromptsBySpecialty.logic[0]).toContain('Write a sum function.')
   })
@@ -143,9 +145,7 @@ describe('createDevelopAndReviewWorkflow', () => {
     'gives the task only to the developer and the reviewer of the $specialty specialty when the input names it',
     async ({ specialty, idleSpecialties }) => {
       const { output, developerPromptsBySpecialty, reviewerPromptsBySpecialty } = await runWorkflow(
-        [approval],
-        2,
-        specialty
+        { reviews: [approval], specialty }
       )
 
       expect(output).toMatchObject({ specialty })
@@ -159,18 +159,19 @@ describe('createDevelopAndReviewWorkflow', () => {
   )
 
   it('runs another round when the reviewer requests changes', async () => {
-    const { output, developerPromptsBySpecialty } = await runWorkflow([changeRequest, approval], 2)
+    const { output, developerPromptsBySpecialty } = await runWorkflow({
+      reviews: [changeRequest, approval]
+    })
 
     expect(output).toMatchObject({ round: 2, review: approval })
     expect(developerPromptsBySpecialty.logic).toHaveLength(2)
   })
 
   it('gives the next round to the developer and the reviewer of the same specialty', async () => {
-    const { developerPromptsBySpecialty, reviewerPromptsBySpecialty } = await runWorkflow(
-      [changeRequest, approval],
-      2,
-      'database'
-    )
+    const { developerPromptsBySpecialty, reviewerPromptsBySpecialty } = await runWorkflow({
+      reviews: [changeRequest, approval],
+      specialty: 'database'
+    })
 
     expect(developerPromptsBySpecialty.database).toHaveLength(2)
     expect(reviewerPromptsBySpecialty.database).toHaveLength(2)
@@ -181,26 +182,98 @@ describe('createDevelopAndReviewWorkflow', () => {
   })
 
   it('gives the report of the developer to the reviewer', async () => {
-    const { reviewerPromptsBySpecialty } = await runWorkflow([approval], 2, 'ui')
+    const { reviewerPromptsBySpecialty } = await runWorkflow({
+      reviews: [approval],
+      specialty: 'ui'
+    })
 
     expect(reviewerPromptsBySpecialty.ui[0]).toContain('Wrote sum.ts.')
   })
 
   it('gives the findings of the reviewer to the developer in the next round', async () => {
-    const { developerPromptsBySpecialty } = await runWorkflow([changeRequest, approval], 2)
+    const { developerPromptsBySpecialty } = await runWorkflow({
+      reviews: [changeRequest, approval]
+    })
 
     expect(developerPromptsBySpecialty.logic[0]).not.toContain(missingTestFinding)
     expect(developerPromptsBySpecialty.logic[1]).toContain(missingTestFinding)
   })
 
   it('stops at the limit of review rounds when the reviewer keeps requesting changes', async () => {
-    const { status, output, developerPromptsBySpecialty } = await runWorkflow(
-      [changeRequest, changeRequest, changeRequest],
-      2
-    )
+    const { status, output, developerPromptsBySpecialty } = await runWorkflow({
+      reviews: [changeRequest, changeRequest, changeRequest]
+    })
 
     expect(status).toBe('success')
     expect(output).toMatchObject({ round: 2, review: changeRequest })
     expect(developerPromptsBySpecialty.logic).toHaveLength(2)
+  })
+
+  it('starts another developer session when the developer hands the task over', async () => {
+    const { output, developerPromptsBySpecialty, reviewerPromptsBySpecialty } = await runWorkflow({
+      reviews: [approval],
+      developerReplies: [handoverReply, doneReply]
+    })
+
+    expect(output).toMatchObject({
+      round: 1,
+      developerSessionCount: 2,
+      developerReport: 'Wrote sum.ts.'
+    })
+    expect(developerPromptsBySpecialty.logic).toHaveLength(2)
+    expect(reviewerPromptsBySpecialty.logic).toHaveLength(1)
+  })
+
+  it('names the handover file only to a session that continues the task', async () => {
+    const { developerPromptsBySpecialty } = await runWorkflow({
+      reviews: [approval],
+      developerReplies: [handoverReply, doneReply]
+    })
+
+    expect(developerPromptsBySpecialty.logic[0]).not.toContain(HANDOVER_FILE_NAME)
+    expect(developerPromptsBySpecialty.logic[1]).toContain(HANDOVER_FILE_NAME)
+    expect(developerPromptsBySpecialty.logic[1]).toContain('Write a sum function.')
+  })
+
+  it('gives the findings of the reviewer to a session that continues the task', async () => {
+    const { developerPromptsBySpecialty } = await runWorkflow({
+      reviews: [changeRequest, approval],
+      developerReplies: [doneReply, handoverReply, doneReply]
+    })
+
+    expect(developerPromptsBySpecialty.logic).toHaveLength(3)
+    expect(developerPromptsBySpecialty.logic[2]).toContain(missingTestFinding)
+    expect(developerPromptsBySpecialty.logic[2]).toContain(HANDOVER_FILE_NAME)
+  })
+
+  it('fails with DEVELOPER_SESSION_LIMIT_REACHED when the developer hands the task over in every session', async () => {
+    const { status, error, developerPromptsBySpecialty, reviewerPromptsBySpecialty } =
+      await runWorkflow({
+        reviews: [approval],
+        developerReplies: [handoverReply],
+        maxDeveloperSessions: 2
+      })
+
+    expect(status).toBe('failed')
+    expect(error).toMatchObject({
+      code: 'DEVELOPER_SESSION_LIMIT_REACHED',
+      details: { specialty: 'logic', maxDeveloperSessions: 2 }
+    })
+    expect(developerPromptsBySpecialty.logic).toHaveLength(2)
+    expect(reviewerPromptsBySpecialty.logic).toHaveLength(0)
+  })
+
+  it('fails with DEVELOPER_RESULT_MISSING when a developer session ends without a result', async () => {
+    const { status, error, reviewerPromptsBySpecialty } = await runWorkflow({
+      reviews: [approval],
+      developerReplies: [noteToolCall]
+    })
+
+    expect(status).toBe('failed')
+    expect(error).toMatchObject({
+      code: 'DEVELOPER_RESULT_MISSING',
+      details: { specialty: 'logic', developerSessionCount: 1 }
+    })
+    expect(reviewerPromptsBySpecialty.logic).toHaveLength(0)
   })
 })

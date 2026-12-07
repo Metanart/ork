@@ -1,0 +1,20 @@
+export type TDevelopAndReviewErrorCode =
+  'DEVELOPER_RESULT_MISSING' | 'DEVELOPER_SESSION_LIMIT_REACHED'
+
+export type TDevelopAndReviewErrorDetails = Readonly<Record<string, string | number>>
+
+export class DevelopAndReviewError extends Error {
+  readonly code: TDevelopAndReviewErrorCode
+  readonly details: TDevelopAndReviewErrorDetails
+
+  constructor(
+    code: TDevelopAndReviewErrorCode,
+    message: string,
+    details: TDevelopAndReviewErrorDetails
+  ) {
+    super(message)
+    this.name = 'DevelopAndReviewError'
+    this.code = code
+    this.details = details
+  }
+}

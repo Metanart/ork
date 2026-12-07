@@ -1,0 +1,51 @@
+import type { MastraModelConfig } from '@mastra/core/llm'
+
+export interface IScriptedToolCall {
+  readonly toolName: string
+  readonly toolInput: Readonly<Record<string, unknown>>
+}
+
+export type TScriptedReply = string | IScriptedToolCall
+
+export function createScriptedModel(
+  replies: readonly TScriptedReply[],
+  receivedPrompts: string[] = []
+): MastraModelConfig {
+  let callCount = 0
+  return {
+    specificationVersion: 'v2',
+    provider: 'scripted-provider',
+    modelId: 'scripted-model',
+    supportedUrls: {},
+    doGenerate: async ({ prompt }) => {
+      receivedPrompts.push(JSON.stringify(prompt))
+      const reply = replies[Math.min(callCount, replies.length - 1)] ?? ''
+      callCount += 1
+      const usage = { inputTokens: 10, outputTokens: 20, totalTokens: 30 }
+      if (typeof reply === 'string') {
+        return {
+          content: [{ type: 'text', text: reply }],
+          finishReason: 'stop',
+          usage,
+          warnings: []
+        }
+      }
+      return {
+        content: [
+          {
+            type: 'tool-call',
+            toolCallId: `tool-call-${String(callCount)}`,
+            toolName: reply.toolName,
+            input: JSON.stringify(reply.toolInput)
+          }
+        ],
+        finishReason: 'tool-calls',
+        usage,
+        warnings: []
+      }
+    },
+    doStream: async () => {
+      throw new Error('The scripted model does not stream')
+    }
+  }
+}
