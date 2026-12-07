@@ -13,7 +13,7 @@ Not recorded.
 
 ## Decision
 
-All code with logic is written test-first: red, green, refactor. Type tests cover type inference and expected compile errors. The rules are in `CLAUDE.md`.
+All code with logic is written test-first: red, green, refactor. Type tests cover type inference and expected compile errors. The rules are in `.claude/rules/development-rules.md`.
 
 The owner's reasons:
 
