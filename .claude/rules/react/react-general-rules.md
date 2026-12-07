@@ -12,6 +12,13 @@ paths:
 - Each component should have a single responsibility.
 - Separate UI from business logic.
 
+## Naming
+
+- Name components in PascalCase: `UserCard`.
+- Name component files in kebab-case, like all files: `user-card.tsx`.
+- Start hook names with `use`: `useUser`.
+- Start event handler props with `on` and handlers with `handle`: `onSelect`, `handleSelect`.
+
 ## State
 
 - Derive computed values instead of storing them in state.
