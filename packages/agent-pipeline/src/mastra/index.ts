@@ -14,6 +14,7 @@ import { createDevelopAndReviewWorkflow } from './workflows/develop-and-review-w
 import { dataDirectory } from './local-directories.js'
 
 const MAX_REVIEW_ROUNDS = 2
+const MAX_DEVELOPER_SESSIONS = 3
 
 const developAndReviewWorkflow = createDevelopAndReviewWorkflow({
   developerAgentsBySpecialty: {
@@ -26,7 +27,8 @@ const developAndReviewWorkflow = createDevelopAndReviewWorkflow({
     ui: uiReviewerAgent,
     database: databaseReviewerAgent
   },
-  maxReviewRounds: MAX_REVIEW_ROUNDS
+  maxReviewRounds: MAX_REVIEW_ROUNDS,
+  maxDeveloperSessions: MAX_DEVELOPER_SESSIONS
 })
 
 const observabilityConnection = new DuckDBConnection({
