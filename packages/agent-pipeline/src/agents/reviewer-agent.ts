@@ -1,6 +1,8 @@
 import { Agent } from '@mastra/core/agent'
 
-import { reviewerWorkspace } from '../workspaces/reviewer-workspace.js'
+import { reviewerWorkspace } from '@/workspaces'
+
+import { AGENT_MODELS } from './agent-models.js'
 
 interface IReviewerAgentOptions {
   readonly id: string
@@ -30,7 +32,7 @@ Rules of the pipeline:
 - Report only findings that matter: wrong or missing behavior, bugs, requirements of the task that are not met. Do not report matters of taste.
 - A finding names the file and says what is wrong and what is expected instead.
 - Return the verdict "approve" with no findings when the work does the task. Return "request-changes" with the findings otherwise.`,
-    model: 'anthropic/claude-haiku-5-5',
+    model: AGENT_MODELS.reviewer,
     workspace: reviewerWorkspace,
     defaultOptions: { maxSteps: 15 }
   })

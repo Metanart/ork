@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { Agent } from '@mastra/core/agent'
 
-import { noteTool, noteToolCall } from '../../../test/fixtures/note-tool.js'
-import { createScriptedModel, type TScriptedReply } from '../../../test/fixtures/scripted-model.js'
-import { HANDOVER_FILE_NAME } from '../handover-file.js'
+import { HANDOVER_FILE_NAME } from '@/shared'
+import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
+import { createScriptedModel, type TScriptedReply } from '@/test/fixtures/scripted-model.js'
 
 import { createHandoverReminderProcessor } from './handover-reminder-processor.js'
 
