@@ -5,14 +5,7 @@ import { DuckDBConnection, ObservabilityStorageDuckDB } from '@mastra/duckdb'
 import { LibSQLStore } from '@mastra/libsql'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 
-import {
-  databaseDeveloperAgent,
-  databaseReviewerAgent,
-  logicDeveloperAgent,
-  logicReviewerAgent,
-  uiDeveloperAgent,
-  uiReviewerAgent
-} from '@/agents'
+import { agents } from '@/agents'
 import { dataDirectory } from '@/config'
 import { createDevelopAndReviewWorkflow } from '@/workflows'
 
@@ -20,16 +13,8 @@ const MAX_REVIEW_ROUNDS = 2
 const MAX_DEVELOPER_SESSIONS = 3
 
 const developAndReviewWorkflow = createDevelopAndReviewWorkflow({
-  developerAgentsBySpecialty: {
-    logic: logicDeveloperAgent,
-    ui: uiDeveloperAgent,
-    database: databaseDeveloperAgent
-  },
-  reviewerAgentsBySpecialty: {
-    logic: logicReviewerAgent,
-    ui: uiReviewerAgent,
-    database: databaseReviewerAgent
-  },
+  developerAgentsBySpecialty: agents.byRole.developer,
+  reviewerAgentsBySpecialty: agents.byRole.reviewer,
   maxReviewRounds: MAX_REVIEW_ROUNDS,
   maxDeveloperSessions: MAX_DEVELOPER_SESSIONS
 })
@@ -39,14 +24,7 @@ const observabilityConnection = new DuckDBConnection({
 })
 
 export const mastra = new Mastra({
-  agents: {
-    logicDeveloperAgent,
-    logicReviewerAgent,
-    uiDeveloperAgent,
-    uiReviewerAgent,
-    databaseDeveloperAgent,
-    databaseReviewerAgent
-  },
+  agents: agents.byId,
   workflows: { developAndReviewWorkflow },
   storage: new MastraCompositeStore({
     id: 'agent-pipeline-storage',
