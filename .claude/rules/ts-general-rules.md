@@ -24,6 +24,7 @@
 ## Files
 
 - Prefer keeping types and interfaces in separate `.types.ts` files: `user.ts` → `user.types.ts`.
+- Keep Zod schemas in separate `.schemas.ts` files: `user.ts` → `user.schemas.ts`.
 
 ## Unions
 
