@@ -91,6 +91,14 @@ export function createDevelopAndReviewWorkflow({
             ...tracingOptions
           }
         )
+        if (session.tripwire) {
+          throw new DevelopAndReviewError('DEVELOPER_SESSION_STOPPED', session.tripwire.reason, {
+            specialty,
+            round,
+            developerSessionCount,
+            processorId: session.tripwire.processorId ?? 'unknown'
+          })
+        }
         const development = developmentSchema.safeParse(session.object)
         if (!development.success) {
           throw new DevelopAndReviewError(
