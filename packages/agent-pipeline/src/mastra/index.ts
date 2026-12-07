@@ -4,7 +4,6 @@ import { DuckDBConnection, ObservabilityStorageDuckDB } from '@mastra/duckdb'
 import { LibSQLStore } from '@mastra/libsql'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 
-import { assistantAgent } from './agents/assistant-agent.js'
 import { developerAgent } from './agents/developer-agent.js'
 import { reviewerAgent } from './agents/reviewer-agent.js'
 import { createDevelopAndReviewWorkflow } from './workflows/develop-and-review-workflow.js'
@@ -23,7 +22,7 @@ const observabilityConnection = new DuckDBConnection({
 })
 
 export const mastra = new Mastra({
-  agents: { assistantAgent, developerAgent, reviewerAgent },
+  agents: { developerAgent, reviewerAgent },
   workflows: { developAndReviewWorkflow },
   storage: new MastraCompositeStore({
     id: 'agent-pipeline-storage',
