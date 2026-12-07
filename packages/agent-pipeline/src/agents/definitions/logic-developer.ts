@@ -10,7 +10,8 @@ export const logicDeveloperDefinition: TAgentDefinition = {
     reminderReserveSteps: 6,
     maxTokenCount: 600_000,
     reminderReserveTokenCount: 150_000,
-    maxDurationMilliseconds: 30 * 60_000
+    maxDurationMilliseconds: 30 * 60_000,
+    reminderReserveMilliseconds: 6 * 60_000
   },
   specialtyInstructions: `You are the logic developer: you write TypeScript code with logic and a public API.
 

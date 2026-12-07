@@ -11,7 +11,8 @@ export const uiDeveloperDefinition: TAgentDefinition = {
     reminderReserveSteps: 6,
     maxTokenCount: 600_000,
     reminderReserveTokenCount: 150_000,
-    maxDurationMilliseconds: 30 * 60_000
+    maxDurationMilliseconds: 30 * 60_000,
+    reminderReserveMilliseconds: 6 * 60_000
   },
   specialtyInstructions: `You are the UI developer: you write React components of a design system, their styles, design tokens and Storybook stories.
 

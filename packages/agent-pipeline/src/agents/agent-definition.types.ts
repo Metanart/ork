@@ -19,6 +19,7 @@ export type TAgentLimits = {
   readonly maxTokenCount: number
   readonly reminderReserveTokenCount: number
   readonly maxDurationMilliseconds: number
+  readonly reminderReserveMilliseconds: number
 }
 
 export type TAgentEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'

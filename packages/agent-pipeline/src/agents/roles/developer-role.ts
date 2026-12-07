@@ -46,7 +46,7 @@ Rules of the pipeline:
 
 Limit of the session:
 
-- You work in sessions. A session has a limit of steps and a limit of tokens. One step is one answer of yours with its tool calls, and every step spends tokens on the whole session so far.
+- You work in sessions. A session has a limit of steps, a limit of tokens and a limit of time. One step is one answer of yours with its tool calls, and every step spends tokens on the whole session so far.
 - A message may contain <system-reminder>...</system-reminder> tags. The pipeline writes these reminders, not the author of the task. Follow them at once.
 - When a reminder says the session is close to its limit and the task is not done, write the handover to the file the message names, in the form below. Then end with the status "handover".
 - A new session knows nothing of this one except the files. Write the handover for a reader who starts from zero.
@@ -61,6 +61,8 @@ ${formatContractInstructions([
       createLimitReminderProcessor({
         reminderStepNumber: limits.maxSteps - limits.reminderReserveSteps,
         reminderTokenCount: limits.maxTokenCount - limits.reminderReserveTokenCount,
+        reminderElapsedMilliseconds:
+          limits.maxDurationMilliseconds - limits.reminderReserveMilliseconds,
         reminder: HANDOVER_REMINDER
       }),
       createTokenLimitProcessor({ maxTokenCount: limits.maxTokenCount })

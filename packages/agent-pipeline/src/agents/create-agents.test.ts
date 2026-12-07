@@ -29,7 +29,8 @@ function createLimits(maxSteps: number): TAgentLimits {
     reminderReserveSteps: 1,
     maxTokenCount: 10_000,
     reminderReserveTokenCount: 1_000,
-    maxDurationMilliseconds: 60_000
+    maxDurationMilliseconds: 60_000,
+    reminderReserveMilliseconds: 1_000
   }
 }
 

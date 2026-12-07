@@ -14,6 +14,7 @@ import {
   createTemporarySession,
   type ITemporarySession
 } from '@/test/fixtures/temporary-session.js'
+import { createWaitToolCall, waitTool } from '@/test/fixtures/wait-tool.js'
 
 import type { TAgentLimits } from '../agent-definition.types.js'
 
@@ -27,18 +28,22 @@ const LIMITS: TAgentLimits = {
   reminderReserveSteps: 1,
   maxTokenCount: 10_000,
   reminderReserveTokenCount: 1_000,
-  maxDurationMilliseconds: 60_000
+  maxDurationMilliseconds: 60_000,
+  reminderReserveMilliseconds: 1_000
 }
 
 function countReminders(prompt: string | undefined): number {
   return (prompt ?? '').split(REMINDER).length - 1
 }
 
-async function runReview(limits: Partial<TAgentLimits>): Promise<string[]> {
+async function runReview(
+  limits: Partial<TAgentLimits>,
+  replies: readonly TScriptedReply[] = [noteToolCall]
+): Promise<string[]> {
   const prompts: string[] = []
-  const agent = createReviewerAgent({ ...LIMITS, ...limits }, [noteToolCall], prompts)
+  const agent = createReviewerAgent({ ...LIMITS, ...limits }, replies, prompts)
   await agent.generate('Review the work.', {
-    toolsets: { test: { noteTool } },
+    toolsets: { test: { noteTool, waitTool } },
     requestContext: session.requestContext
   })
   return prompts
@@ -51,6 +56,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   await session.remove()
 })
@@ -79,7 +85,8 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
-        maxDurationMilliseconds: 60_000
+        maxDurationMilliseconds: 60_000,
+        reminderReserveMilliseconds: 1_000
       },
       ['Done.'],
       []
@@ -98,7 +105,8 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
-        maxDurationMilliseconds: 60_000
+        maxDurationMilliseconds: 60_000,
+        reminderReserveMilliseconds: 1_000
       },
       ['Done.'],
       []
@@ -119,7 +127,8 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
-        maxDurationMilliseconds: 60_000
+        maxDurationMilliseconds: 60_000,
+        reminderReserveMilliseconds: 1_000
       },
       ['Done.'],
       []
@@ -139,7 +148,8 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
-        maxDurationMilliseconds: 60_000
+        maxDurationMilliseconds: 60_000,
+        reminderReserveMilliseconds: 1_000
       },
       ['Done.'],
       []
@@ -165,7 +175,8 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
-        maxDurationMilliseconds: 60_000
+        maxDurationMilliseconds: 60_000,
+        reminderReserveMilliseconds: 1_000
       }
     })
 
@@ -194,7 +205,8 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
-        maxDurationMilliseconds: 60_000
+        maxDurationMilliseconds: 60_000,
+        reminderReserveMilliseconds: 1_000
       }
     })
 
@@ -218,7 +230,8 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
-        maxDurationMilliseconds: 5_000
+        maxDurationMilliseconds: 5_000,
+        reminderReserveMilliseconds: 1_000
       },
       [HANGING_REPLY],
       prompts
@@ -251,6 +264,18 @@ describe('buildReviewerAgent', () => {
     expect(countReminders(prompts[2])).toBe(1)
   })
 
+  it('reminds to write the review the reserved time before the duration limit', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+
+    const prompts = await runReview(
+      { maxDurationMilliseconds: 10 * 60_000, reminderReserveMilliseconds: 8 * 60_000 },
+      [createWaitToolCall(60_000)]
+    )
+
+    expect(countReminders(prompts[1])).toBe(0)
+    expect(countReminders(prompts[2])).toBe(1)
+  })
+
   it('names the file of the review in the reminder', async () => {
     const prompts = await runReview({ maxSteps: 2, reminderReserveSteps: 1 })
 
@@ -265,7 +290,8 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
-        maxDurationMilliseconds: 60_000
+        maxDurationMilliseconds: 60_000,
+        reminderReserveMilliseconds: 1_000
       },
       [noteToolCall],
       prompts
@@ -287,7 +313,8 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 60,
         reminderReserveTokenCount: 30,
-        maxDurationMilliseconds: 60_000
+        maxDurationMilliseconds: 60_000,
+        reminderReserveMilliseconds: 1_000
       },
       [noteToolCall],
       prompts
