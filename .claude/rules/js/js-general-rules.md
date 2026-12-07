@@ -6,6 +6,22 @@
 - Never use `var`.
 - Do not reassign function parameters.
 
+## Naming
+
+- Name variables and functions in camelCase.
+- Give variables and functions semantic names that say what they hold or do: `activeUsers`, not `list`.
+- Do not use single-letter names, including in callbacks, loops and `catch`: `user`, not `u`; `index`, not `i`; `error`, not `e`.
+- Name module-level constants with fixed values in UPPER_SNAKE_CASE: `TIMEOUTS`.
+- Name classes in PascalCase.
+- Start function names with a verb: `createKernel`, `resolveModules`.
+- Start boolean names with `is`, `has`, `can` or `should`: `isReady`.
+- Do not abbreviate names: `context`, not `ctx`.
+- Give one concept one name everywhere. Do not use synonyms for it.
+
+## Files
+
+- Name files and folders in kebab-case: `module-logger.ts`.
+
 ## Data Handling
 
 - Avoid mutating input arguments.

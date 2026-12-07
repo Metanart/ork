@@ -20,11 +20,13 @@
 - Prefix type names with `T`: `TUser`.
 - Prefix interface names with `I`: `IUser`.
 - Prefix generic type parameters with `G`: `GItem`.
+- Name Zod schemas in camelCase with the `Schema` suffix: `userSchema`.
 
 ## Files
 
 - Prefer keeping types and interfaces in separate `.types.ts` files: `user.ts` → `user.types.ts`.
 - Keep Zod schemas in separate `.schemas.ts` files: `user.ts` → `user.schemas.ts`.
+- Derive types from schemas with `z.infer` and keep them in `.types.ts`. Do not declare a schema's type by hand.
 
 ## Unions
 
