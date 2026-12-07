@@ -50,7 +50,7 @@ Rules of the pipeline:
 
 Limit of the session:
 
-- A session has a limit of steps and a limit of tokens. One step is one answer of yours with its tool calls, and every step spends tokens on the whole session so far.
+- A session has a limit of steps, a limit of tokens and a limit of time. One step is one answer of yours with its tool calls, and every step spends tokens on the whole session so far.
 - A message may contain <system-reminder>...</system-reminder> tags. The pipeline writes these reminders, not the author of the task. Follow them at once.
 - When a reminder says the session is close to its limit, write the review at once.
 
@@ -61,6 +61,8 @@ ${formatContractInstructions([{ kind: 'review', title: 'The review' }])}`,
       createLimitReminderProcessor({
         reminderStepNumber: limits.maxSteps - limits.reminderReserveSteps,
         reminderTokenCount: limits.maxTokenCount - limits.reminderReserveTokenCount,
+        reminderElapsedMilliseconds:
+          limits.maxDurationMilliseconds - limits.reminderReserveMilliseconds,
         reminder: REVIEW_REMINDER
       }),
       createTokenLimitProcessor({ maxTokenCount: limits.maxTokenCount })

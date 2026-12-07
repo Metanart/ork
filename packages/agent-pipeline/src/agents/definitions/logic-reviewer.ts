@@ -10,7 +10,8 @@ export const logicReviewerDefinition: TAgentDefinition = {
     reminderReserveSteps: 3,
     maxTokenCount: 300_000,
     reminderReserveTokenCount: 60_000,
-    maxDurationMilliseconds: 15 * 60_000
+    maxDurationMilliseconds: 15 * 60_000,
+    reminderReserveMilliseconds: 3 * 60_000
   },
   specialtyInstructions: `You are the logic reviewer: you review TypeScript code with logic and a public API.
 

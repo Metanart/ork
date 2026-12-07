@@ -11,7 +11,8 @@ export const databaseDeveloperDefinition: TAgentDefinition = {
     reminderReserveSteps: 6,
     maxTokenCount: 600_000,
     reminderReserveTokenCount: 150_000,
-    maxDurationMilliseconds: 30 * 60_000
+    maxDurationMilliseconds: 30 * 60_000,
+    reminderReserveMilliseconds: 6 * 60_000
   },
   specialtyInstructions: `You are the database developer: you write the schema, the migrations and the queries of a SQLite database with Kysely.
 

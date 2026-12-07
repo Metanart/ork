@@ -14,6 +14,7 @@ import {
   createTemporarySession,
   type ITemporarySession
 } from '@/test/fixtures/temporary-session.js'
+import { createWaitToolCall, waitTool } from '@/test/fixtures/wait-tool.js'
 
 import type { TAgentLimits } from '../agent-definition.types.js'
 
@@ -27,7 +28,8 @@ const LIMITS: TAgentLimits = {
   reminderReserveSteps: 1,
   maxTokenCount: 10_000,
   reminderReserveTokenCount: 1_000,
-  maxDurationMilliseconds: 60_000
+  maxDurationMilliseconds: 60_000,
+  reminderReserveMilliseconds: 1_000
 }
 
 let session: ITemporarySession
@@ -37,6 +39,7 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   await session.remove()
 })
@@ -61,7 +64,7 @@ async function runSession(limits: Partial<TAgentLimits>, replies: readonly TScri
   const prompts: string[] = []
   const agent = createDeveloperAgent(limits, replies, prompts)
   const response = await agent.generate('Write a sum function.', {
-    toolsets: { test: { noteTool } },
+    toolsets: { test: { noteTool, waitTool } },
     requestContext: session.requestContext
   })
   return { prompts, tripwire: response.tripwire }
@@ -192,6 +195,18 @@ describe('buildDeveloperAgent', () => {
     const { prompts } = await runSession({ maxTokenCount: 1_000, reminderReserveTokenCount: 940 }, [
       noteToolCall
     ])
+
+    expect(countReminders(prompts[1])).toBe(0)
+    expect(countReminders(prompts[2])).toBe(1)
+  })
+
+  it('reminds of the handover the reserved time before the duration limit', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+
+    const { prompts } = await runSession(
+      { maxDurationMilliseconds: 10 * 60_000, reminderReserveMilliseconds: 8 * 60_000 },
+      [createWaitToolCall(60_000)]
+    )
 
     expect(countReminders(prompts[1])).toBe(0)
     expect(countReminders(prompts[2])).toBe(1)

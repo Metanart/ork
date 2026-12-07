@@ -11,7 +11,8 @@ export const uiReviewerDefinition: TAgentDefinition = {
     reminderReserveSteps: 3,
     maxTokenCount: 300_000,
     reminderReserveTokenCount: 60_000,
-    maxDurationMilliseconds: 15 * 60_000
+    maxDurationMilliseconds: 15 * 60_000,
+    reminderReserveMilliseconds: 3 * 60_000
   },
   specialtyInstructions: `You are the UI reviewer: you review React components of a design system, their styles, design tokens and Storybook stories.
 

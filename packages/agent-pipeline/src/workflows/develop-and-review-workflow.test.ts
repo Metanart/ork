@@ -100,6 +100,7 @@ function createDeveloperAgent(
       createLimitReminderProcessor({
         reminderStepNumber: 9,
         reminderTokenCount: 10_000,
+        reminderElapsedMilliseconds: 3_600_000,
         reminder: 'Wrap up.'
       }),
       createTokenLimitProcessor({ maxTokenCount })
