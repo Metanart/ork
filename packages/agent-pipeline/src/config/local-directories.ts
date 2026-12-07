@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { resolveLocalDirectories } from './resolve-local-directories.js'
 
@@ -18,7 +19,7 @@ function readPackageName(directory: string): string | undefined {
 }
 
 export const { dataDirectory, workspaceDirectory } = resolveLocalDirectories(
-  process.cwd(),
+  dirname(fileURLToPath(import.meta.url)),
   PACKAGE_NAME,
   readPackageName
 )
