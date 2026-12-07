@@ -18,10 +18,11 @@ const AGENT_PIPELINE_SOURCE = 'packages/agent-pipeline/src'
 
 const AGENT_PIPELINE_DOMAIN_IMPORTS = {
   agents: ['processors', 'workspaces', 'config', 'shared'],
-  workflows: ['tasks', 'workspaces', 'shared'],
+  workflows: ['github', 'tasks', 'workspaces', 'shared'],
   processors: ['shared'],
   workspaces: [],
   tasks: [],
+  github: [],
   config: [],
   shared: []
 }
@@ -59,7 +60,7 @@ const agentPipelineBoundariesConfig = {
         policies: [
           {
             from: { file: { categories: 'app' } },
-            allow: createPublicApiSelector(['workflows', 'agents', 'config', 'shared'])
+            allow: createPublicApiSelector(['workflows', 'agents', 'config', 'github', 'shared'])
           },
           ...Object.entries(AGENT_PIPELINE_DOMAIN_IMPORTS).map(([domain, importedDomains]) => ({
             from: { element: { type: domain } },

@@ -44,6 +44,7 @@ function createDeveloperAgent(
     description: 'Writes logic.',
     model: createScriptedModel(replies, prompts),
     specialtyInstructions: SPECIALTY_INSTRUCTIONS,
+    effort: 'medium',
     limits: { ...LIMITS, ...limits }
   })
 }
@@ -91,6 +92,29 @@ describe('buildDeveloperAgent', () => {
     expect(handover).toBe('Next: tests.')
   })
 
+  it('asks the model for the effort of the developer in every step', async () => {
+    const providerOptions: unknown[] = []
+    const agent = buildDeveloperAgent({
+      id: 'logic-developer-agent',
+      name: 'Logic developer',
+      description: 'Writes logic.',
+      model: createScriptedModel([noteToolCall, 'Done.'], [], providerOptions),
+      specialtyInstructions: SPECIALTY_INSTRUCTIONS,
+      effort: 'xhigh',
+      limits: LIMITS
+    })
+
+    await agent.generate('Write a sum function.', {
+      toolsets: { test: { noteTool } },
+      requestContext: session.requestContext
+    })
+
+    const effortRequest = expect.objectContaining({
+      anthropic: expect.objectContaining({ effort: 'xhigh' })
+    })
+    expect(providerOptions).toEqual([effortRequest, effortRequest])
+  })
+
   it('stops the session after the steps of its limits', async () => {
     const { prompts } = await runSession({ maxSteps: 3 }, [noteToolCall])
 
@@ -120,6 +144,6 @@ describe('buildDeveloperAgent', () => {
     )
 
     expect(prompts).toHaveLength(2)
-    expect(tripwire?.processorId).toBe('handover-reminder')
+    expect(tripwire?.processorId).toBe('token-limit')
   })
 })

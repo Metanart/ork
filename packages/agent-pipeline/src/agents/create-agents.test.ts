@@ -3,21 +3,28 @@ import { describe, expect, it } from 'vitest'
 import type {
   TAgentDefinition,
   TAgentDefinitionMatrix,
-  TAgentLimitsMatrix
+  TAgentEffort,
+  TDeveloperAgentLimits,
+  TReviewerAgentLimits
 } from './agent-definition.types.js'
 import type { TAnthropicModelPath } from './agent-model.types.js'
 import { createAgents } from './create-agents.js'
 
-function createDefinition(name: string, model: TAnthropicModelPath): TAgentDefinition {
+function createDefinition(
+  name: string,
+  model: TAnthropicModelPath,
+  effort: TAgentEffort
+): TAgentDefinition {
   return {
     name,
     description: `${name} description`,
     model,
+    effort,
     specialtyInstructions: `${name} instructions`
   }
 }
 
-function createDeveloperLimits(maxSteps: number) {
+function createDeveloperLimits(maxSteps: number): TDeveloperAgentLimits {
   return {
     maxSteps,
     handoverReserveSteps: 1,
@@ -26,35 +33,44 @@ function createDeveloperLimits(maxSteps: number) {
   }
 }
 
-const DEFINITIONS: TAgentDefinitionMatrix = {
-  developer: {
-    logic: createDefinition('Logic developer', 'anthropic/claude-opus-5-5'),
-    ui: createDefinition('UI developer', 'anthropic/claude-sonnet-5-5'),
-    database: createDefinition('Database developer', 'anthropic/claude-opus-5')
-  },
-  reviewer: {
-    logic: createDefinition('Logic reviewer', 'anthropic/claude-haiku-5-5'),
-    ui: createDefinition('UI reviewer', 'anthropic/claude-sonnet-5'),
-    database: createDefinition('Database reviewer', 'anthropic/claude-haiku-4-5')
-  }
+function createReviewerLimits(maxSteps: number): TReviewerAgentLimits {
+  return { maxSteps, maxTokenCount: 10_000 }
 }
 
-const LIMITS: TAgentLimitsMatrix = {
+const DEFINITIONS: TAgentDefinitionMatrix = {
   developer: {
-    logic: createDeveloperLimits(30),
-    ui: createDeveloperLimits(20),
-    database: createDeveloperLimits(10)
+    logic: {
+      ...createDefinition('Logic developer', 'anthropic/claude-opus-5-5', 'high'),
+      limits: createDeveloperLimits(30)
+    },
+    ui: {
+      ...createDefinition('UI developer', 'anthropic/claude-sonnet-5-5', 'medium'),
+      limits: createDeveloperLimits(20)
+    },
+    database: {
+      ...createDefinition('Database developer', 'anthropic/claude-opus-5', 'xhigh'),
+      limits: createDeveloperLimits(10)
+    }
   },
   reviewer: {
-    logic: { maxSteps: 15 },
-    ui: { maxSteps: 12 },
-    database: { maxSteps: 9 }
+    logic: {
+      ...createDefinition('Logic reviewer', 'anthropic/claude-haiku-5-5', 'low'),
+      limits: createReviewerLimits(15)
+    },
+    ui: {
+      ...createDefinition('UI reviewer', 'anthropic/claude-sonnet-5', 'max'),
+      limits: createReviewerLimits(12)
+    },
+    database: {
+      ...createDefinition('Database reviewer', 'anthropic/claude-haiku-5-5', 'medium'),
+      limits: createReviewerLimits(9)
+    }
   }
 }
 
 describe('createAgents', () => {
   it('creates an agent for every role and specialty under an id of both', () => {
-    const { byRole } = createAgents(DEFINITIONS, LIMITS)
+    const { byRole } = createAgents(DEFINITIONS)
 
     expect({
       developer: {
@@ -82,7 +98,7 @@ describe('createAgents', () => {
   })
 
   it('lists every agent under its id', () => {
-    const { byRole, byId } = createAgents(DEFINITIONS, LIMITS)
+    const { byRole, byId } = createAgents(DEFINITIONS)
 
     expect(byId).toEqual({
       'logic-developer-agent': byRole.developer.logic,
@@ -95,7 +111,7 @@ describe('createAgents', () => {
   })
 
   it('gives an agent the name, the description and the model of its definition', async () => {
-    const { byRole } = createAgents(DEFINITIONS, LIMITS)
+    const { byRole } = createAgents(DEFINITIONS)
     const agent = byRole.reviewer.ui
 
     const model = await agent.getModel()
@@ -114,7 +130,7 @@ describe('createAgents', () => {
   })
 
   it('gives an agent the instructions of its specialty', async () => {
-    const { byRole } = createAgents(DEFINITIONS, LIMITS)
+    const { byRole } = createAgents(DEFINITIONS)
 
     const instructions = await byRole.developer.database.getInstructions()
 
@@ -122,7 +138,7 @@ describe('createAgents', () => {
   })
 
   it('builds an agent by its role', async () => {
-    const { byRole } = createAgents(DEFINITIONS, LIMITS)
+    const { byRole } = createAgents(DEFINITIONS)
 
     const developerInstructions = await byRole.developer.ui.getInstructions()
     const reviewerInstructions = await byRole.reviewer.ui.getInstructions()
@@ -132,12 +148,22 @@ describe('createAgents', () => {
   })
 
   it('gives an agent the step limit of its role and specialty', async () => {
-    const { byRole } = createAgents(DEFINITIONS, LIMITS)
+    const { byRole } = createAgents(DEFINITIONS)
 
     const developerOptions = await byRole.developer.ui.getDefaultOptions()
     const reviewerOptions = await byRole.reviewer.database.getDefaultOptions()
 
     expect(developerOptions.maxSteps).toBe(20)
     expect(reviewerOptions.maxSteps).toBe(9)
+  })
+
+  it('gives an agent the effort of its definition', async () => {
+    const { byRole } = createAgents(DEFINITIONS)
+
+    const developerOptions = await byRole.developer.database.getDefaultOptions()
+    const reviewerOptions = await byRole.reviewer.ui.getDefaultOptions()
+
+    expect(developerOptions.providerOptions).toEqual({ anthropic: { effort: 'xhigh' } })
+    expect(reviewerOptions.providerOptions).toEqual({ anthropic: { effort: 'max' } })
   })
 })

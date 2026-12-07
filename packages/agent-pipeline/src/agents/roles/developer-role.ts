@@ -1,6 +1,6 @@
 import { Agent } from '@mastra/core/agent'
 
-import { createHandoverReminderProcessor } from '@/processors'
+import { createHandoverReminderProcessor, createTokenLimitProcessor } from '@/processors'
 import { resolveSessionWorkspace } from '@/workspaces'
 
 import type { TRoleAgentOptions } from '../agent-definition.types.js'
@@ -10,6 +10,7 @@ export function buildDeveloperAgent({
   name,
   description,
   model,
+  effort,
   specialtyInstructions,
   limits
 }: TRoleAgentOptions<'developer'>): Agent {
@@ -45,10 +46,13 @@ Limit of the session:
     inputProcessors: [
       createHandoverReminderProcessor({
         reminderStepNumber: limits.maxSteps - limits.handoverReserveSteps,
-        reminderTokenCount: limits.maxTokenCount - limits.handoverReserveTokenCount,
-        maxTokenCount: limits.maxTokenCount
-      })
+        reminderTokenCount: limits.maxTokenCount - limits.handoverReserveTokenCount
+      }),
+      createTokenLimitProcessor({ maxTokenCount: limits.maxTokenCount })
     ],
-    defaultOptions: { maxSteps: limits.maxSteps }
+    defaultOptions: {
+      maxSteps: limits.maxSteps,
+      providerOptions: { anthropic: { effort } }
+    }
   })
 }

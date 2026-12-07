@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Agent } from '@mastra/core/agent'
 
-import { createHandoverReminderProcessor } from '@/processors'
+import { createHandoverReminderProcessor, createTokenLimitProcessor } from '@/processors'
 import { openTaskFolder, readTaskJournal } from '@/tasks'
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
 import {
@@ -24,6 +24,7 @@ interface IWorkflowRunOptions {
   readonly specialty?: TSpecialty
   readonly maxDeveloperSessions?: number
   readonly maxTokenCount?: number
+  readonly reviewerMaxTokenCount?: number
   readonly taskId?: string
 }
 
@@ -83,11 +84,8 @@ function createDeveloperAgent(
     tools: { noteTool },
     workspace: resolveSessionWorkspace('read-write'),
     inputProcessors: [
-      createHandoverReminderProcessor({
-        reminderStepNumber: 9,
-        reminderTokenCount: 10_000,
-        maxTokenCount
-      })
+      createHandoverReminderProcessor({ reminderStepNumber: 9, reminderTokenCount: 10_000 }),
+      createTokenLimitProcessor({ maxTokenCount })
     ],
     defaultOptions: { maxSteps: 2 }
   })
@@ -96,7 +94,8 @@ function createDeveloperAgent(
 function createReviewerAgent(
   specialty: TSpecialty,
   replies: readonly TScriptedReply[],
-  receivedPrompts: string[]
+  receivedPrompts: string[],
+  maxTokenCount: number
 ): Agent {
   return new Agent({
     id: `${specialty}-reviewer-agent`,
@@ -104,6 +103,7 @@ function createReviewerAgent(
     instructions: 'Review the work.',
     model: createScriptedModel(replies, receivedPrompts),
     workspace: resolveSessionWorkspace('read-only'),
+    inputProcessors: [createTokenLimitProcessor({ maxTokenCount })],
     defaultOptions: { maxSteps: 2 }
   })
 }
@@ -114,6 +114,7 @@ async function runWorkflow({
   specialty = 'logic',
   maxDeveloperSessions = 3,
   maxTokenCount = 10_000,
+  reviewerMaxTokenCount = 10_000,
   taskId = TASK_ID
 }: IWorkflowRunOptions = {}): Promise<IWorkflowRun> {
   const developerPromptsBySpecialty: Record<TSpecialty, string[]> = {
@@ -134,7 +135,12 @@ async function runWorkflow({
       maxTokenCount
     )
   const createReviewer = (agentSpecialty: TSpecialty) =>
-    createReviewerAgent(agentSpecialty, reviewerReplies, reviewerPromptsBySpecialty[agentSpecialty])
+    createReviewerAgent(
+      agentSpecialty,
+      reviewerReplies,
+      reviewerPromptsBySpecialty[agentSpecialty],
+      reviewerMaxTokenCount
+    )
   const workflow = createDevelopAndReviewWorkflow({
     developerAgentsBySpecialty: {
       logic: createDeveloper('logic'),
@@ -448,9 +454,44 @@ describe('createDevelopAndReviewWorkflow', () => {
     expect(status).toBe('failed')
     expect(error).toMatchObject({
       code: 'DEVELOPER_SESSION_STOPPED',
-      details: { specialty: 'logic', developerSessionCount: 1, processorId: 'handover-reminder' }
+      details: { specialty: 'logic', developerSessionCount: 1, processorId: 'token-limit' }
     })
     expect(reviewerPromptsBySpecialty.logic).toHaveLength(0)
+  })
+
+  it('fails with REVIEWER_SESSION_STOPPED when a processor stops a reviewer session', async () => {
+    const { status, error } = await runWorkflow({
+      reviewerReplies: [noteToolCall],
+      reviewerMaxTokenCount: 30
+    })
+
+    expect(status).toBe('failed')
+    expect(error).toMatchObject({
+      code: 'REVIEWER_SESSION_STOPPED',
+      details: { specialty: 'logic', round: 1, processorId: 'token-limit' }
+    })
+  })
+
+  it('fails with REVIEWER_RESULT_MISSING when a reviewer session ends without a verdict', async () => {
+    const { status, error } = await runWorkflow({ reviewerReplies: [noteToolCall] })
+
+    expect(status).toBe('failed')
+    expect(error).toMatchObject({
+      code: 'REVIEWER_RESULT_MISSING',
+      details: { specialty: 'logic', round: 1 }
+    })
+  })
+
+  it('records a stopped reviewer session in the journal', async () => {
+    await runWorkflow({ reviewerReplies: [noteToolCall], reviewerMaxTokenCount: 30 })
+
+    const journal = await readJournal()
+    expect(journal.at(-1)).toMatchObject({
+      type: 'session-finished',
+      number: 2,
+      status: 'stopped',
+      contractFiles: []
+    })
   })
 
   it('fails with INVALID_TASK_ID when the task id is not a kebab-case slug', async () => {

@@ -1,9 +1,11 @@
-import type { TAgentDefinition } from '../agent-definition.types.js'
+import type { TRoleAgentDefinition } from '../agent-definition.types.js'
 
-export const logicReviewerDefinition: TAgentDefinition = {
+export const logicReviewerDefinition: TRoleAgentDefinition<'reviewer'> = {
   name: 'Logic reviewer',
   description: 'Reviews TypeScript code with logic and a public API, and its tests.',
   model: 'anthropic/claude-haiku-5-5',
+  effort: 'medium',
+  limits: { maxSteps: 15, maxTokenCount: 300_000 },
   specialtyInstructions: `You are the logic reviewer: you review TypeScript code with logic and a public API.
 
 - Check the behavior against the task case by case, the edge cases included: empty input, boundaries, invalid arguments.

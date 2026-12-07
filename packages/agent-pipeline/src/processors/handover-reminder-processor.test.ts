@@ -11,12 +11,10 @@ interface ISessionOptions {
   readonly replies: readonly TScriptedReply[]
   readonly reminderStepNumber?: number
   readonly reminderTokenCount?: number
-  readonly maxTokenCount?: number
 }
 
 interface ISession {
   prompts: string[]
-  tripwire: unknown
 }
 
 const TOKEN_COUNT_OF_STEP = 30
@@ -28,8 +26,7 @@ function countReminders(prompt: string | undefined): number {
 async function runSession({
   replies,
   reminderStepNumber = 9,
-  reminderTokenCount = 10_000,
-  maxTokenCount = 10_000
+  reminderTokenCount = 10_000
 }: ISessionOptions): Promise<ISession> {
   const prompts: string[] = []
   const agent = new Agent({
@@ -38,13 +35,11 @@ async function runSession({
     instructions: 'Do the task.',
     model: createScriptedModel(replies, prompts),
     tools: { noteTool },
-    inputProcessors: [
-      createHandoverReminderProcessor({ reminderStepNumber, reminderTokenCount, maxTokenCount })
-    ],
+    inputProcessors: [createHandoverReminderProcessor({ reminderStepNumber, reminderTokenCount })],
     defaultOptions: { maxSteps: 10 }
   })
-  const response = await agent.generate('Write a sum function.')
-  return { prompts, tripwire: response.tripwire }
+  await agent.generate('Write a sum function.')
+  return { prompts }
 }
 
 describe('createHandoverReminderProcessor', () => {
@@ -106,30 +101,5 @@ describe('createHandoverReminderProcessor', () => {
 
     expect(prompts).toHaveLength(5)
     expect(countReminders(prompts[4])).toBe(1)
-  })
-
-  it('stops the session before the step at which it has used the max token count', async () => {
-    const { prompts, tripwire } = await runSession({
-      replies: [noteToolCall],
-      maxTokenCount: 3 * TOKEN_COUNT_OF_STEP
-    })
-
-    expect(prompts).toHaveLength(3)
-    expect(tripwire).toMatchObject({
-      processorId: 'handover-reminder',
-      metadata: {
-        usedTokenCount: 3 * TOKEN_COUNT_OF_STEP,
-        maxTokenCount: 3 * TOKEN_COUNT_OF_STEP
-      }
-    })
-  })
-
-  it('does not stop a session that stays under the max token count', async () => {
-    const { tripwire } = await runSession({
-      replies: [noteToolCall, 'Done.'],
-      maxTokenCount: 3 * TOKEN_COUNT_OF_STEP
-    })
-
-    expect(tripwire).toBeUndefined()
   })
 })

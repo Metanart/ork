@@ -1,10 +1,17 @@
-import type { TAgentDefinition } from '../agent-definition.types.js'
+import type { TRoleAgentDefinition } from '../agent-definition.types.js'
 
-export const uiDeveloperDefinition: TAgentDefinition = {
+export const uiDeveloperDefinition: TRoleAgentDefinition<'developer'> = {
   name: 'UI developer',
   description:
     'Writes React components of a design system, their styles, design tokens and Storybook stories.',
   model: 'anthropic/claude-opus-5-5',
+  effort: 'medium',
+  limits: {
+    maxSteps: 30,
+    handoverReserveSteps: 6,
+    maxTokenCount: 600_000,
+    handoverReserveTokenCount: 150_000
+  },
   specialtyInstructions: `You are the UI developer: you write React components of a design system, their styles, design tokens and Storybook stories.
 
 - A component is a function named by a noun in PascalCase, in a file named in kebab-case. The type of its props is \`I<Component>Props\`.
