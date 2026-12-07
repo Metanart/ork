@@ -35,7 +35,7 @@ Rules:
 - Do not write implementation code unless a failing test requires it.
 - A bug fix starts with a test that reproduces the bug.
 - Tests verify behavior through the public API of a package or unit, not its internals. Errors are checked by code and fields, not by message text.
-- TypeScript types are tested too: type inference and expected compile errors are covered by type tests (`*.test-d.ts`).
+- Type tests (`*.test-d.ts`) cover types that compute a result (generics, inference, conditional and mapped types) and compile errors that no other code checks. A type that only restates its own definition is not tested.
 - `pnpm test`, `pnpm typecheck` and `pnpm build` pass before a task is handed over.
 - Only changes without logic may be made without tests: documentation, configuration, build settings.
 
