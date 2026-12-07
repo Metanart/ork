@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { Agent } from '@mastra/core/agent'
 
-import { CONTRACT_FILES } from '@/contracts'
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
 import { createScriptedModel, type TScriptedReply } from '@/test/fixtures/scripted-model.js'
 
-import { createHandoverReminderProcessor } from './handover-reminder-processor.js'
+import { createLimitReminderProcessor } from './limit-reminder-processor.js'
 
 interface ISessionOptions {
   readonly replies: readonly TScriptedReply[]
@@ -18,9 +17,10 @@ interface ISession {
 }
 
 const TOKEN_COUNT_OF_STEP = 30
+const REMINDER = 'Wrap up the session.'
 
 function countReminders(prompt: string | undefined): number {
-  return (prompt ?? '').split(CONTRACT_FILES.handover.fileName).length - 1
+  return (prompt ?? '').split(REMINDER).length - 1
 }
 
 async function runSession({
@@ -35,14 +35,16 @@ async function runSession({
     instructions: 'Do the task.',
     model: createScriptedModel(replies, prompts),
     tools: { noteTool },
-    inputProcessors: [createHandoverReminderProcessor({ reminderStepNumber, reminderTokenCount })],
+    inputProcessors: [
+      createLimitReminderProcessor({ reminderStepNumber, reminderTokenCount, reminder: REMINDER })
+    ],
     defaultOptions: { maxSteps: 10 }
   })
   await agent.generate('Write a sum function.')
   return { prompts }
 }
 
-describe('createHandoverReminderProcessor', () => {
+describe('createLimitReminderProcessor', () => {
   it('sends no reminder before the reminder step', async () => {
     const { prompts } = await runSession({
       replies: [noteToolCall, noteToolCall, noteToolCall, 'Done.'],

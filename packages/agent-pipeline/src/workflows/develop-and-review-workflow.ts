@@ -9,6 +9,7 @@ import { AGENT_SPECIALTIES } from '@/shared'
 import {
   finishTaskSession,
   openTaskFolder,
+  readTaskJournal,
   startTaskSession,
   type TTaskFolder,
   type TTaskSession
@@ -29,6 +30,7 @@ export interface IDevelopAndReviewWorkflowOptions {
   readonly tasksDirectory: string
   readonly maxReviewRounds: number
   readonly maxDeveloperSessions: number
+  readonly maxTaskSessions: number
 }
 
 const taskSchema = z.object({
@@ -61,20 +63,22 @@ const workflowOutputSchema = reviewedRoundSchema.omit({ task: true })
 
 type TReviewedRound = z.infer<typeof reviewedRoundSchema>
 
-function formatTaskPath(taskRelativePath: string): string {
-  return `/task/${taskRelativePath}`
+const TASK_PATH = '/task/task.md'
+
+function formatSessionsPath(taskRelativePath: string): string {
+  return `/${taskRelativePath}`
 }
 
 function formatDeveloperPrompt(reviewPath: string | undefined, handoverPath: string | undefined) {
-  const lines = [`The task is in ${formatTaskPath('task.md')}.`]
+  const lines = [`The task is in ${TASK_PATH}.`]
   if (reviewPath) {
     lines.push(
-      `The reviewer requested changes in ${formatTaskPath(reviewPath)}. Resolve every finding of that review.`
+      `The reviewer requested changes in ${formatSessionsPath(reviewPath)}. Resolve every finding of that review.`
     )
   }
   if (handoverPath) {
     lines.push(
-      `An earlier session of this task stopped close to its limit and left a handover in ${formatTaskPath(handoverPath)}. Read it first and continue from where that session stopped.`
+      `An earlier session of this task stopped close to its limit and left a handover in ${formatSessionsPath(handoverPath)}. Read it first and continue from where that session stopped.`
     )
   }
   lines.push(
@@ -84,10 +88,10 @@ function formatDeveloperPrompt(reviewPath: string | undefined, handoverPath: str
   return lines.join('\n')
 }
 
-function formatReviewerPrompt(reportPath: string): string {
+function formatReviewerPrompt(): string {
   return [
-    `The task is in ${formatTaskPath('task.md')}.`,
-    `The report of the developer is in ${formatTaskPath(reportPath)}.`,
+    `The task is in ${TASK_PATH}.`,
+    `The report of the developer is in /report/${CONTRACT_FILES.report.fileName}.`,
     'The work is in /work.',
     `Write the review to /session/${CONTRACT_FILES.review.fileName}.`
   ].join('\n')
@@ -104,12 +108,41 @@ async function readFileIfPresent(path: string): Promise<string | undefined> {
   }
 }
 
-function createRequestContext(taskFolder: TTaskFolder, session: TTaskSession) {
+function createDeveloperRequestContext(taskFolder: TTaskFolder, session: TTaskSession) {
   return createSessionRequestContext({
-    taskDirectory: taskFolder.taskDirectory,
+    taskFileDirectory: taskFolder.taskFileDirectory,
     sessionDirectory: session.sessionDirectory,
-    workDirectory: taskFolder.workDirectory
+    workDirectory: taskFolder.workDirectory,
+    sessionsDirectory: taskFolder.sessionsDirectory
   })
+}
+
+function createReviewerRequestContext(
+  taskFolder: TTaskFolder,
+  session: TTaskSession,
+  reviewedSession: TTaskSession
+) {
+  return createSessionRequestContext({
+    taskFileDirectory: taskFolder.taskFileDirectory,
+    sessionDirectory: session.sessionDirectory,
+    workDirectory: taskFolder.workDirectory,
+    reportDirectory: reviewedSession.sessionDirectory
+  })
+}
+
+async function checkTaskSessionLimit(
+  taskFolder: TTaskFolder,
+  maxTaskSessions: number
+): Promise<void> {
+  const journal = await readTaskJournal(taskFolder)
+  const startedSessionCount = journal.filter((record) => record.type === 'session-started').length
+  if (startedSessionCount >= maxTaskSessions) {
+    throw new DevelopAndReviewError(
+      'TASK_SESSION_LIMIT_REACHED',
+      `The task ${taskFolder.taskId} has spent its ${String(maxTaskSessions)} sessions`,
+      { taskId: taskFolder.taskId, maxTaskSessions }
+    )
+  }
 }
 
 async function finishWithContractFile(
@@ -159,7 +192,8 @@ export function createDevelopAndReviewSteps({
   reviewerAgentsBySpecialty,
   tasksDirectory,
   maxReviewRounds,
-  maxDeveloperSessions
+  maxDeveloperSessions,
+  maxTaskSessions
 }: IDevelopAndReviewWorkflowOptions) {
   const roundStep = createStep({
     id: 'develop-and-review-round',
@@ -172,14 +206,16 @@ export function createDevelopAndReviewSteps({
       const developerAgent = developerAgentsBySpecialty[specialty]
       const reviewerAgent = reviewerAgentsBySpecialty[specialty]
       const taskFolder = await openTaskFolder({ tasksDirectory, taskId, task })
-      const startSession = (agent: Agent, role: string) =>
-        startTaskSession(taskFolder, {
+      const startSession = async (agent: Agent, role: string) => {
+        await checkTaskSessionLimit(taskFolder, maxTaskSessions)
+        return startTaskSession(taskFolder, {
           runId,
           workflowId: WORKFLOW_ID,
           agentId: agent.id,
           role,
           labels: { round, specialty }
         })
+      }
       let handoverPath: string | undefined
 
       for (
@@ -192,7 +228,7 @@ export function createDevelopAndReviewSteps({
           formatDeveloperPrompt(inputData.reviewPath, handoverPath),
           {
             structuredOutput: { schema: developmentSchema, jsonPromptInjection: 'auto' },
-            requestContext: createRequestContext(taskFolder, developerSession),
+            requestContext: createDeveloperRequestContext(taskFolder, developerSession),
             ...tracingOptions
           }
         )
@@ -208,6 +244,18 @@ export function createDevelopAndReviewSteps({
             developerSessionCount,
             processorId: session.tripwire.processorId ?? 'unknown'
           })
+        }
+        if (session.finishReason === 'aborted') {
+          await finishTaskSession(taskFolder, {
+            number: developerSession.number,
+            status: 'aborted',
+            contractFiles: []
+          })
+          throw new DevelopAndReviewError(
+            'DEVELOPER_SESSION_ABORTED',
+            'A developer session was aborted at its duration limit',
+            { specialty, round, developerSessionCount }
+          )
         }
         const development = developmentSchema.safeParse(session.object)
         if (!development.success) {
@@ -233,7 +281,7 @@ export function createDevelopAndReviewSteps({
           )
           continue
         }
-        const reportPath = await finishWithContractFile(
+        await finishWithContractFile(
           taskFolder,
           developerSession,
           developerAgent.id,
@@ -242,9 +290,13 @@ export function createDevelopAndReviewSteps({
         )
 
         const reviewerSession = await startSession(reviewerAgent, 'reviewer')
-        const review = await reviewerAgent.generate(formatReviewerPrompt(reportPath), {
+        const review = await reviewerAgent.generate(formatReviewerPrompt(), {
           structuredOutput: { schema: reviewSchema, jsonPromptInjection: 'auto' },
-          requestContext: createRequestContext(taskFolder, reviewerSession),
+          requestContext: createReviewerRequestContext(
+            taskFolder,
+            reviewerSession,
+            developerSession
+          ),
           ...tracingOptions
         })
         if (review.tripwire) {
@@ -258,6 +310,18 @@ export function createDevelopAndReviewSteps({
             round,
             processorId: review.tripwire.processorId ?? 'unknown'
           })
+        }
+        if (review.finishReason === 'aborted') {
+          await finishTaskSession(taskFolder, {
+            number: reviewerSession.number,
+            status: 'aborted',
+            contractFiles: []
+          })
+          throw new DevelopAndReviewError(
+            'REVIEWER_SESSION_ABORTED',
+            'A reviewer session was aborted at its duration limit',
+            { specialty, round }
+          )
         }
         const reviewResult = reviewSchema.safeParse(review.object)
         if (!reviewResult.success) {

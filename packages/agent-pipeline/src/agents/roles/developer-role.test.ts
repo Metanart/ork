@@ -1,27 +1,33 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { CONTRACT_FILES, formatContractTemplate } from '@/contracts'
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
-import { createScriptedModel, type TScriptedReply } from '@/test/fixtures/scripted-model.js'
+import {
+  createScriptedModel,
+  HANGING_REPLY,
+  type TScriptedReply
+} from '@/test/fixtures/scripted-model.js'
+import { stubSessionTimeout } from '@/test/fixtures/session-timeout.js'
 import {
   createTemporarySession,
   type ITemporarySession
 } from '@/test/fixtures/temporary-session.js'
 
-import type { TDeveloperAgentLimits } from '../agent-definition.types.js'
+import type { TAgentLimits } from '../agent-definition.types.js'
 
 import { buildDeveloperAgent } from './developer-role.js'
 
 const REMINDER = 'You are close to the limit of this session'
 const SPECIALTY_INSTRUCTIONS = 'You are the logic developer.'
 
-const LIMITS: TDeveloperAgentLimits = {
+const LIMITS: TAgentLimits = {
   maxSteps: 10,
-  handoverReserveSteps: 1,
+  reminderReserveSteps: 1,
   maxTokenCount: 10_000,
-  handoverReserveTokenCount: 1_000
+  reminderReserveTokenCount: 1_000,
+  maxDurationMilliseconds: 60_000
 }
 
 let session: ITemporarySession
@@ -31,11 +37,12 @@ beforeEach(async () => {
 })
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   await session.remove()
 })
 
 function createDeveloperAgent(
-  limits: Partial<TDeveloperAgentLimits>,
+  limits: Partial<TAgentLimits>,
   replies: readonly TScriptedReply[],
   prompts: string[]
 ) {
@@ -50,10 +57,7 @@ function createDeveloperAgent(
   })
 }
 
-async function runSession(
-  limits: Partial<TDeveloperAgentLimits>,
-  replies: readonly TScriptedReply[]
-) {
+async function runSession(limits: Partial<TAgentLimits>, replies: readonly TScriptedReply[]) {
   const prompts: string[] = []
   const agent = createDeveloperAgent(limits, replies, prompts)
   const response = await agent.generate('Write a sum function.', {
@@ -130,6 +134,47 @@ describe('buildDeveloperAgent', () => {
     expect(providerOptions).toEqual([effortRequest, effortRequest])
   })
 
+  it('asks the model to cache the prompt in every step', async () => {
+    const providerOptions: unknown[] = []
+    const agent = buildDeveloperAgent({
+      id: 'logic-developer-agent',
+      name: 'Logic developer',
+      description: 'Writes logic.',
+      model: createScriptedModel([noteToolCall, 'Done.'], [], providerOptions),
+      specialtyInstructions: SPECIALTY_INSTRUCTIONS,
+      effort: 'medium',
+      limits: LIMITS
+    })
+
+    await agent.generate('Write a sum function.', {
+      toolsets: { test: { noteTool } },
+      requestContext: session.requestContext
+    })
+
+    const cacheRequest = expect.objectContaining({
+      anthropic: expect.objectContaining({ cacheControl: { type: 'ephemeral' } })
+    })
+    expect(providerOptions).toEqual([cacheRequest, cacheRequest])
+  })
+
+  it('stops the session when its duration limit passes', async () => {
+    const timeout = stubSessionTimeout()
+    const prompts: string[] = []
+    const agent = createDeveloperAgent({ maxDurationMilliseconds: 5_000 }, [HANGING_REPLY], prompts)
+
+    const generation = agent.generate('Write a sum function.', {
+      requestContext: session.requestContext
+    })
+    await vi.waitFor(() => {
+      expect(prompts).toHaveLength(1)
+    })
+    timeout.expire()
+    const response = await generation
+
+    expect(response.finishReason).toBe('aborted')
+    expect(new Set(timeout.requestedDurations)).toEqual(new Set([5_000]))
+  })
+
   it('stops the session after the steps of its limits', async () => {
     const { prompts } = await runSession({ maxSteps: 3 }, [noteToolCall])
 
@@ -137,14 +182,14 @@ describe('buildDeveloperAgent', () => {
   })
 
   it('reminds of the handover the reserved steps before the step limit', async () => {
-    const { prompts } = await runSession({ maxSteps: 4, handoverReserveSteps: 2 }, [noteToolCall])
+    const { prompts } = await runSession({ maxSteps: 4, reminderReserveSteps: 2 }, [noteToolCall])
 
     expect(countReminders(prompts[1])).toBe(0)
     expect(countReminders(prompts[2])).toBe(1)
   })
 
   it('reminds of the handover the reserved tokens before the token limit', async () => {
-    const { prompts } = await runSession({ maxTokenCount: 1_000, handoverReserveTokenCount: 940 }, [
+    const { prompts } = await runSession({ maxTokenCount: 1_000, reminderReserveTokenCount: 940 }, [
       noteToolCall
     ])
 
@@ -154,7 +199,7 @@ describe('buildDeveloperAgent', () => {
 
   it('stops the session at the token limit', async () => {
     const { prompts, tripwire } = await runSession(
-      { maxTokenCount: 60, handoverReserveTokenCount: 30 },
+      { maxTokenCount: 60, reminderReserveTokenCount: 30 },
       [noteToolCall]
     )
 

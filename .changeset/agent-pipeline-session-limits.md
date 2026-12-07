@@ -1,0 +1,5 @@
+---
+'@metanart/agent-pipeline': patch
+---
+
+Bound the cost and the time of the agent pipeline, and keep the review blind. Every model call asks Anthropic to cache the prompt. Every agent definition sets `maxDurationMilliseconds`, and a session past it is aborted: the workflow fails with `DEVELOPER_SESSION_ABORTED` or `REVIEWER_SESSION_ABORTED` and the journal records the session as `aborted`. The workflow takes `maxTaskSessions`, counted over every run of the task from its journal, and fails with `TASK_SESSION_LIMIT_REACHED` before a session past it would start. The reviewer gets a reminder to write its review before its step and token limits, as the developer gets one to hand over; both use `reminderReserveSteps` and `reminderReserveTokenCount` in their limits. The task text moves to `task/task.md` in the task folder. A developer sees the task under `/task` and the earlier sessions under `/sessions`; a reviewer sees the task under `/task` and only the session it reviews under `/report`, never the earlier reviews and handovers.

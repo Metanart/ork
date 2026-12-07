@@ -4,8 +4,7 @@ import type {
   TAgentDefinition,
   TAgentDefinitionMatrix,
   TAgentEffort,
-  TDeveloperAgentLimits,
-  TReviewerAgentLimits
+  TAgentLimits
 } from './agent-definition.types.js'
 import type { TAnthropicModelPath } from './agent-model.types.js'
 import { createAgents } from './create-agents.js'
@@ -14,7 +13,7 @@ function createDefinition(
   name: string,
   model: TAnthropicModelPath,
   effort: TAgentEffort
-): TAgentDefinition {
+): Omit<TAgentDefinition, 'limits'> {
   return {
     name,
     description: `${name} description`,
@@ -24,46 +23,43 @@ function createDefinition(
   }
 }
 
-function createDeveloperLimits(maxSteps: number): TDeveloperAgentLimits {
+function createLimits(maxSteps: number): TAgentLimits {
   return {
     maxSteps,
-    handoverReserveSteps: 1,
+    reminderReserveSteps: 1,
     maxTokenCount: 10_000,
-    handoverReserveTokenCount: 1_000
+    reminderReserveTokenCount: 1_000,
+    maxDurationMilliseconds: 60_000
   }
-}
-
-function createReviewerLimits(maxSteps: number): TReviewerAgentLimits {
-  return { maxSteps, maxTokenCount: 10_000 }
 }
 
 const DEFINITIONS: TAgentDefinitionMatrix = {
   developer: {
     logic: {
       ...createDefinition('Logic developer', 'anthropic/claude-opus-5-5', 'high'),
-      limits: createDeveloperLimits(30)
+      limits: createLimits(30)
     },
     ui: {
       ...createDefinition('UI developer', 'anthropic/claude-sonnet-5-5', 'medium'),
-      limits: createDeveloperLimits(20)
+      limits: createLimits(20)
     },
     database: {
       ...createDefinition('Database developer', 'anthropic/claude-opus-5', 'xhigh'),
-      limits: createDeveloperLimits(10)
+      limits: createLimits(10)
     }
   },
   reviewer: {
     logic: {
       ...createDefinition('Logic reviewer', 'anthropic/claude-haiku-5-5', 'low'),
-      limits: createReviewerLimits(15)
+      limits: createLimits(15)
     },
     ui: {
       ...createDefinition('UI reviewer', 'anthropic/claude-sonnet-5', 'max'),
-      limits: createReviewerLimits(12)
+      limits: createLimits(12)
     },
     database: {
       ...createDefinition('Database reviewer', 'anthropic/claude-haiku-5-5', 'medium'),
-      limits: createReviewerLimits(9)
+      limits: createLimits(9)
     }
   }
 }
@@ -163,7 +159,11 @@ describe('createAgents', () => {
     const developerOptions = await byRole.developer.database.getDefaultOptions()
     const reviewerOptions = await byRole.reviewer.ui.getDefaultOptions()
 
-    expect(developerOptions.providerOptions).toEqual({ anthropic: { effort: 'xhigh' } })
-    expect(reviewerOptions.providerOptions).toEqual({ anthropic: { effort: 'max' } })
+    expect(developerOptions.providerOptions).toEqual({
+      anthropic: { effort: 'xhigh', cacheControl: { type: 'ephemeral' } }
+    })
+    expect(reviewerOptions.providerOptions).toEqual({
+      anthropic: { effort: 'max', cacheControl: { type: 'ephemeral' } }
+    })
   })
 })

@@ -12,6 +12,7 @@ import { createDevelopAndReviewWorkflow, createDevelopIssueWorkflow } from '@/wo
 
 const MAX_REVIEW_ROUNDS = 2
 const MAX_DEVELOPER_SESSIONS = 3
+const MAX_TASK_SESSIONS = 8
 
 const githubSettings = readGithubSettings(process.env)
 
@@ -20,7 +21,8 @@ const developAndReviewOptions = {
   reviewerAgentsBySpecialty: agents.byRole.reviewer,
   tasksDirectory: workspaceDirectory,
   maxReviewRounds: MAX_REVIEW_ROUNDS,
-  maxDeveloperSessions: MAX_DEVELOPER_SESSIONS
+  maxDeveloperSessions: MAX_DEVELOPER_SESSIONS,
+  maxTaskSessions: MAX_TASK_SESSIONS
 }
 
 const developAndReviewWorkflow = createDevelopAndReviewWorkflow(developAndReviewOptions)

@@ -1,15 +1,16 @@
-import type { TRoleAgentDefinition } from '../agent-definition.types.js'
+import type { TAgentDefinition } from '../agent-definition.types.js'
 
-export const logicDeveloperDefinition: TRoleAgentDefinition<'developer'> = {
+export const logicDeveloperDefinition: TAgentDefinition = {
   name: 'Logic developer',
   description: 'Writes TypeScript code with logic and a public API, test first.',
   model: 'anthropic/claude-opus-5-5',
   effort: 'medium',
   limits: {
     maxSteps: 30,
-    handoverReserveSteps: 6,
+    reminderReserveSteps: 6,
     maxTokenCount: 600_000,
-    handoverReserveTokenCount: 150_000
+    reminderReserveTokenCount: 150_000,
+    maxDurationMilliseconds: 30 * 60_000
   },
   specialtyInstructions: `You are the logic developer: you write TypeScript code with logic and a public API.
 

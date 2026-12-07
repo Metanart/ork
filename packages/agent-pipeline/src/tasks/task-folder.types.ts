@@ -9,6 +9,7 @@ import type {
 export type TTaskFolder = {
   readonly taskId: string
   readonly taskDirectory: string
+  readonly taskFileDirectory: string
   readonly taskFile: string
   readonly journalFile: string
   readonly sessionsDirectory: string

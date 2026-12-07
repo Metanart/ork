@@ -1,11 +1,17 @@
 import { Agent } from '@mastra/core/agent'
 
-import { createHandoverReminderProcessor, createTokenLimitProcessor } from '@/processors'
+import { CONTRACT_FILES } from '@/contracts'
+import { createLimitReminderProcessor, createTokenLimitProcessor } from '@/processors'
 import { resolveSessionWorkspace } from '@/workspaces'
 
-import type { TRoleAgentOptions } from '../agent-definition.types.js'
+import type { TAgentOptions } from '../agent-definition.types.js'
 
 import { formatContractInstructions } from './contract-instructions.js'
+
+const HANDOVER_REMINDER = `You are close to the limit of this session. Finish the action you are in the middle of and start nothing new.
+
+- When the task is done, end with the status "done".
+- When the task is not done, write the handover to /session/${CONTRACT_FILES.handover.fileName} in the form your instructions give. Then end with the status "handover". A new session continues the task from that file.`
 
 export function buildDeveloperAgent({
   id,
@@ -15,7 +21,7 @@ export function buildDeveloperAgent({
   effort,
   specialtyInstructions,
   limits
-}: TRoleAgentOptions<'developer'>): Agent {
+}: TAgentOptions): Agent {
   return new Agent({
     id,
     name,
@@ -26,7 +32,8 @@ ${specialtyInstructions}
 
 Your workspace:
 
-- /task: the folder of the task, read only. task.md holds the task. sessions/ holds a folder for every session of every agent on the task, with the files that session wrote.
+- /task: the folder of the task, read only. task.md holds the task.
+- /sessions: the earlier sessions of the task, read only. It holds a folder for every session of every agent on the task, with the files that session wrote.
 - /work: the work. Create and change the files of the task here.
 - /session: the folder of this session. Write your report and your handover here.
 
@@ -51,15 +58,17 @@ ${formatContractInstructions([
     model,
     workspace: resolveSessionWorkspace('read-write'),
     inputProcessors: [
-      createHandoverReminderProcessor({
-        reminderStepNumber: limits.maxSteps - limits.handoverReserveSteps,
-        reminderTokenCount: limits.maxTokenCount - limits.handoverReserveTokenCount
+      createLimitReminderProcessor({
+        reminderStepNumber: limits.maxSteps - limits.reminderReserveSteps,
+        reminderTokenCount: limits.maxTokenCount - limits.reminderReserveTokenCount,
+        reminder: HANDOVER_REMINDER
       }),
       createTokenLimitProcessor({ maxTokenCount: limits.maxTokenCount })
     ],
-    defaultOptions: {
+    defaultOptions: () => ({
       maxSteps: limits.maxSteps,
-      providerOptions: { anthropic: { effort } }
-    }
+      abortSignal: AbortSignal.timeout(limits.maxDurationMilliseconds),
+      providerOptions: { anthropic: { effort, cacheControl: { type: 'ephemeral' } } }
+    })
   })
 }

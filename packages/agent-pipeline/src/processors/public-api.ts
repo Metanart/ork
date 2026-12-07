@@ -1,2 +1,2 @@
-export { createHandoverReminderProcessor } from './handover-reminder-processor.js'
+export { createLimitReminderProcessor } from './limit-reminder-processor.js'
 export { createTokenLimitProcessor } from './token-limit-processor.js'
