@@ -1,3 +1,7 @@
 import { Mastra } from '@mastra/core'
 
-export const mastra = new Mastra({})
+import { assistantAgent } from './agents/assistant-agent.js'
+
+export const mastra = new Mastra({
+  agents: { assistantAgent }
+})
