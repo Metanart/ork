@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mastra-dev",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@metanart/agent-pipeline", "dev"],
+      "port": 4111
+    }
+  ]
+}
