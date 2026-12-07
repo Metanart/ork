@@ -41,6 +41,14 @@
 ## Module Structure
 
 - Avoid exporting internal helpers unnecessarily.
+- Import other modules only through their public entry points.
+- Do not introduce circular dependencies.
+- Group related logic together.
+
+## Reuse
+
+- Reuse existing abstractions and utilities. Search for them before creating new ones.
+- Do not introduce new architectural patterns without clear justification.
 
 ## Type Safety
 
