@@ -16,3 +16,4 @@ test-results/
 playwright-results.json
 .vitest/
 .mastra/
+packages/agent-pipeline/.data/
