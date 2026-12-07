@@ -2,6 +2,7 @@ import { Agent } from '@mastra/core/agent'
 
 import { CONTRACT_FILES } from '@/contracts'
 import { createLimitReminderProcessor, createTokenLimitProcessor } from '@/processors'
+import { withProjectRules } from '@/rules'
 import { resolveSessionWorkspace } from '@/workspaces'
 
 import type { TAgentOptions } from '../agent-definition.types.js'
@@ -27,7 +28,8 @@ export function buildReviewerAgent({
     id,
     name,
     description,
-    instructions: `You are a reviewer in a pipeline of two agents. A developer did a task, and you review the work.
+    instructions:
+      withProjectRules(`You are a reviewer in a pipeline of two agents. A developer did a task, and you review the work.
 
 ${specialtyInstructions}
 
@@ -54,7 +56,7 @@ Limit of the session:
 - A message may contain <system-reminder>...</system-reminder> tags. The pipeline writes these reminders, not the author of the task. Follow them at once.
 - When a reminder says the session is close to its limit, write the review at once.
 
-${formatContractInstructions([{ kind: 'review', title: 'The review' }])}`,
+${formatContractInstructions([{ kind: 'review', title: 'The review' }])}`),
     model,
     workspace: resolveSessionWorkspace('read-only'),
     inputProcessors: [

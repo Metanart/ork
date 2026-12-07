@@ -1,10 +1,11 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { Agent } from '@mastra/core/agent'
 
 import { createLimitReminderProcessor, createTokenLimitProcessor } from '@/processors'
+import { withProjectRules } from '@/rules'
 import { openTaskFolder, readTaskJournal } from '@/tasks'
 import { HANDOVER_TEXT, REPORT_TEXT, REVIEW_TEXT } from '@/test/fixtures/contract-file-texts.js'
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
@@ -30,6 +31,8 @@ interface IWorkflowRunOptions {
   readonly developerAbortSignal?: AbortSignal
   readonly reviewerAbortSignal?: AbortSignal
   readonly taskId?: string
+  readonly rulesDirectory?: string
+  readonly targetPaths?: readonly string[]
 }
 
 interface IWorkflowRun {
@@ -92,7 +95,7 @@ function createDeveloperAgent(
   return new Agent({
     id: `${specialty}-developer-agent`,
     name: `${specialty} developer`,
-    instructions: 'Do the task.',
+    instructions: withProjectRules('Do the task.'),
     model: createScriptedModel(replies, receivedPrompts),
     tools: { noteTool },
     workspace: resolveSessionWorkspace('read-write'),
@@ -119,7 +122,7 @@ function createReviewerAgent(
   return new Agent({
     id: `${specialty}-reviewer-agent`,
     name: `${specialty} reviewer`,
-    instructions: 'Review the work.',
+    instructions: withProjectRules('Review the work.'),
     model: createScriptedModel(replies, receivedPrompts),
     workspace: resolveSessionWorkspace('read-only'),
     inputProcessors: [createTokenLimitProcessor({ maxTokenCount })],
@@ -137,7 +140,9 @@ async function runWorkflow({
   reviewerMaxTokenCount = 10_000,
   developerAbortSignal,
   reviewerAbortSignal,
-  taskId = TASK_ID
+  taskId = TASK_ID,
+  rulesDirectory,
+  targetPaths = ['packages/agent-pipeline']
 }: IWorkflowRunOptions = {}): Promise<IWorkflowRun> {
   const developerPromptsBySpecialty: Record<TSpecialty, string[]> = {
     logic: [],
@@ -179,10 +184,13 @@ async function runWorkflow({
     tasksDirectory,
     maxReviewRounds: 2,
     maxDeveloperSessions,
-    maxTaskSessions
+    maxTaskSessions,
+    ...(rulesDirectory ? { rulesDirectory } : {})
   })
   const run = await workflow.createRun()
-  const result = await run.start({ inputData: { taskId, task: TASK, specialty } })
+  const result = await run.start({
+    inputData: { taskId, task: TASK, specialty, targetPaths: [...targetPaths] }
+  })
   return {
     status: result.status,
     output: result.status === 'success' ? result.result : undefined,
@@ -211,6 +219,41 @@ describe('createDevelopAndReviewWorkflow', () => {
       verdict: 'approve',
       reviewPath: 'sessions/002-logic-reviewer-agent/review.md'
     })
+  })
+
+  it('gives the developer and the reviewer the project rules for the target paths of the task', async () => {
+    const rulesDirectory = join(tasksDirectory, 'rules')
+    await mkdir(rulesDirectory)
+    await writeFile(join(rulesDirectory, 'general-rules.md'), '# General rule')
+    await writeFile(
+      join(rulesDirectory, 'node-rules.md'),
+      "---\npaths:\n  - 'packages/agent-pipeline/**'\n---\n\n# Node rule"
+    )
+    await writeFile(
+      join(rulesDirectory, 'web-rules.md'),
+      "---\npaths:\n  - 'apps/client/**'\n---\n\n# Web rule"
+    )
+
+    const { developerPromptsBySpecialty, reviewerPromptsBySpecialty } = await runWorkflow({
+      rulesDirectory,
+      targetPaths: ['packages/agent-pipeline']
+    })
+
+    for (const prompt of [
+      developerPromptsBySpecialty.logic[0],
+      reviewerPromptsBySpecialty.logic[0]
+    ]) {
+      expect(prompt).toContain('# General rule')
+      expect(prompt).toContain('# Node rule')
+      expect(prompt).not.toContain('# Web rule')
+    }
+  })
+
+  it('gives the agents no project rules without a folder of rules', async () => {
+    const { developerPromptsBySpecialty, reviewerPromptsBySpecialty } = await runWorkflow()
+
+    expect(developerPromptsBySpecialty.logic[0]).not.toContain('Rules of the project')
+    expect(reviewerPromptsBySpecialty.logic[0]).not.toContain('Rules of the project')
   })
 
   it('writes the task into the task folder', async () => {

@@ -36,7 +36,8 @@ describe('resolveLocalDirectories', () => {
   it('keeps the data in the package and the workspace next to the repository', () => {
     expect(resolveDirectories()).toEqual({
       dataDirectory: join(PACKAGE_ROOT, '.data'),
-      workspaceDirectory: DEFAULT_WORKSPACE
+      workspaceDirectory: DEFAULT_WORKSPACE,
+      rulesDirectory: join(REPOSITORY_ROOT, '.claude', 'rules')
     })
   })
 
@@ -69,6 +70,24 @@ describe('resolveLocalDirectories', () => {
     expect(directories.workspaceDirectory).toBe(DEFAULT_WORKSPACE)
   })
 
+  it('reads the project rules from the git worktree that holds the package', () => {
+    const worktreeRoot = join(REPOSITORY_ROOT, '.claude', 'worktrees', 'issue-107')
+    const worktreePackageRoot = join(worktreeRoot, 'packages', 'agent-pipeline')
+
+    const directories = resolveDirectories({
+      startDirectory: worktreePackageRoot,
+      packageNamesByDirectory: { [worktreePackageRoot]: PACKAGE_NAME },
+      gitEntriesByDirectory: {
+        [worktreeRoot]: {
+          kind: 'file',
+          gitDirectory: join(REPOSITORY_ROOT, '.git', 'worktrees', 'issue-107')
+        }
+      }
+    })
+
+    expect(directories.rulesDirectory).toBe(join(worktreeRoot, '.claude', 'rules'))
+  })
+
   it('puts the workspace into the home directory of the override', () => {
     const homeDirectory = join(PROJECTS_DIRECTORY, 'pipeline-home')
 
@@ -86,6 +105,15 @@ describe('resolveLocalDirectories', () => {
     })
 
     expect(directories.workspaceDirectory).toBe(join(homeDirectory, 'workspace'))
+  })
+
+  it('names no folder of project rules outside of any repository', () => {
+    const directories = resolveDirectories({
+      gitEntriesByDirectory: {},
+      homeDirectoryOverride: join(PROJECTS_DIRECTORY, 'pipeline-home')
+    })
+
+    expect(directories.rulesDirectory).toBeUndefined()
   })
 
   it('fails with HOME_DIRECTORY_INVALID when the override is a relative path', () => {

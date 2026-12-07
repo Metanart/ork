@@ -13,7 +13,8 @@ const WORKFLOW_ID = 'develop-issue'
 
 const issueTaskInputSchema = z.object({
   issueNumber: z.number().int().positive(),
-  specialty: z.enum(AGENT_SPECIALTIES)
+  specialty: z.enum(AGENT_SPECIALTIES),
+  targetPaths: z.array(z.string().min(1)).min(1)
 })
 
 interface IDevelopIssueWorkflowOptions extends IDevelopAndReviewWorkflowOptions {
@@ -36,7 +37,8 @@ export function createDevelopIssueWorkflow({
       return {
         taskId: createIssueTaskId(issue.number),
         task: formatIssueTask(issue),
-        specialty: inputData.specialty
+        specialty: inputData.specialty,
+        targetPaths: inputData.targetPaths
       }
     }
   })

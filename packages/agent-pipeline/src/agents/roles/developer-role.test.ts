@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RequestContext } from '@mastra/core/request-context'
 
 import { CONTRACT_FILES, formatContractTemplate } from '@/contracts'
+import { setProjectRules } from '@/rules'
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
 import {
   createScriptedModel,
@@ -75,6 +77,19 @@ function countReminders(prompt: string | undefined): number {
 }
 
 describe('buildDeveloperAgent', () => {
+  it('puts the project rules of the request into the instructions of the developer', async () => {
+    const requestContext = new RequestContext()
+    setProjectRules(requestContext, [
+      { filePath: 'ts-general-rules.md', paths: [], text: '# TypeScript General Rules' }
+    ])
+
+    const instructions = await createDeveloperAgent({}, ['Done.'], []).getInstructions({
+      requestContext
+    })
+
+    expect(instructions).toContain(`Rules of the project:\n\n# TypeScript General Rules`)
+  })
+
   it('puts the specialty instructions into the instructions of the developer', async () => {
     const agent = createDeveloperAgent({}, ['Done.'], [])
 

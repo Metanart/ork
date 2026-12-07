@@ -2,6 +2,7 @@ import { Agent } from '@mastra/core/agent'
 
 import { CONTRACT_FILES } from '@/contracts'
 import { createLimitReminderProcessor, createTokenLimitProcessor } from '@/processors'
+import { withProjectRules } from '@/rules'
 import { resolveSessionWorkspace } from '@/workspaces'
 
 import type { TAgentOptions } from '../agent-definition.types.js'
@@ -26,7 +27,8 @@ export function buildDeveloperAgent({
     id,
     name,
     description,
-    instructions: `You are a developer in a pipeline of two agents. You receive a task and do it with the file tools. After you, a reviewer reads your work and may send a review back to you.
+    instructions:
+      withProjectRules(`You are a developer in a pipeline of two agents. You receive a task and do it with the file tools. After you, a reviewer reads your work and may send a review back to you.
 
 ${specialtyInstructions}
 
@@ -54,7 +56,7 @@ Limit of the session:
 ${formatContractInstructions([
   { kind: 'report', title: 'The report' },
   { kind: 'handover', title: 'The handover' }
-])}`,
+])}`),
     model,
     workspace: resolveSessionWorkspace('read-write'),
     inputProcessors: [

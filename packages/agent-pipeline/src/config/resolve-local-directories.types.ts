@@ -1,6 +1,7 @@
 export type TLocalDirectories = {
   readonly dataDirectory: string
   readonly workspaceDirectory: string
+  readonly rulesDirectory?: string
 }
 
 export type TPackageNameReader = (directory: string) => string | undefined
