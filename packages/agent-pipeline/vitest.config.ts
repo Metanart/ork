@@ -4,6 +4,11 @@ export default defineProject({
   resolve: { tsconfigPaths: true },
   test: {
     name: 'agent-pipeline',
-    include: ['src/**/*.test.ts']
+    include: ['src/**/*.test.ts'],
+    typecheck: {
+      enabled: true,
+      include: ['src/**/*.test-d.ts'],
+      tsconfig: './tsconfig.json'
+    }
   }
 })

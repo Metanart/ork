@@ -2,11 +2,11 @@ import { z } from 'zod'
 import type { Agent } from '@mastra/core/agent'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
 
-import { HANDOVER_FILE_NAME } from '@/shared'
+import { AGENT_SPECIALTIES, HANDOVER_FILE_NAME } from '@/shared'
 
 import { DevelopAndReviewError } from './develop-and-review-error.js'
 
-const specialtySchema = z.enum(['logic', 'ui', 'database'])
+const specialtySchema = z.enum(AGENT_SPECIALTIES)
 
 type TSpecialty = z.infer<typeof specialtySchema>
 

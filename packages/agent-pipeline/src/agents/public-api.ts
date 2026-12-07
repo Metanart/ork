@@ -1,6 +1,1 @@
-export { databaseDeveloperAgent } from './database-developer-agent.js'
-export { databaseReviewerAgent } from './database-reviewer-agent.js'
-export { logicDeveloperAgent } from './logic-developer-agent.js'
-export { logicReviewerAgent } from './logic-reviewer-agent.js'
-export { uiDeveloperAgent } from './ui-developer-agent.js'
-export { uiReviewerAgent } from './ui-reviewer-agent.js'
+export { agents } from './agents.js'

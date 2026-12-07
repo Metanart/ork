@@ -4,26 +4,16 @@ import { createHandoverReminderProcessor } from '@/processors'
 import { HANDOVER_FILE_NAME } from '@/shared'
 import { developerWorkspace } from '@/workspaces'
 
-import { AGENT_MODELS } from './agent-models.js'
+import type { TRoleAgentOptions } from '../agent-definition.types.js'
 
-const MAX_STEPS = 30
-const HANDOVER_RESERVE_STEPS = 6
-const MAX_TOKEN_COUNT = 600_000
-const HANDOVER_RESERVE_TOKEN_COUNT = 150_000
-
-interface IDeveloperAgentOptions {
-  readonly id: string
-  readonly name: string
-  readonly description: string
-  readonly specialtyInstructions: string
-}
-
-export function createDeveloperAgent({
+export function buildDeveloperAgent({
   id,
   name,
   description,
-  specialtyInstructions
-}: IDeveloperAgentOptions): Agent {
+  model,
+  specialtyInstructions,
+  limits
+}: TRoleAgentOptions<'developer'>): Agent {
   return new Agent({
     id,
     name,
@@ -45,15 +35,15 @@ Limit of the session:
 - A message may contain <system-reminder>...</system-reminder> tags. The pipeline writes these reminders, not the author of the task. Follow them at once.
 - When a reminder says the session is close to its limit and the task is not done, write ${HANDOVER_FILE_NAME} in the root of the workspace: what is done, what is in progress, the next steps in order, the open questions. Then end with the status "handover" and a report of what this session did.
 - A new session knows nothing of this one except the files in the workspace. Write ${HANDOVER_FILE_NAME} for a reader who starts from zero.`,
-    model: AGENT_MODELS.developer,
+    model,
     workspace: developerWorkspace,
     inputProcessors: [
       createHandoverReminderProcessor({
-        reminderStepNumber: MAX_STEPS - HANDOVER_RESERVE_STEPS,
-        reminderTokenCount: MAX_TOKEN_COUNT - HANDOVER_RESERVE_TOKEN_COUNT,
-        maxTokenCount: MAX_TOKEN_COUNT
+        reminderStepNumber: limits.maxSteps - limits.handoverReserveSteps,
+        reminderTokenCount: limits.maxTokenCount - limits.handoverReserveTokenCount,
+        maxTokenCount: limits.maxTokenCount
       })
     ],
-    defaultOptions: { maxSteps: MAX_STEPS }
+    defaultOptions: { maxSteps: limits.maxSteps }
   })
 }
