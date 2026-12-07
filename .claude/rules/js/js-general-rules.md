@@ -42,10 +42,6 @@
 
 - Avoid exporting internal helpers unnecessarily.
 
-## Equality
-
-- Use strict equality only: `===` and `!==`.
-
 ## Type Safety
 
 - Avoid relying on implicit type coercion.
