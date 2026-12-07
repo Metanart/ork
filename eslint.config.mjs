@@ -15,6 +15,7 @@ import {
 
 export default defineConfig(
   ignoresConfig,
+  { ignores: ['**/.mastra/**'] },
   eslintRecommendedConfig,
   typescriptRecommendedConfig,
   typescriptConfig,
