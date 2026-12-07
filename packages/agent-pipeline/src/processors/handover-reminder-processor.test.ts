@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { Agent } from '@mastra/core/agent'
 
-import { HANDOVER_FILE_NAME } from '@/shared'
+import { CONTRACT_FILES } from '@/contracts'
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
 import { createScriptedModel, type TScriptedReply } from '@/test/fixtures/scripted-model.js'
 
@@ -20,7 +20,7 @@ interface ISession {
 const TOKEN_COUNT_OF_STEP = 30
 
 function countReminders(prompt: string | undefined): number {
-  return (prompt ?? '').split(HANDOVER_FILE_NAME).length - 1
+  return (prompt ?? '').split(CONTRACT_FILES.handover.fileName).length - 1
 }
 
 async function runSession({

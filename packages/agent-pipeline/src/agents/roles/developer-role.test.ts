@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { CONTRACT_FILES, formatContractTemplate } from '@/contracts'
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
 import { createScriptedModel, type TScriptedReply } from '@/test/fixtures/scripted-model.js'
 import {
@@ -75,6 +76,20 @@ describe('buildDeveloperAgent', () => {
     expect(instructions).toMatch(/^You are a developer in a pipeline of two agents\./)
     expect(instructions).toContain(SPECIALTY_INSTRUCTIONS)
   })
+
+  it.each(['report', 'handover'] as const)(
+    'gives the developer the template and the size limit of the %s',
+    async (kind) => {
+      const agent = createDeveloperAgent({}, ['Done.'], [])
+
+      const instructions = await agent.getInstructions()
+
+      expect(instructions).toContain(formatContractTemplate(kind))
+      expect(instructions).toContain(
+        `at most ${String(CONTRACT_FILES[kind].maxCharacterCount)} characters`
+      )
+    }
+  )
 
   it('lets the developer write the work and the files of its session', async () => {
     const agent = createDeveloperAgent({}, ['Done.'], [])

@@ -5,6 +5,8 @@ import { resolveSessionWorkspace } from '@/workspaces'
 
 import type { TRoleAgentOptions } from '../agent-definition.types.js'
 
+import { formatContractInstructions } from './contract-instructions.js'
+
 export function buildReviewerAgent({
   id,
   name,
@@ -35,8 +37,10 @@ Rules of the pipeline:
 - You cannot run commands. Judge by what the files say, not by what a run would show.
 - Report only findings that matter: wrong or missing behavior, bugs, requirements of the task that are not met. Do not report matters of taste.
 - A finding names the file and says what is wrong and what is expected instead.
-- Write the review to the file the message names: the verdict and every finding. The developer reads only that file.
-- End with the verdict "approve" when the work does the task, with no findings in the review. End with "request-changes" otherwise.`,
+- Write the review to the file the message names, in the form below. The developer reads only that file.
+- End with the verdict "approve" when the work does the task, with no findings in the review. End with "request-changes" otherwise.
+
+${formatContractInstructions([{ kind: 'review', title: 'The review' }])}`,
     model,
     workspace: resolveSessionWorkspace('read-only'),
     inputProcessors: [createTokenLimitProcessor({ maxTokenCount: limits.maxTokenCount })],
