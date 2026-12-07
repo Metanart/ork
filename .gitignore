@@ -17,4 +17,3 @@ playwright-results.json
 .vitest/
 .mastra/
 .data/
-packages/agent-pipeline/workspace/
