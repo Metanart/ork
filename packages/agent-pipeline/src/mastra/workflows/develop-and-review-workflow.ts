@@ -2,13 +2,17 @@ import { z } from 'zod'
 import type { Agent } from '@mastra/core/agent'
 import { createStep, createWorkflow } from '@mastra/core/workflows'
 
+const specialtySchema = z.enum(['logic', 'ui', 'database'])
+
+type TSpecialty = z.infer<typeof specialtySchema>
+
 interface IDevelopAndReviewWorkflowOptions {
-  readonly developerAgent: Agent
-  readonly reviewerAgent: Agent
+  readonly developerAgentsBySpecialty: Readonly<Record<TSpecialty, Agent>>
+  readonly reviewerAgentsBySpecialty: Readonly<Record<TSpecialty, Agent>>
   readonly maxReviewRounds: number
 }
 
-const taskSchema = z.object({ task: z.string() })
+const taskSchema = z.object({ task: z.string(), specialty: specialtySchema })
 
 const reviewSchema = z.object({
   verdict: z.enum(['approve', 'request-changes']),
@@ -17,12 +21,14 @@ const reviewSchema = z.object({
 
 const pendingRoundSchema = z.object({
   task: z.string(),
+  specialty: specialtySchema,
   round: z.number(),
   review: reviewSchema.optional()
 })
 
 const reviewedRoundSchema = z.object({
   task: z.string(),
+  specialty: specialtySchema,
   round: z.number(),
   developerReport: z.string(),
   review: reviewSchema
@@ -41,8 +47,8 @@ function formatReviewerPrompt(task: string, developerReport: string): string {
 }
 
 export function createDevelopAndReviewWorkflow({
-  developerAgent,
-  reviewerAgent,
+  developerAgentsBySpecialty,
+  reviewerAgentsBySpecialty,
   maxReviewRounds
 }: IDevelopAndReviewWorkflowOptions) {
   const roundStep = createStep({
@@ -51,6 +57,8 @@ export function createDevelopAndReviewWorkflow({
     outputSchema: reviewedRoundSchema,
     execute: async ({ inputData, tracingContext }) => {
       const tracingOptions = tracingContext ? { tracingContext } : {}
+      const developerAgent = developerAgentsBySpecialty[inputData.specialty]
+      const reviewerAgent = reviewerAgentsBySpecialty[inputData.specialty]
       const development = await developerAgent.generate(
         formatDeveloperPrompt(inputData.task, inputData.review?.findings ?? []),
         tracingOptions
@@ -64,6 +72,7 @@ export function createDevelopAndReviewWorkflow({
       )
       return {
         task: inputData.task,
+        specialty: inputData.specialty,
         round: inputData.round + 1,
         developerReport: development.text,
         review: review.object
@@ -76,7 +85,11 @@ export function createDevelopAndReviewWorkflow({
     inputSchema: taskSchema,
     outputSchema: reviewedRoundSchema
   })
-    .map(async ({ inputData }) => ({ task: inputData.task, round: 0 }))
+    .map(async ({ inputData }) => ({
+      task: inputData.task,
+      specialty: inputData.specialty,
+      round: 0
+    }))
     .dountil(
       roundStep,
       async ({ inputData }) =>
