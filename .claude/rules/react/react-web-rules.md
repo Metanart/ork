@@ -1,6 +1,7 @@
 ---
 paths:
   - 'apps/client/**'
+  - 'packages/design-system/**'
 ---
 
 # React Web Rules

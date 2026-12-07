@@ -1,6 +1,9 @@
 ---
 paths:
   - 'apps/server/**'
+  - 'packages/agent-pipeline/**'
+  - 'packages/database/**'
+  - 'packages/browser-testing/**'
 ---
 
 # JavaScript Node.js Rules

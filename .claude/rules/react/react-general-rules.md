@@ -1,6 +1,7 @@
 ---
 paths:
   - 'apps/client/**'
+  - 'packages/design-system/**'
 ---
 
 # React General Rules
