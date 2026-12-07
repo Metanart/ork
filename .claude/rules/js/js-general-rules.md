@@ -62,4 +62,4 @@
 
 - Follow repository linting and formatting rules.
 - Keep code consistent with the existing codebase.
-- New code follows these rules. Do not rewrite existing code that the task does not touch.
+- New code follows these rules. Do not rewrite untouched code only to make it follow these rules.
