@@ -1,9 +1,16 @@
-import type { TAgentDefinition } from '../agent-definition.types.js'
+import type { TRoleAgentDefinition } from '../agent-definition.types.js'
 
-export const logicDeveloperDefinition: TAgentDefinition = {
+export const logicDeveloperDefinition: TRoleAgentDefinition<'developer'> = {
   name: 'Logic developer',
   description: 'Writes TypeScript code with logic and a public API, test first.',
   model: 'anthropic/claude-opus-5-5',
+  effort: 'medium',
+  limits: {
+    maxSteps: 30,
+    handoverReserveSteps: 6,
+    maxTokenCount: 600_000,
+    handoverReserveTokenCount: 150_000
+  },
   specialtyInstructions: `You are the logic developer: you write TypeScript code with logic and a public API.
 
 - Write the test first: a test file next to the unit that describes the required behavior through the public API. Then write the minimal code that the test requires.

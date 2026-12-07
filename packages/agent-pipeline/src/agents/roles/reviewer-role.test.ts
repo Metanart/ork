@@ -9,6 +9,8 @@ import {
   type ITemporarySession
 } from '@/test/fixtures/temporary-session.js'
 
+import type { TReviewerAgentLimits } from '../agent-definition.types.js'
+
 import { buildReviewerAgent } from './reviewer-role.js'
 
 const SPECIALTY_INSTRUCTIONS = 'You are the logic reviewer.'
@@ -24,7 +26,7 @@ afterEach(async () => {
 })
 
 function createReviewerAgent(
-  maxSteps: number,
+  limits: TReviewerAgentLimits,
   replies: readonly TScriptedReply[],
   prompts: string[]
 ) {
@@ -34,13 +36,14 @@ function createReviewerAgent(
     description: 'Reviews logic.',
     model: createScriptedModel(replies, prompts),
     specialtyInstructions: SPECIALTY_INSTRUCTIONS,
-    limits: { maxSteps }
+    effort: 'medium',
+    limits
   })
 }
 
 describe('buildReviewerAgent', () => {
   it('puts the specialty instructions into the instructions of the reviewer', async () => {
-    const agent = createReviewerAgent(5, ['Done.'], [])
+    const agent = createReviewerAgent({ maxSteps: 5, maxTokenCount: 10_000 }, ['Done.'], [])
 
     const instructions = await agent.getInstructions()
 
@@ -49,7 +52,7 @@ describe('buildReviewerAgent', () => {
   })
 
   it('lets the reviewer write the files of its session', async () => {
-    const agent = createReviewerAgent(5, ['Done.'], [])
+    const agent = createReviewerAgent({ maxSteps: 5, maxTokenCount: 10_000 }, ['Done.'], [])
     const workspace = await agent.getWorkspace({ requestContext: session.requestContext })
 
     await workspace?.filesystem?.writeFile('/session/review.md', 'Approve.')
@@ -59,7 +62,7 @@ describe('buildReviewerAgent', () => {
   })
 
   it('does not let the reviewer change the work', async () => {
-    const agent = createReviewerAgent(5, ['Done.'], [])
+    const agent = createReviewerAgent({ maxSteps: 5, maxTokenCount: 10_000 }, ['Done.'], [])
     const workspace = await agent.getWorkspace({ requestContext: session.requestContext })
 
     await expect(
@@ -67,9 +70,36 @@ describe('buildReviewerAgent', () => {
     ).rejects.toMatchObject({ code: 'EACCES' })
   })
 
+  it('asks the model for the effort of the reviewer in every step', async () => {
+    const providerOptions: unknown[] = []
+    const agent = buildReviewerAgent({
+      id: 'logic-reviewer-agent',
+      name: 'Logic reviewer',
+      description: 'Reviews logic.',
+      model: createScriptedModel([noteToolCall, 'Done.'], [], providerOptions),
+      specialtyInstructions: SPECIALTY_INSTRUCTIONS,
+      effort: 'low',
+      limits: { maxSteps: 5, maxTokenCount: 10_000 }
+    })
+
+    await agent.generate('Review the work.', {
+      toolsets: { test: { noteTool } },
+      requestContext: session.requestContext
+    })
+
+    const effortRequest = expect.objectContaining({
+      anthropic: expect.objectContaining({ effort: 'low' })
+    })
+    expect(providerOptions).toEqual([effortRequest, effortRequest])
+  })
+
   it('stops the review after the steps of its limits', async () => {
     const prompts: string[] = []
-    const agent = createReviewerAgent(2, [noteToolCall], prompts)
+    const agent = createReviewerAgent(
+      { maxSteps: 2, maxTokenCount: 10_000 },
+      [noteToolCall],
+      prompts
+    )
 
     await agent.generate('Review the work.', {
       toolsets: { test: { noteTool } },
@@ -77,5 +107,18 @@ describe('buildReviewerAgent', () => {
     })
 
     expect(prompts).toHaveLength(2)
+  })
+
+  it('stops the review at the token limit', async () => {
+    const prompts: string[] = []
+    const agent = createReviewerAgent({ maxSteps: 10, maxTokenCount: 60 }, [noteToolCall], prompts)
+
+    const response = await agent.generate('Review the work.', {
+      toolsets: { test: { noteTool } },
+      requestContext: session.requestContext
+    })
+
+    expect(prompts).toHaveLength(2)
+    expect(response.tripwire?.processorId).toBe('token-limit')
   })
 })

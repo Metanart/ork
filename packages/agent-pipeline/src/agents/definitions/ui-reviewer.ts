@@ -1,10 +1,12 @@
-import type { TAgentDefinition } from '../agent-definition.types.js'
+import type { TRoleAgentDefinition } from '../agent-definition.types.js'
 
-export const uiReviewerDefinition: TAgentDefinition = {
+export const uiReviewerDefinition: TRoleAgentDefinition<'reviewer'> = {
   name: 'UI reviewer',
   description:
     'Reviews React components of a design system, their styles, design tokens and Storybook stories.',
   model: 'anthropic/claude-haiku-5-5',
+  effort: 'medium',
+  limits: { maxSteps: 15, maxTokenCount: 300_000 },
   specialtyInstructions: `You are the UI reviewer: you review React components of a design system, their styles, design tokens and Storybook stories.
 
 - Check that the component has every state and variant the task asks for, and a Storybook story for each of them.

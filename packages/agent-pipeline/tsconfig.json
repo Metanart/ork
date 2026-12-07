@@ -8,6 +8,7 @@
     "paths": {
       "@/agents": ["./src/agents/public-api.ts"],
       "@/config": ["./src/config/public-api.ts"],
+      "@/github": ["./src/github/public-api.ts"],
       "@/processors": ["./src/processors/public-api.ts"],
       "@/shared": ["./src/shared/public-api.ts"],
       "@/tasks": ["./src/tasks/public-api.ts"],

@@ -9,7 +9,8 @@ export type TScriptedReply = string | IScriptedToolCall
 
 export function createScriptedModel(
   replies: readonly TScriptedReply[],
-  receivedPrompts: string[] = []
+  receivedPrompts: string[] = [],
+  receivedProviderOptions: unknown[] = []
 ): MastraModelConfig {
   let callCount = 0
   return {
@@ -17,8 +18,9 @@ export function createScriptedModel(
     provider: 'scripted-provider',
     modelId: 'scripted-model',
     supportedUrls: {},
-    doGenerate: async ({ prompt }) => {
+    doGenerate: async ({ prompt, providerOptions }) => {
       receivedPrompts.push(JSON.stringify(prompt))
+      receivedProviderOptions.push(providerOptions)
       const reply = replies[Math.min(callCount, replies.length - 1)] ?? ''
       callCount += 1
       const usage = { inputTokens: 10, outputTokens: 20, totalTokens: 30 }

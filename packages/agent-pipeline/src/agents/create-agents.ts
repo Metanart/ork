@@ -6,7 +6,6 @@ import { buildDeveloperAgent } from './roles/developer-role.js'
 import { buildReviewerAgent } from './roles/reviewer-role.js'
 import type {
   TAgentDefinitionMatrix,
-  TAgentLimitsMatrix,
   TAgentRole,
   TAgents,
   TRoleAgentOptions
@@ -15,37 +14,19 @@ import type {
 function createRoleAgents<GRole extends TAgentRole>(
   role: GRole,
   buildAgent: (options: TRoleAgentOptions<GRole>) => Agent,
-  definitions: TAgentDefinitionMatrix[GRole],
-  limits: TAgentLimitsMatrix[GRole]
+  definitions: TAgentDefinitionMatrix[GRole]
 ): Readonly<Record<TAgentSpecialty, Agent>> {
   const agentEntries = AGENT_SPECIALTIES.map((specialty) => {
-    const agent = buildAgent({
-      ...definitions[specialty],
-      id: `${specialty}-${role}-agent`,
-      limits: limits[specialty]
-    })
+    const agent = buildAgent({ ...definitions[specialty], id: `${specialty}-${role}-agent` })
     return [specialty, agent] as const
   })
   return Object.fromEntries(agentEntries) as Record<TAgentSpecialty, Agent>
 }
 
-export function createAgents(
-  definitions: TAgentDefinitionMatrix,
-  limits: TAgentLimitsMatrix
-): TAgents {
+export function createAgents(definitions: TAgentDefinitionMatrix): TAgents {
   const byRole = {
-    developer: createRoleAgents(
-      'developer',
-      buildDeveloperAgent,
-      definitions.developer,
-      limits.developer
-    ),
-    reviewer: createRoleAgents(
-      'reviewer',
-      buildReviewerAgent,
-      definitions.reviewer,
-      limits.reviewer
-    )
+    developer: createRoleAgents('developer', buildDeveloperAgent, definitions.developer),
+    reviewer: createRoleAgents('reviewer', buildReviewerAgent, definitions.reviewer)
   }
   const agentEntries = Object.values(byRole)
     .flatMap((agentsBySpecialty) => Object.values(agentsBySpecialty))

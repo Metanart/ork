@@ -24,7 +24,7 @@ const specialtySchema = z.enum(AGENT_SPECIALTIES)
 
 type TSpecialty = z.infer<typeof specialtySchema>
 
-interface IDevelopAndReviewWorkflowOptions {
+export interface IDevelopAndReviewWorkflowOptions {
   readonly developerAgentsBySpecialty: Readonly<Record<TSpecialty, Agent>>
   readonly reviewerAgentsBySpecialty: Readonly<Record<TSpecialty, Agent>>
   readonly tasksDirectory: string
@@ -64,6 +64,8 @@ const reviewedRoundSchema = z.object({
 })
 
 const workflowOutputSchema = reviewedRoundSchema.omit({ task: true })
+
+type TReviewedRound = z.infer<typeof reviewedRoundSchema>
 
 function formatTaskPath(taskRelativePath: string): string {
   return `/task/${taskRelativePath}`
@@ -140,7 +142,7 @@ async function finishWithContractFile(
   return `${session.sessionPath}/${contractFile.fileName}`
 }
 
-export function createDevelopAndReviewWorkflow({
+export function createDevelopAndReviewSteps({
   developerAgentsBySpecialty,
   reviewerAgentsBySpecialty,
   tasksDirectory,
@@ -233,7 +235,32 @@ export function createDevelopAndReviewWorkflow({
           requestContext: createRequestContext(taskFolder, reviewerSession),
           ...tracingOptions
         })
-        const { verdict } = reviewSchema.parse(review.object)
+        if (review.tripwire) {
+          await finishTaskSession(taskFolder, {
+            number: reviewerSession.number,
+            status: 'stopped',
+            contractFiles: []
+          })
+          throw new DevelopAndReviewError('REVIEWER_SESSION_STOPPED', review.tripwire.reason, {
+            specialty,
+            round,
+            processorId: review.tripwire.processorId ?? 'unknown'
+          })
+        }
+        const reviewResult = reviewSchema.safeParse(review.object)
+        if (!reviewResult.success) {
+          await finishTaskSession(taskFolder, {
+            number: reviewerSession.number,
+            status: 'result-missing',
+            contractFiles: []
+          })
+          throw new DevelopAndReviewError(
+            'REVIEWER_RESULT_MISSING',
+            'A reviewer session ended without a verdict',
+            { specialty, round }
+          )
+        }
+        const { verdict } = reviewResult.data
         const reviewPath = await finishWithContractFile(
           taskFolder,
           reviewerSession,
@@ -261,17 +288,18 @@ export function createDevelopAndReviewWorkflow({
     }
   })
 
-  return createWorkflow({
-    id: WORKFLOW_ID,
+  const startStep = createStep({
+    id: 'start-develop-and-review',
     inputSchema: taskSchema,
-    outputSchema: workflowOutputSchema
+    outputSchema: pendingRoundSchema,
+    execute: async ({ inputData }) => ({ ...inputData, round: 0 })
   })
-    .map(async ({ inputData }) => ({ ...inputData, round: 0 }))
-    .dountil(
-      roundStep,
-      async ({ inputData }) => inputData.verdict === 'approve' || inputData.round >= maxReviewRounds
-    )
-    .map(async ({ inputData }) => ({
+
+  const finishStep = createStep({
+    id: 'finish-develop-and-review',
+    inputSchema: reviewedRoundSchema,
+    outputSchema: workflowOutputSchema,
+    execute: async ({ inputData }) => ({
       taskId: inputData.taskId,
       taskDirectory: inputData.taskDirectory,
       specialty: inputData.specialty,
@@ -279,6 +307,25 @@ export function createDevelopAndReviewWorkflow({
       developerSessionCount: inputData.developerSessionCount,
       verdict: inputData.verdict,
       reviewPath: inputData.reviewPath
-    }))
+    })
+  })
+
+  const isRoundFinal = async ({ inputData }: { inputData: TReviewedRound }) =>
+    inputData.verdict === 'approve' || inputData.round >= maxReviewRounds
+
+  return { startStep, roundStep, isRoundFinal, finishStep }
+}
+
+export function createDevelopAndReviewWorkflow(options: IDevelopAndReviewWorkflowOptions) {
+  const { startStep, roundStep, isRoundFinal, finishStep } = createDevelopAndReviewSteps(options)
+
+  return createWorkflow({
+    id: WORKFLOW_ID,
+    inputSchema: startStep.inputSchema,
+    outputSchema: finishStep.outputSchema
+  })
+    .then(startStep)
+    .dountil(roundStep, isRoundFinal)
+    .then(finishStep)
     .commit()
 }

@@ -1,10 +1,12 @@
-import type { TAgentDefinition } from '../agent-definition.types.js'
+import type { TRoleAgentDefinition } from '../agent-definition.types.js'
 
-export const databaseReviewerDefinition: TAgentDefinition = {
+export const databaseReviewerDefinition: TRoleAgentDefinition<'reviewer'> = {
   name: 'Database reviewer',
   description:
     'Reviews the schema, the migrations and the queries of a SQLite database with Kysely.',
   model: 'anthropic/claude-haiku-5-5',
+  effort: 'medium',
+  limits: { maxSteps: 15, maxTokenCount: 300_000 },
   specialtyInstructions: `You are the database reviewer: you review the schema, the migrations and the queries of a SQLite database with Kysely.
 
 - Check that the schema changes only through new migrations and that no migration that existed was changed.

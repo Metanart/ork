@@ -1,5 +1,6 @@
 import { Agent } from '@mastra/core/agent'
 
+import { createTokenLimitProcessor } from '@/processors'
 import { resolveSessionWorkspace } from '@/workspaces'
 
 import type { TRoleAgentOptions } from '../agent-definition.types.js'
@@ -9,6 +10,7 @@ export function buildReviewerAgent({
   name,
   description,
   model,
+  effort,
   specialtyInstructions,
   limits
 }: TRoleAgentOptions<'reviewer'>): Agent {
@@ -37,6 +39,10 @@ Rules of the pipeline:
 - End with the verdict "approve" when the work does the task, with no findings in the review. End with "request-changes" otherwise.`,
     model,
     workspace: resolveSessionWorkspace('read-only'),
-    defaultOptions: { maxSteps: limits.maxSteps }
+    inputProcessors: [createTokenLimitProcessor({ maxTokenCount: limits.maxTokenCount })],
+    defaultOptions: {
+      maxSteps: limits.maxSteps,
+      providerOptions: { anthropic: { effort } }
+    }
   })
 }
