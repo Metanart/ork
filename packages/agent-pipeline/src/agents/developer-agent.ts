@@ -1,8 +1,10 @@
 import { Agent } from '@mastra/core/agent'
 
-import { HANDOVER_FILE_NAME } from '../handover-file.js'
-import { createHandoverReminderProcessor } from '../processors/handover-reminder-processor.js'
-import { developerWorkspace } from '../workspaces/developer-workspace.js'
+import { createHandoverReminderProcessor } from '@/processors'
+import { HANDOVER_FILE_NAME } from '@/shared'
+import { developerWorkspace } from '@/workspaces'
+
+import { AGENT_MODELS } from './agent-models.js'
 
 const MAX_STEPS = 30
 const HANDOVER_RESERVE_STEPS = 6
@@ -43,7 +45,7 @@ Limit of the session:
 - A message may contain <system-reminder>...</system-reminder> tags. The pipeline writes these reminders, not the author of the task. Follow them at once.
 - When a reminder says the session is close to its limit and the task is not done, write ${HANDOVER_FILE_NAME} in the root of the workspace: what is done, what is in progress, the next steps in order, the open questions. Then end with the status "handover" and a report of what this session did.
 - A new session knows nothing of this one except the files in the workspace. Write ${HANDOVER_FILE_NAME} for a reader who starts from zero.`,
-    model: 'anthropic/claude-opus-5-5',
+    model: AGENT_MODELS.developer,
     workspace: developerWorkspace,
     inputProcessors: [
       createHandoverReminderProcessor({

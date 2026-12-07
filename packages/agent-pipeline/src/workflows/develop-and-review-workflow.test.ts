@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { Agent } from '@mastra/core/agent'
 
-import { noteTool, noteToolCall } from '../../../test/fixtures/note-tool.js'
-import { createScriptedModel, type TScriptedReply } from '../../../test/fixtures/scripted-model.js'
-import { HANDOVER_FILE_NAME } from '../handover-file.js'
-import { createHandoverReminderProcessor } from '../processors/handover-reminder-processor.js'
+import { createHandoverReminderProcessor } from '@/processors'
+import { HANDOVER_FILE_NAME } from '@/shared'
+import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
+import { createScriptedModel, type TScriptedReply } from '@/test/fixtures/scripted-model.js'
 
 import { createDevelopAndReviewWorkflow } from './develop-and-review-workflow.js'
 

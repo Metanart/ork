@@ -1,6 +1,6 @@
 import type { InputProcessor } from '@mastra/core/processors'
 
-import { HANDOVER_FILE_NAME } from '../handover-file.js'
+import { HANDOVER_FILE_NAME } from '@/shared'
 
 interface IHandoverReminderProcessorOptions {
   readonly reminderStepNumber: number

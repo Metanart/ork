@@ -1,6 +1,6 @@
 import { LocalFilesystem, Workspace } from '@mastra/core/workspace'
 
-import { workspaceDirectory } from '../local-directories.js'
+import { workspaceDirectory } from '@/config'
 
 export const reviewerWorkspace = new Workspace({
   id: 'reviewer-workspace',
