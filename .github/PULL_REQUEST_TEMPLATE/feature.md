@@ -19,6 +19,6 @@ Closes #
 ## Checklist
 
 - [ ] Tests were written first and failed for the expected reason
-- [ ] Type inference and expected compile errors are covered by `*.test-d.ts`
+- [ ] Types that compute a result and compile errors that no other code checks are covered by `*.test-d.ts`
 - [ ] `pnpm test`, `pnpm typecheck` and `pnpm build` pass
 - [ ] A changeset is added for every affected package
