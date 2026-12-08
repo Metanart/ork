@@ -11,6 +11,7 @@ const approvedValueExports: readonly string[] = [
   'AGENT_SCOPES',
   'AGENT_SPECIALIZATION_DESCRIPTIONS',
   'AGENT_STOP_EFFECT_WARNINGS',
+  'AgentPresetDefinitionError',
   'buildAgentPreset'
 ]
 
@@ -27,6 +28,7 @@ const approvedTypeExports: readonly string[] = [
   'TAgentModelPath',
   'TAgentPreset',
   'TAgentPresetDefinition',
+  'TAgentPresetViolation',
   'TAgentRole',
   'TAgentRoleDescriptions',
   'TAgentScope',
