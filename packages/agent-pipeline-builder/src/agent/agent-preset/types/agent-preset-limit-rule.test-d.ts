@@ -83,6 +83,23 @@ describe('TAgentPresetLimitRuleDefinition', () => {
     }>().not.toExtend<TAgentPresetLimitRuleDefinition>()
   })
 
+  it('rejects a combination that is listed as an exception', () => {
+    expectTypeOf<{
+      readonly scope: 'step'
+      readonly limit: 'token-count'
+      readonly value: number
+      readonly effect: 'end-after-current'
+      readonly mode: 'stop'
+    }>().not.toExtend<TAgentPresetLimitRuleDefinition>()
+    expectTypeOf<{
+      readonly scope: 'session'
+      readonly limit: 'input-token-count'
+      readonly value: number
+      readonly effect: 'interrupt-current'
+      readonly mode: 'stop'
+    }>().not.toExtend<TAgentPresetLimitRuleDefinition>()
+  })
+
   it('rejects a rule on a task', () => {
     expectTypeOf<{
       readonly scope: 'task'
