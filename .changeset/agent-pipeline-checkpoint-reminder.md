@@ -1,0 +1,5 @@
+---
+'@metanart/agent-pipeline': minor
+---
+
+Remind an agent to keep its handover up to date while it works. A preset sets `ongoingRules` for a scope, and `resolveAgentRuntime` accepts the ongoing handler `update-checkpoint` every whole number of steps of a session and returns it in `sessionOngoingRules`; it rejects a rule whose handler requires a document the agent does not write with `ONGOING_HANDLER_DOCUMENT_NOT_WRITTEN`, any other limit, amount or scope with `UNSUPPORTED_ONGOING_RULE`, and two rules for one handler of a scope with `DUPLICATE_ONGOING_RULE`. An agent built with `createAgentFromPreset` is then told every N steps to update `/session/handover.md` with what is done, what is in progress, the next steps and the open questions, and not to finish it; the reminder stops once the handover is finished or the stop warning of the session is sent. The developer is reminded every 8 steps, and both presets tell the agent to write each change into the report, or each finding into the findings, as it goes and to finish the document only at the end.

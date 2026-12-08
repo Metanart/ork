@@ -1,3 +1,4 @@
+import type { TAgentOngoingHandler } from './types/base/agent-ongoing-handler.types.js'
 import type { TAgentEffort } from './types/base/agent-settings.types.js'
 import type { TAgentStopMode } from './types/base/agent-stop.types.js'
 import type { TAgentStopEffect } from './types/base/agent-stop-effect.types.js'
@@ -22,6 +23,11 @@ export type TAgentSessionLimitRule = {
   readonly afterStop: readonly TAgentAfterStopHandler[]
 }
 
+export type TAgentSessionOngoingRule = {
+  readonly handler: TAgentOngoingHandler
+  readonly stepInterval: number
+}
+
 export type TAgentAnthropicOptions = {
   readonly effort?: TAgentEffort
   readonly cacheControl?: { readonly type: 'ephemeral'; readonly ttl: TAgentCacheTimeToLive }
@@ -33,6 +39,7 @@ export type TAgentRuntime = {
   readonly maxDurationMilliseconds?: number
   readonly maxOutputTokenCount?: number
   readonly sessionLimitRules: readonly TAgentSessionLimitRule[]
+  readonly sessionOngoingRules: readonly TAgentSessionOngoingRule[]
   readonly anthropicOptions: TAgentAnthropicOptions
   readonly pipelineToolNames: readonly TAgentPipelineToolName[]
 }

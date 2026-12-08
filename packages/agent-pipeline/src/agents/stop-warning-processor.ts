@@ -5,6 +5,7 @@ import { listExistingSessionFiles, readFinishedDocumentPaths } from '@/workspace
 import { composeStopWarning } from './compose-stop-warning.js'
 import { estimateStepsLeft } from './estimate-steps-left.js'
 import { formatDocumentPath } from './format-document-path.js'
+import { isStopWarningSent, markStopWarningSent } from './session-stop-warning.js'
 import type { TSessionUsage, TStopWarningProcessorOptions } from './stop-warning.types.js'
 
 const LAST_STEP_NOTICE = 'This is your last step. Finish and close your documents now.'
@@ -35,20 +36,16 @@ export function createStopWarningProcessor(options: TStopWarningProcessorOptions
         lastStepTokenCount: steps.at(-1)?.usage.totalTokens ?? 0,
         elapsedMilliseconds: Date.now() - startedAt
       }
-      if (state.isWarningSent !== true) {
+      if (requestContext !== undefined && !isStopWarningSent(requestContext)) {
         const documentPaths = options.writtenDocumentKinds.map(formatDocumentPath)
         const warning = composeStopWarning({
           ...options,
           usage,
-          existingDocumentPaths:
-            requestContext === undefined
-              ? []
-              : await listExistingSessionFiles(requestContext, documentPaths),
-          finishedDocumentPaths:
-            requestContext === undefined ? [] : readFinishedDocumentPaths(requestContext)
+          existingDocumentPaths: await listExistingSessionFiles(requestContext, documentPaths),
+          finishedDocumentPaths: readFinishedDocumentPaths(requestContext)
         })
         if (warning !== undefined) {
-          state.isWarningSent = true
+          markStopWarningSent(requestContext)
           await sendSignal?.({
             type: 'reactive',
             contents: warning,

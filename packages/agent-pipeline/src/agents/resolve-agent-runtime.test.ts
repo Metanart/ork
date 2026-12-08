@@ -5,6 +5,7 @@ import { resolveAgentRuntime } from './resolve-agent-runtime.js'
 
 import type { TAgentPreset } from './types/agent-preset.types.js'
 import type { TAgentLimitRule } from './types/parts/agent-limit-rule.types.js'
+import type { TAgentOngoingRule } from './types/parts/agent-ongoing-rule.types.js'
 
 const PRESET: TAgentPreset = {
   id: 'developer-agent',
@@ -510,6 +511,118 @@ describe('resolveAgentRuntime', () => {
       presetId: 'developer-agent',
       scope: 'session',
       limit: 'nested-scope-count'
+    })
+  })
+})
+
+describe('ongoing rules', () => {
+  const CHECKPOINT_RULE: TAgentOngoingRule<'session'> = {
+    handler: 'update-checkpoint',
+    every: { limit: 'nested-scope-count', amount: 8 }
+  }
+
+  function withSessionOngoingRules(
+    ...ongoingRules: readonly TAgentOngoingRule<'session'>[]
+  ): TAgentPreset {
+    return { ...PRESET, scopes: { session: { ongoingRules } } }
+  }
+
+  it('updates the checkpoint every given number of steps of the session', () => {
+    const runtime = resolveAgentRuntime(withSessionOngoingRules(CHECKPOINT_RULE))
+
+    expect(runtime.sessionOngoingRules).toEqual([{ handler: 'update-checkpoint', stepInterval: 8 }])
+  })
+
+  it('runs no ongoing handlers when the preset sets no ongoing rules', () => {
+    const runtime = resolveAgentRuntime(PRESET)
+
+    expect(runtime.sessionOngoingRules).toEqual([])
+  })
+
+  it('rejects a checkpoint update for a role that does not write the handover', () => {
+    const error = catchPresetError({
+      ...withSessionOngoingRules(CHECKPOINT_RULE),
+      profile: { role: 'reviewer' }
+    })
+
+    expect(error.code).toBe('ONGOING_HANDLER_DOCUMENT_NOT_WRITTEN')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      limit: 'nested-scope-count',
+      handler: 'update-checkpoint'
+    })
+  })
+
+  it('rejects a checkpoint update when the preset narrows the handover away', () => {
+    const error = catchPresetError({
+      ...withSessionOngoingRules(CHECKPOINT_RULE),
+      profile: { role: 'developer', documents: { writes: ['report'] } }
+    })
+
+    expect(error.code).toBe('ONGOING_HANDLER_DOCUMENT_NOT_WRITTEN')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      limit: 'nested-scope-count',
+      handler: 'update-checkpoint'
+    })
+  })
+
+  it.each([
+    { limit: 'token-count', amount: 100_000 },
+    { limit: 'nested-scope-count', amount: 0 },
+    { limit: 'nested-scope-count', amount: -8 },
+    { limit: 'nested-scope-count', amount: 2.5 }
+  ] as const)(
+    'rejects a checkpoint update every $amount of the $limit limit of the session',
+    (every) => {
+      const error = catchPresetError(withSessionOngoingRules({ ...CHECKPOINT_RULE, every }))
+
+      expect(error.code).toBe('UNSUPPORTED_ONGOING_RULE')
+      expect(error.details).toEqual({
+        presetId: 'developer-agent',
+        scope: 'session',
+        limit: every.limit,
+        handler: 'update-checkpoint'
+      })
+    }
+  )
+
+  it('rejects a checkpoint update in a step', () => {
+    const error = catchPresetError({
+      ...PRESET,
+      scopes: {
+        step: {
+          ongoingRules: [
+            { handler: 'update-checkpoint', every: { limit: 'nested-scope-count', amount: 2 } }
+          ]
+        }
+      }
+    })
+
+    expect(error.code).toBe('UNSUPPORTED_ONGOING_RULE')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'step',
+      limit: 'nested-scope-count',
+      handler: 'update-checkpoint'
+    })
+  })
+
+  it('rejects two rules for one ongoing handler of a scope', () => {
+    const error = catchPresetError(
+      withSessionOngoingRules(CHECKPOINT_RULE, {
+        ...CHECKPOINT_RULE,
+        every: { limit: 'nested-scope-count', amount: 4 }
+      })
+    )
+
+    expect(error.code).toBe('DUPLICATE_ONGOING_RULE')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      handler: 'update-checkpoint'
     })
   })
 })

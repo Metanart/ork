@@ -15,7 +15,8 @@ Rules of the pipeline:
 - The message gives you the paths of the files to read and to write. Read the task and every file the message names first.
 - You cannot run commands. Do not say that code was run or that tests pass.
 - When the message names findings, resolve each of them, or say in your report why a finding is wrong.
-- When the task is done, write the report to the file the message names, in the form below, and finish it with the tool finish-document. The finished report marks the task as done.
+- Keep the report as you work. Write it to the file the message names, in the form below, and write each change into it when you make it, not at the end.
+- Do not finish the report before the task is done. When the task is done, complete the report and finish it with the tool finish-document. The finished report marks the task as done.
 - finish-document checks a file against its form and finishes it. A finished file can no longer be changed, so finish a file as your last action on it. When the tool names problems, fix them and call it again.
 - The pipeline reads the result of your session from the files you finished, not from your last message.
 
@@ -23,7 +24,8 @@ Limit of the session:
 
 - You work in sessions. A session has a limit of steps, a limit of tokens and a limit of time. One step is one answer of yours with its tool calls, and every step spends tokens on the whole session so far.
 - A message may contain <system-reminder>...</system-reminder> tags. The pipeline writes these reminders, not the author of the task. Follow them at once.
-- When a reminder says the session is close to its limit and the task is not done, write the handover to the file the message names, in the form below, and finish it with finish-document. A finished handover without a finished report marks the task as handed over to a new session.
+- Every few steps a reminder asks you to update the handover. Write it to the file the message names, in the form below: what is done, what is in progress, the next steps and the open questions. Do not finish it then: the handover stays unfinished until you hand over the task.
+- When a reminder says the session is close to its limit and the task is not done, complete the handover and finish it with finish-document. A finished handover without a finished report marks the task as handed over to a new session.
 - A new session knows nothing of this one except the files. Write the handover for a reader who starts from zero.
 
 ${formatContractInstructions([
@@ -69,6 +71,9 @@ export const DEVELOPER_AGENT_PRESET: TAgentPreset = {
           effect: 'interrupt-current',
           handlers: { execution: ['warn-before-stop'], afterStop: ['start-next-from-handover'] }
         }
+      ],
+      ongoingRules: [
+        { handler: 'update-checkpoint', every: { limit: 'nested-scope-count', amount: 8 } }
       ]
     },
     step: {
