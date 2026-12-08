@@ -1,4 +1,4 @@
-import type { TAgentPipelineToolName } from '../../../../../agent-pipeline-builder/src/agent-tool/agent-tool.types.js'
+import type { TAgentPipelineToolName } from '../../agent-tool/types/agent-tool.types.js'
 
 import type { AGENT_DOCUMENT_KINDS_BY_PIPELINE_TOOL } from './agent-document-kind-by-pipeline-tool.js'
 
