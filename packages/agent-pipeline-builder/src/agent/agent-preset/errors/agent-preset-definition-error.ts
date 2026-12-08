@@ -1,5 +1,7 @@
 import type { TAgentPresetViolation } from '../types/agent-preset-violation.types.js'
 
+import { describeAgentPresetViolation } from './describe-agent-preset-violation.js'
+
 export class AgentPresetDefinitionError extends Error {
   readonly code = 'invalid-agent-preset-definition'
   readonly presetName: string
@@ -8,11 +10,8 @@ export class AgentPresetDefinitionError extends Error {
   constructor(presetName: string, violations: readonly TAgentPresetViolation[]) {
     super(
       [
-        `The definition of the agent preset "${presetName}" breaks the relations:`,
-        ...violations.map(
-          (violation) =>
-            `${violation.path.join('.')}: "${violation.value}" is not among [${violation.allowedValues.join(', ')}]`
-        )
+        `The agent preset "${presetName}" cannot be built from its definition:`,
+        ...violations.map((violation) => describeAgentPresetViolation(violation))
       ].join('\n')
     )
     this.name = 'AgentPresetDefinitionError'

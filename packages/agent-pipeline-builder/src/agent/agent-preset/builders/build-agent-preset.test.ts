@@ -833,6 +833,198 @@ describe('buildAgentPreset', () => {
     )
   })
 
+  it('rejects a limit value that is less than one', () => {
+    const definition = createDefinitionWithLimitRules([
+      { scope: 'tool', limit: 'duration', value: 0, effect: 'interrupt-current', mode: 'stop' }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'number-out-of-range',
+            path: ['limitRules', 0, 'value'],
+            value: 0,
+            minimum: 1,
+            maximum: Number.MAX_SAFE_INTEGER
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a limit value that is not a whole number', () => {
+    const definition = createDefinitionWithLimitRules([
+      { scope: 'tool', limit: 'duration', value: 1.5, effect: 'interrupt-current', mode: 'stop' }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [{ code: 'number-not-whole', path: ['limitRules', 0, 'value'], value: 1.5 }]
+      })
+    )
+  })
+
+  it('builds threshold handlers at one percent and at ninety-nine percent', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'token-count',
+        value: 200_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        thresholdHandlers: [
+          { handler: 'warn-before-stop', thresholdPercent: 1 },
+          { handler: 'warn-before-stop', thresholdPercent: 99 }
+        ]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.limitRules[0]?.thresholdHandlers).toMatchObject([
+      { thresholdValue: 2_000 },
+      { thresholdValue: 198_000 }
+    ])
+  })
+
+  it('rejects a threshold percent outside one to ninety-nine', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'token-count',
+        value: 200_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        thresholdHandlers: [
+          { handler: 'warn-before-stop', thresholdPercent: 0 },
+          { handler: 'warn-before-stop', thresholdPercent: 100 }
+        ]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'number-out-of-range',
+            path: ['limitRules', 0, 'thresholdHandlers', 0, 'thresholdPercent'],
+            value: 0,
+            minimum: 1,
+            maximum: 99
+          },
+          {
+            code: 'number-out-of-range',
+            path: ['limitRules', 0, 'thresholdHandlers', 1, 'thresholdPercent'],
+            value: 100,
+            minimum: 1,
+            maximum: 99
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a threshold percent that is not a whole number', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'step',
+        limit: 'duration',
+        value: 90_000,
+        effect: 'interrupt-current',
+        mode: 'stop',
+        thresholdHandlers: [{ handler: 'warn-before-stop', thresholdPercent: 66.6 }]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'number-not-whole',
+            path: ['limitRules', 0, 'thresholdHandlers', 0, 'thresholdPercent'],
+            value: 66.6
+          }
+        ]
+      })
+    )
+  })
+
+  it('builds interval handlers at one unit and at one unit less than the limit', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'nested-scope-count',
+        value: 40,
+        effect: 'end-after-current',
+        mode: 'stop',
+        intervalHandlers: [
+          { handler: 'update-checkpoint', interval: 1 },
+          { handler: 'update-checkpoint', interval: 39 }
+        ]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.limitRules[0]?.intervalHandlers).toMatchObject([
+      { interval: 1 },
+      { interval: 39 }
+    ])
+  })
+
+  it('rejects an interval outside one to one unit less than the limit', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'nested-scope-count',
+        value: 40,
+        effect: 'end-after-current',
+        mode: 'stop',
+        intervalHandlers: [
+          { handler: 'update-checkpoint', interval: 0 },
+          { handler: 'update-checkpoint', interval: 40 }
+        ]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'number-out-of-range',
+            path: ['limitRules', 0, 'intervalHandlers', 0, 'interval'],
+            value: 0,
+            minimum: 1,
+            maximum: 39
+          },
+          {
+            code: 'number-out-of-range',
+            path: ['limitRules', 0, 'intervalHandlers', 1, 'interval'],
+            value: 40,
+            minimum: 1,
+            maximum: 39
+          }
+        ]
+      })
+    )
+  })
+
+  it('reports the violations of the names and of the numbers of a limit rule in one error', () => {
+    const definition = createDefinitionWithLimitRules([
+      { scope: 'tool', limit: 'cost', value: 0, effect: 'interrupt-current', mode: 'stop' }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          expect.objectContaining({ code: 'value-not-allowed', path: ['limitRules', 0, 'limit'] }),
+          expect.objectContaining({ code: 'number-out-of-range', path: ['limitRules', 0, 'value'] })
+        ]
+      })
+    )
+  })
+
   it('reports every violation of every limit rule in the order of the definition', () => {
     const definition = createDefinitionWithLimitRules([
       { scope: 'tool', limit: 'cost', value: 1_000, effect: 'end-after-current', mode: 'pause' },
