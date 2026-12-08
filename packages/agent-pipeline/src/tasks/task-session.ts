@@ -57,7 +57,7 @@ export async function startTaskSession(
 
 export async function finishTaskSession(
   taskFolder: TTaskFolder,
-  { number, status, contractFiles }: TFinishTaskSessionOptions
+  { number, status, contractFiles, usage }: TFinishTaskSessionOptions
 ): Promise<void> {
   const startedRecord = (await readTaskJournal(taskFolder))
     .filter(isSessionStartedRecord)
@@ -77,6 +77,7 @@ export async function finishTaskSession(
     contractFiles: contractFiles.map(({ kind, fileName }) => ({
       kind,
       path: `${startedRecord.sessionPath}/${fileName}`
-    }))
+    })),
+    usage: { ...usage }
   })
 }

@@ -30,6 +30,7 @@ const LIMITS: TAgentLimits = {
   reminderReserveSteps: 1,
   maxTokenCount: 10_000,
   reminderReserveTokenCount: 1_000,
+  maxOutputTokenCount: 4_000,
   maxDurationMilliseconds: 60_000,
   reminderReserveMilliseconds: 1_000
 }
@@ -173,6 +174,26 @@ describe('buildDeveloperAgent', () => {
       anthropic: expect.objectContaining({ cacheControl: { type: 'ephemeral' } })
     })
     expect(providerOptions).toEqual([cacheRequest, cacheRequest])
+  })
+
+  it('limits the output of the model in every step', async () => {
+    const maxOutputTokens: (number | undefined)[] = []
+    const agent = buildDeveloperAgent({
+      id: 'logic-developer-agent',
+      name: 'Logic developer',
+      description: 'Writes logic.',
+      model: createScriptedModel([noteToolCall, 'Done.'], [], [], maxOutputTokens),
+      specialtyInstructions: SPECIALTY_INSTRUCTIONS,
+      effort: 'medium',
+      limits: { ...LIMITS, maxOutputTokenCount: 2_000 }
+    })
+
+    await agent.generate('Write a sum function.', {
+      toolsets: { test: { noteTool } },
+      requestContext: session.requestContext
+    })
+
+    expect(maxOutputTokens).toEqual([2_000, 2_000])
   })
 
   it('stops the session when its duration limit passes', async () => {

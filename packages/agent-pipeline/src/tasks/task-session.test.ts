@@ -22,6 +22,13 @@ const unlabeledDeveloperSession = {
 
 const developerSession = { ...unlabeledDeveloperSession, labels: { round: 1 } }
 
+const SESSION_USAGE = {
+  inputTokens: 1_200,
+  outputTokens: 300,
+  cachedInputTokens: 800,
+  totalTokens: 1_500
+}
+
 let tasksDirectory = ''
 
 async function openTask(): Promise<TTaskFolder> {
@@ -114,7 +121,7 @@ describe('startTaskSession', () => {
 })
 
 describe('finishTaskSession', () => {
-  it('appends a session-finished record with the contract files relative to the task folder', async () => {
+  it('appends a session-finished record with the contract files and the token usage of the session', async () => {
     const taskFolder = await openTask()
     const { number } = await startTaskSession(taskFolder, developerSession)
     vi.setSystemTime(FINISHED_AT)
@@ -122,7 +129,8 @@ describe('finishTaskSession', () => {
     await finishTaskSession(taskFolder, {
       number,
       status: 'handover',
-      contractFiles: [{ kind: 'handover', fileName: 'handover.md' }]
+      contractFiles: [{ kind: 'handover', fileName: 'handover.md' }],
+      usage: SESSION_USAGE
     })
 
     const journal = await readTaskJournal(taskFolder)
@@ -131,7 +139,8 @@ describe('finishTaskSession', () => {
       number: 1,
       finishedAt: FINISHED_AT.toISOString(),
       status: 'handover',
-      contractFiles: [{ kind: 'handover', path: 'sessions/001-logic-developer-agent/handover.md' }]
+      contractFiles: [{ kind: 'handover', path: 'sessions/001-logic-developer-agent/handover.md' }],
+      usage: SESSION_USAGE
     })
   })
 
@@ -140,7 +149,12 @@ describe('finishTaskSession', () => {
     await startTaskSession(taskFolder, developerSession)
 
     await expect(
-      finishTaskSession(taskFolder, { number: 2, status: 'done', contractFiles: [] })
+      finishTaskSession(taskFolder, {
+        number: 2,
+        status: 'done',
+        contractFiles: [],
+        usage: SESSION_USAGE
+      })
     ).rejects.toMatchObject({ code: 'SESSION_NOT_STARTED', details: { number: 2 } })
     await expect(readTaskJournal(taskFolder)).resolves.toHaveLength(1)
   })

@@ -27,6 +27,28 @@ describe('readTaskJournal', () => {
     await expect(readTaskJournal(taskFolder)).resolves.toEqual([])
   })
 
+  it('reads a session-finished record written without the token usage', async () => {
+    const taskFolder = await openTaskFolder({
+      tasksDirectory,
+      taskId: 'add-sum-function',
+      task: 'Write a sum function.'
+    })
+    const record = {
+      type: 'session-finished',
+      number: 1,
+      finishedAt: '2026-12-07T10:05:00.000Z',
+      status: 'done',
+      contractFiles: []
+    }
+    await appendFile(
+      taskFolder.journalFile,
+      `${JSON.stringify(record)}
+`
+    )
+
+    await expect(readTaskJournal(taskFolder)).resolves.toEqual([record])
+  })
+
   it.each([
     { case: 'is not JSON', line: 'not a record' },
     { case: 'has an unknown type', line: JSON.stringify({ type: 'session-paused', number: 1 }) }

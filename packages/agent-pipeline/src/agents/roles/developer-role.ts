@@ -71,6 +71,7 @@ ${formatContractInstructions([
     ],
     defaultOptions: () => ({
       maxSteps: limits.maxSteps,
+      modelSettings: { maxOutputTokens: limits.maxOutputTokenCount },
       abortSignal: AbortSignal.timeout(limits.maxDurationMilliseconds),
       providerOptions: { anthropic: { effort, cacheControl: { type: 'ephemeral' } } }
     })

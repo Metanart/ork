@@ -24,7 +24,8 @@ function waitForAbort(abortSignal: AbortSignal | undefined): Promise<never> {
 export function createScriptedModel(
   replies: readonly TScriptedReply[],
   receivedPrompts: string[] = [],
-  receivedProviderOptions: unknown[] = []
+  receivedProviderOptions: unknown[] = [],
+  receivedMaxOutputTokens: (number | undefined)[] = []
 ): MastraModelConfig {
   let callCount = 0
   return {
@@ -32,9 +33,10 @@ export function createScriptedModel(
     provider: 'scripted-provider',
     modelId: 'scripted-model',
     supportedUrls: {},
-    doGenerate: async ({ prompt, providerOptions, abortSignal }) => {
+    doGenerate: async ({ prompt, providerOptions, maxOutputTokens, abortSignal }) => {
       receivedPrompts.push(JSON.stringify(prompt))
       receivedProviderOptions.push(providerOptions)
+      receivedMaxOutputTokens.push(maxOutputTokens)
       const reply = replies[Math.min(callCount, replies.length - 1)] ?? ''
       callCount += 1
       const usage = { inputTokens: 10, outputTokens: 20, totalTokens: 30 }

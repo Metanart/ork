@@ -30,6 +30,7 @@ const LIMITS: TAgentLimits = {
   reminderReserveSteps: 1,
   maxTokenCount: 10_000,
   reminderReserveTokenCount: 1_000,
+  maxOutputTokenCount: 4_000,
   maxDurationMilliseconds: 60_000,
   reminderReserveMilliseconds: 1_000
 }
@@ -100,6 +101,7 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
+        maxOutputTokenCount: 4_000,
         maxDurationMilliseconds: 60_000,
         reminderReserveMilliseconds: 1_000
       },
@@ -120,6 +122,7 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
+        maxOutputTokenCount: 4_000,
         maxDurationMilliseconds: 60_000,
         reminderReserveMilliseconds: 1_000
       },
@@ -142,6 +145,7 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
+        maxOutputTokenCount: 4_000,
         maxDurationMilliseconds: 60_000,
         reminderReserveMilliseconds: 1_000
       },
@@ -163,6 +167,7 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
+        maxOutputTokenCount: 4_000,
         maxDurationMilliseconds: 60_000,
         reminderReserveMilliseconds: 1_000
       },
@@ -190,6 +195,7 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
+        maxOutputTokenCount: 4_000,
         maxDurationMilliseconds: 60_000,
         reminderReserveMilliseconds: 1_000
       }
@@ -220,6 +226,7 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
+        maxOutputTokenCount: 4_000,
         maxDurationMilliseconds: 60_000,
         reminderReserveMilliseconds: 1_000
       }
@@ -236,6 +243,26 @@ describe('buildReviewerAgent', () => {
     expect(providerOptions).toEqual([cacheRequest, cacheRequest])
   })
 
+  it('limits the output of the model in every step', async () => {
+    const maxOutputTokens: (number | undefined)[] = []
+    const agent = buildReviewerAgent({
+      id: 'logic-reviewer-agent',
+      name: 'Logic reviewer',
+      description: 'Reviews logic.',
+      model: createScriptedModel([noteToolCall, 'Done.'], [], [], maxOutputTokens),
+      specialtyInstructions: SPECIALTY_INSTRUCTIONS,
+      effort: 'medium',
+      limits: { ...LIMITS, maxOutputTokenCount: 2_000 }
+    })
+
+    await agent.generate('Review the work.', {
+      toolsets: { test: { noteTool } },
+      requestContext: session.requestContext
+    })
+
+    expect(maxOutputTokens).toEqual([2_000, 2_000])
+  })
+
   it('stops the review when its duration limit passes', async () => {
     const timeout = stubSessionTimeout()
     const prompts: string[] = []
@@ -245,6 +272,7 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
+        maxOutputTokenCount: 4_000,
         maxDurationMilliseconds: 5_000,
         reminderReserveMilliseconds: 1_000
       },
@@ -305,6 +333,7 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 10_000,
         reminderReserveTokenCount: 30,
+        maxOutputTokenCount: 4_000,
         maxDurationMilliseconds: 60_000,
         reminderReserveMilliseconds: 1_000
       },
@@ -328,6 +357,7 @@ describe('buildReviewerAgent', () => {
         reminderReserveSteps: 1,
         maxTokenCount: 60,
         reminderReserveTokenCount: 30,
+        maxOutputTokenCount: 4_000,
         maxDurationMilliseconds: 60_000,
         reminderReserveMilliseconds: 1_000
       },

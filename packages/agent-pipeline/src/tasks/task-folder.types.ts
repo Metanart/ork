@@ -3,6 +3,7 @@ import type { z } from 'zod'
 import type {
   sessionFinishedRecordSchema,
   sessionStartedRecordSchema,
+  sessionUsageSchema,
   taskJournalRecordSchema
 } from './task-folder.schemas.js'
 
@@ -47,7 +48,10 @@ export type TFinishTaskSessionOptions = {
   readonly number: number
   readonly status: string
   readonly contractFiles: readonly TSessionContractFile[]
+  readonly usage: TSessionUsage
 }
+
+export type TSessionUsage = z.infer<typeof sessionUsageSchema>
 
 export type TSessionStartedRecord = z.infer<typeof sessionStartedRecordSchema>
 
