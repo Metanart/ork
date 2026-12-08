@@ -28,6 +28,13 @@ export function listAgentPresetLimitRuleViolations(
       ])
     },
     {
+      name: 'intervalHandlers',
+      allowedHandlers: filterByFunnel([
+        AGENT_HANDLERS_BY_SCOPE[scope],
+        AGENT_HANDLERS_BY_TRIGGER.interval
+      ])
+    },
+    {
       name: 'stopHandlers',
       allowedHandlers: filterByFunnel([
         AGENT_HANDLERS_BY_SCOPE[scope],

@@ -18,11 +18,13 @@ function listAgentHandlerPhases(handler: TAgentHandler): readonly TAgentScopePha
 export function buildAgentPresetLimitRule(
   definition: TAgentPresetLimitRuleDefinition
 ): TAgentPresetLimitRule {
+  const unit = AGENT_LIMIT_UNIT_BY_LIMIT[definition.limit]
+
   return {
     scope: definition.scope,
     limit: definition.limit,
     value: definition.value,
-    unit: AGENT_LIMIT_UNIT_BY_LIMIT[definition.limit],
+    unit,
     effect: definition.effect,
     mode: definition.mode,
     thresholdHandlers: (definition.thresholdHandlers ?? []).flatMap((thresholdHandler) =>
@@ -31,6 +33,14 @@ export function buildAgentPresetLimitRule(
         phase,
         thresholdPercent: thresholdHandler.thresholdPercent,
         thresholdValue: Math.floor((definition.value * thresholdHandler.thresholdPercent) / 100)
+      }))
+    ),
+    intervalHandlers: (definition.intervalHandlers ?? []).flatMap((intervalHandler) =>
+      listAgentHandlerPhases(intervalHandler.handler).map((phase) => ({
+        handler: intervalHandler.handler,
+        phase,
+        interval: intervalHandler.interval,
+        intervalUnit: unit
       }))
     ),
     stopHandlers: (definition.stopHandlers ?? []).flatMap((stopHandler) =>
