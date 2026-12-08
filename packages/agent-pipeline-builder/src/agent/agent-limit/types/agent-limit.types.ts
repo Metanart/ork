@@ -17,8 +17,3 @@ export type TAgentLimit =
   | 'retry-count'
 
 export type TAgentLimitUnit = 'millisecond' | 'token' | 'microdollar' | 'count'
-
-export type TAgentLimitDetails = {
-  readonly unit: TAgentLimitUnit
-  readonly description: string
-}
