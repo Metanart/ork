@@ -1,3 +1,4 @@
+export { listExistingSessionFiles } from './existing-session-files.js'
 export { finishSessionDocument, readFinishedDocumentPaths } from './session-documents.js'
 export { readSessionVerdict, SESSION_VERDICTS, submitSessionVerdict } from './session-verdict.js'
 export type { TSessionVerdict } from './session-verdict.types.js'

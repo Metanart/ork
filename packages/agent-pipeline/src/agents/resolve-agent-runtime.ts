@@ -4,6 +4,8 @@ import type {
   TAgentAnthropicOptions,
   TAgentCacheTimeToLive,
   TAgentRuntime,
+  TAgentSessionLimitRule,
+  TAgentSessionMeasure,
   TAgentStopWarning
 } from './resolve-agent-runtime.types.js'
 
@@ -16,26 +18,31 @@ import type { TAgentStopHandler } from './types/base/agent-stop-handler.types.js
 import { AGENT_PIPELINE_TOOL_NAMES } from './types/base/agent-tool.js'
 import type { TAgentPipelineToolName, TAgentToolName } from './types/base/agent-tool.types.js'
 import type { TAgentLimitRule } from './types/parts/agent-limit-rule.types.js'
+import type {
+  TAgentStopHandlerEntry,
+  TAgentStopWarningOverride
+} from './types/parts/agent-stop-rule.types.js'
 import { AGENT_DOCUMENT_KINDS_BY_STOP_HANDLER } from './types/relations/agent-document-kind-by-stop-handler.js'
 import { AGENT_SETTING_NAMES_BY_SCOPE } from './types/relations/agent-setting-name-by-scope.js'
+import type { TAgentAfterStopHandler } from './types/relations/agent-stop-handler-by-mode.types.js'
 
 type TRuntimeLimitField =
   'maxStepCount' | 'maxTokenCount' | 'maxDurationMilliseconds' | 'maxOutputTokenCount'
-
-type TStopWarningField = 'stepNumber' | 'tokenCount' | 'elapsedMilliseconds'
 
 type TLimitMechanism = {
   readonly scope: TAgentPresetScope
   readonly limit: TAgentLimit
   readonly effect: TAgentStopEffect
   readonly limitField: TRuntimeLimitField
-  readonly warningField?: TStopWarningField
+  readonly measure?: TAgentSessionMeasure
 }
 
 type TScopedLimitRule = {
   readonly scope: TAgentPresetScope
   readonly rule: TAgentLimitRule<TAgentPresetScope>
-  readonly handlers: readonly TAgentStopHandler[]
+  readonly phaseHandlers: readonly TAgentStopHandler[]
+  readonly afterStop: readonly TAgentAfterStopHandler[]
+  readonly warningText?: string
 }
 
 type TPromptCacheLifetimeMinutes = NonNullable<TAgentSettings['promptCacheLifetimeMinutes']>
@@ -48,21 +55,21 @@ const LIMIT_MECHANISMS: readonly TLimitMechanism[] = [
     limit: 'nested-scope-count',
     effect: 'end-after-current',
     limitField: 'maxStepCount',
-    warningField: 'stepNumber'
+    measure: 'stepNumber'
   },
   {
     scope: 'session',
     limit: 'token-count',
     effect: 'end-after-current',
     limitField: 'maxTokenCount',
-    warningField: 'tokenCount'
+    measure: 'tokenCount'
   },
   {
     scope: 'session',
     limit: 'duration',
     effect: 'interrupt-current',
     limitField: 'maxDurationMilliseconds',
-    warningField: 'elapsedMilliseconds'
+    measure: 'elapsedMilliseconds'
   },
   {
     scope: 'step',
@@ -155,28 +162,39 @@ function resolveAnthropicOptions(preset: TAgentPreset): TAgentAnthropicOptions {
   }
 }
 
-function toScopedLimitRules(
+function isStopWarningOverride(
+  entry: TAgentStopHandlerEntry<TAgentStopHandler>
+): entry is TAgentStopWarningOverride {
+  return typeof entry !== 'string'
+}
+
+function readHandlerName(entry: TAgentStopHandlerEntry<TAgentStopHandler>): TAgentStopHandler {
+  return isStopWarningOverride(entry) ? entry.handler : entry
+}
+
+function toScopedLimitRule(
   scope: TAgentPresetScope,
-  rules: readonly TAgentLimitRule<TAgentPresetScope>[] | undefined
-): readonly TScopedLimitRule[] {
-  return (rules ?? []).map((rule) => ({
+  rule: TAgentLimitRule<TAgentPresetScope>
+): TScopedLimitRule {
+  const phaseEntries: readonly TAgentStopHandlerEntry<TAgentStopHandler>[] = [
+    ...(rule.handlers.execution ?? []),
+    ...(rule.handlers.completion ?? []),
+    ...(rule.handlers.closing ?? [])
+  ]
+  const warningText = phaseEntries.find(isStopWarningOverride)?.text
+  return {
     scope,
     rule,
-    handlers: [
-      ...(rule.handlers.execution ?? []),
-      ...(rule.handlers.completion ?? []),
-      ...(rule.handlers.closing ?? []),
-      ...(rule.handlers.afterStop ?? [])
-    ]
-  }))
+    phaseHandlers: phaseEntries.map(readHandlerName),
+    afterStop: rule.handlers.afterStop ?? [],
+    ...(warningText === undefined ? {} : { warningText })
+  }
 }
 
 function listLimitRules(preset: TAgentPreset): readonly TScopedLimitRule[] {
-  return [
-    ...toScopedLimitRules('session', preset.scopes.session?.limitRules),
-    ...toScopedLimitRules('step', preset.scopes.step?.limitRules),
-    ...toScopedLimitRules('tool', preset.scopes.tool?.limitRules)
-  ]
+  return PRESET_SCOPES.flatMap((scope) =>
+    (preset.scopes[scope]?.limitRules ?? []).map((rule) => toScopedLimitRule(scope, rule))
+  )
 }
 
 function findLimitMechanism({ scope, rule }: TScopedLimitRule): TLimitMechanism | undefined {
@@ -196,8 +214,8 @@ function checkStopHandlerDocuments(
   limitRules: readonly TScopedLimitRule[]
 ): void {
   const writtenKinds = listWrittenDocumentKinds(preset)
-  for (const { scope, rule, handlers } of limitRules) {
-    for (const handler of handlers) {
+  for (const { scope, rule, phaseHandlers, afterStop } of limitRules) {
+    for (const handler of [...phaseHandlers, ...afterStop]) {
       const requiredKinds: readonly TAgentDocumentKind[] =
         AGENT_DOCUMENT_KINDS_BY_STOP_HANDLER[handler]
       if (requiredKinds.length > 0 && !requiredKinds.some((kind) => writtenKinds.includes(kind))) {
@@ -213,26 +231,28 @@ function checkStopHandlerDocuments(
 
 function checkStopHandlers(
   presetId: string,
-  { scope, rule, handlers }: TScopedLimitRule,
+  { scope, rule, phaseHandlers, afterStop }: TScopedLimitRule,
   mechanism: TLimitMechanism
 ): void {
-  for (const handler of handlers) {
-    if (handler !== WARN_BEFORE_STOP || mechanism.warningField === undefined) {
-      throw new AgentPresetError(
-        'UNSUPPORTED_STOP_HANDLER',
-        `The preset ${presetId} runs the stop handler ${handler} for the ${rule.limit} limit of the ${scope} scope, but the runtime does not run it there`,
-        { presetId, scope, limit: rule.limit, handler }
-      )
-    }
+  const unsupportedHandler =
+    mechanism.measure === undefined
+      ? [...phaseHandlers, ...afterStop][0]
+      : phaseHandlers.find((handler) => handler !== WARN_BEFORE_STOP)
+  if (unsupportedHandler !== undefined) {
+    throw new AgentPresetError(
+      'UNSUPPORTED_STOP_HANDLER',
+      `The preset ${presetId} runs the stop handler ${unsupportedHandler} for the ${rule.limit} limit of the ${scope} scope, but the runtime does not run it there`,
+      { presetId, scope, limit: rule.limit, handler: unsupportedHandler }
+    )
   }
 }
 
 function checkWarningThreshold(
   presetId: string,
-  { scope, rule, handlers }: TScopedLimitRule
+  { scope, rule, phaseHandlers }: TScopedLimitRule
 ): void {
   const details = { presetId, scope, limit: rule.limit }
-  const isWarned = handlers.includes(WARN_BEFORE_STOP)
+  const isWarned = phaseHandlers.includes(WARN_BEFORE_STOP)
   if (isWarned && rule.warningThreshold === undefined) {
     throw new AgentPresetError(
       'WARNING_THRESHOLD_MISSING',
@@ -260,6 +280,35 @@ function isSameLimit(first: TScopedLimitRule, second: TScopedLimitRule): boolean
   return first.scope === second.scope && first.rule.limit === second.rule.limit
 }
 
+function resolveStopWarning({ rule, warningText }: TScopedLimitRule): {
+  readonly warning?: TAgentStopWarning
+} {
+  if (rule.warningThreshold === undefined) {
+    return {}
+  }
+  return {
+    warning: {
+      threshold: rule.warningThreshold,
+      ...(warningText === undefined ? {} : { text: warningText })
+    }
+  }
+}
+
+function toSessionLimitRule(
+  measure: TAgentSessionMeasure,
+  scopedRule: TScopedLimitRule
+): TAgentSessionLimitRule {
+  const { rule, afterStop } = scopedRule
+  return {
+    measure,
+    maximum: rule.maximum,
+    ...resolveStopWarning(scopedRule),
+    mode: rule.mode,
+    effect: rule.effect,
+    afterStop
+  }
+}
+
 export function resolveAgentRuntime(preset: TAgentPreset): TAgentRuntime {
   const pipelineToolNames = resolvePipelineToolNames(preset)
   checkExternalStopRules(preset)
@@ -267,7 +316,7 @@ export function resolveAgentRuntime(preset: TAgentPreset): TAgentRuntime {
   const limitRules = listLimitRules(preset)
   checkStopHandlerDocuments(preset, limitRules)
   const limitValues: Partial<Record<TRuntimeLimitField, number>> = {}
-  const warningValues: Partial<Record<TStopWarningField, number>> = {}
+  const sessionLimitRules: TAgentSessionLimitRule[] = []
   const resolvedRules: TScopedLimitRule[] = []
   for (const scopedRule of limitRules) {
     const { scope, rule } = scopedRule
@@ -290,32 +339,15 @@ export function resolveAgentRuntime(preset: TAgentPreset): TAgentRuntime {
     checkStopHandlers(preset.id, scopedRule, mechanism)
     checkWarningThreshold(preset.id, scopedRule)
     limitValues[mechanism.limitField] = rule.maximum
-    if (mechanism.warningField !== undefined && rule.warningThreshold !== undefined) {
-      warningValues[mechanism.warningField] = rule.warningThreshold
+    if (mechanism.measure !== undefined) {
+      sessionLimitRules.push(toSessionLimitRule(mechanism.measure, scopedRule))
     }
     resolvedRules.push(scopedRule)
   }
   return {
     ...limitValues,
-    ...resolveStopWarning(preset, warningValues),
+    sessionLimitRules,
     anthropicOptions: resolveAnthropicOptions(preset),
     pipelineToolNames
   }
-}
-
-function resolveStopWarning(
-  preset: TAgentPreset,
-  warningValues: Partial<Record<TStopWarningField, number>>
-): { readonly stopWarning?: TAgentStopWarning } {
-  if (Object.keys(warningValues).length === 0) {
-    return {}
-  }
-  if (preset.stopWarningText === undefined) {
-    throw new AgentPresetError(
-      'STOP_WARNING_TEXT_MISSING',
-      `The preset ${preset.id} warns before a stop, but gives no text of the warning`,
-      { presetId: preset.id }
-    )
-  }
-  return { stopWarning: { ...warningValues, text: preset.stopWarningText } }
 }

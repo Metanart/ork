@@ -1,13 +1,25 @@
 import type { TAgentEffort } from './types/base/agent-settings.types.js'
+import type { TAgentStopMode } from './types/base/agent-stop.types.js'
+import type { TAgentStopEffect } from './types/base/agent-stop-effect.types.js'
 import type { TAgentPipelineToolName } from './types/base/agent-tool.types.js'
+import type { TAgentAfterStopHandler } from './types/relations/agent-stop-handler-by-mode.types.js'
 
 export type TAgentCacheTimeToLive = '5m' | '1h'
 
+export type TAgentSessionMeasure = 'stepNumber' | 'tokenCount' | 'elapsedMilliseconds'
+
 export type TAgentStopWarning = {
-  readonly stepNumber?: number
-  readonly tokenCount?: number
-  readonly elapsedMilliseconds?: number
-  readonly text: string
+  readonly threshold: number
+  readonly text?: string
+}
+
+export type TAgentSessionLimitRule = {
+  readonly measure: TAgentSessionMeasure
+  readonly maximum: number
+  readonly warning?: TAgentStopWarning
+  readonly mode: TAgentStopMode
+  readonly effect: TAgentStopEffect
+  readonly afterStop: readonly TAgentAfterStopHandler[]
 }
 
 export type TAgentAnthropicOptions = {
@@ -20,7 +32,7 @@ export type TAgentRuntime = {
   readonly maxTokenCount?: number
   readonly maxDurationMilliseconds?: number
   readonly maxOutputTokenCount?: number
-  readonly stopWarning?: TAgentStopWarning
+  readonly sessionLimitRules: readonly TAgentSessionLimitRule[]
   readonly anthropicOptions: TAgentAnthropicOptions
   readonly pipelineToolNames: readonly TAgentPipelineToolName[]
 }

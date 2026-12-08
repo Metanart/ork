@@ -4,7 +4,7 @@ import type { IMastraLogger } from '@mastra/core/logger'
 import type { InputProcessor } from '@mastra/core/processors'
 import type { RequestContext } from '@mastra/core/request-context'
 
-import { createLimitReminderProcessor, createTokenLimitProcessor } from '@/processors'
+import { createTokenLimitProcessor } from '@/processors'
 import { withProjectRules } from '@/rules'
 import { resolveSessionWorkspace } from '@/workspaces'
 
@@ -15,26 +15,26 @@ import { formatDocumentPath } from './format-document-path.js'
 import { listWrittenDocumentKinds } from './list-written-document-kinds.js'
 import { resolveAgentRuntime } from './resolve-agent-runtime.js'
 import type { TAgentRuntime } from './resolve-agent-runtime.types.js'
+import { createStopWarningProcessor } from './stop-warning-processor.js'
 import { createSubmitVerdictTool } from './submit-verdict-tool.js'
 
 import type { TAgentPreset } from './types/agent-preset.types.js'
 import type { TAgentPipelineToolName } from './types/base/agent-tool.types.js'
 
-function createInputProcessors({
-  stopWarning,
-  maxTokenCount
-}: TAgentRuntime): readonly InputProcessor[] {
+function createInputProcessors(
+  preset: TAgentPreset,
+  { sessionLimitRules, maxTokenCount }: TAgentRuntime
+): readonly InputProcessor[] {
+  const isWarned = sessionLimitRules.some((rule) => rule.warning !== undefined)
   return [
-    ...(stopWarning === undefined
-      ? []
-      : [
-          createLimitReminderProcessor({
-            reminderStepNumber: stopWarning.stepNumber,
-            reminderTokenCount: stopWarning.tokenCount,
-            reminderElapsedMilliseconds: stopWarning.elapsedMilliseconds,
-            reminder: stopWarning.text
+    ...(isWarned
+      ? [
+          createStopWarningProcessor({
+            limitRules: sessionLimitRules,
+            writtenDocumentKinds: listWrittenDocumentKinds(preset)
           })
-        ]),
+        ]
+      : []),
     ...(maxTokenCount === undefined ? [] : [createTokenLimitProcessor({ maxTokenCount })])
   ]
 }
@@ -89,7 +89,7 @@ export function createAgentFromPreset(
     model,
     workspace: resolveSessionWorkspace(preset.workAccess),
     tools: createPipelineTools(preset, runtime),
-    inputProcessors: [...createInputProcessors(runtime)],
+    inputProcessors: [...createInputProcessors(preset, runtime)],
     defaultOptions: createDefaultOptions(runtime, {
       documentPaths: listWrittenDocumentKinds(preset).map(formatDocumentPath),
       readLogger: () => agent.__getLogger()

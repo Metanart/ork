@@ -1,11 +1,6 @@
 import { formatContractInstructions } from '../format-contract-instructions.js'
 import type { TAgentPreset } from '../types/agent-preset.types.js'
 
-const STOP_WARNING_TEXT = `You are close to the limit of this session. Finish the action you are in the middle of and start nothing new.
-
-- When the task is done, make sure the report is written and finish it with finish-document. The finished report marks the task as done.
-- When the task is not done, write the handover to /session/handover.md in the form your instructions give and finish it with finish-document. A new session continues the task from that file.`
-
 const INSTRUCTIONS = `You receive a task and do it with the file tools. After you, a reviewer reads your work and may send findings back to you.
 
 Your workspace:
@@ -46,7 +41,6 @@ export const DEVELOPER_AGENT_PRESET: TAgentPreset = {
   workAccess: 'read-write',
   toolNames: ['finish-document'],
   instructions: INSTRUCTIONS,
-  stopWarningText: STOP_WARNING_TEXT,
   scopes: {
     session: {
       settings: { effort: 'medium', promptCacheLifetimeMinutes: 5 },
@@ -57,7 +51,7 @@ export const DEVELOPER_AGENT_PRESET: TAgentPreset = {
           warningThreshold: 24,
           mode: 'stop',
           effect: 'end-after-current',
-          handlers: { execution: ['warn-before-stop'] }
+          handlers: { execution: ['warn-before-stop'], afterStop: ['start-next-from-handover'] }
         },
         {
           limit: 'token-count',
@@ -65,7 +59,7 @@ export const DEVELOPER_AGENT_PRESET: TAgentPreset = {
           warningThreshold: 450_000,
           mode: 'stop',
           effect: 'end-after-current',
-          handlers: { execution: ['warn-before-stop'] }
+          handlers: { execution: ['warn-before-stop'], afterStop: ['start-next-from-handover'] }
         },
         {
           limit: 'duration',
@@ -73,7 +67,7 @@ export const DEVELOPER_AGENT_PRESET: TAgentPreset = {
           warningThreshold: 24 * 60_000,
           mode: 'stop',
           effect: 'interrupt-current',
-          handlers: { execution: ['warn-before-stop'] }
+          handlers: { execution: ['warn-before-stop'], afterStop: ['start-next-from-handover'] }
         }
       ]
     },
