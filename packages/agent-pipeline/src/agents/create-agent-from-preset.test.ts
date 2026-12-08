@@ -242,7 +242,7 @@ describe('warning before the stop', () => {
     handlers: { execution: ['warn-before-stop'], afterStop: ['start-next-from-handover'] }
   }
 
-  const AFTER_STOP_PARAGRAPH = `At the limit, this session ${AGENT_STOP_MODE_WARNINGS.stop} ${AGENT_AFTER_STOP_HANDLER_WARNINGS['start-next-from-handover']} Write the handover to /session/handover.md and finish it with finish-document.`
+  const AFTER_STOP_PARAGRAPH = `At the limit, this session ${AGENT_STOP_MODE_WARNINGS.stop} ${AGENT_AFTER_STOP_HANDLER_WARNINGS['start-next-from-handover']} Complete the handover at /session/handover.md and finish it with finish-document.`
 
   afterEach(() => {
     vi.useRealTimers()

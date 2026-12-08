@@ -71,7 +71,7 @@ function describeAfterStop(
     .filter((kind) => !finishedDocumentPaths.includes(formatDocumentPath(kind)))
     .map(
       (kind) =>
-        `Write the ${kind} to ${formatDocumentPath(kind)} and finish it with finish-document.`
+        `Complete the ${kind} at ${formatDocumentPath(kind)} and finish it with finish-document.`
     )
   return [
     `At the limit, ${SCOPE_NAME} ${AGENT_STOP_MODE_WARNINGS[rule.mode]}`,

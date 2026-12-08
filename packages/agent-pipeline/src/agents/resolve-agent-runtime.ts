@@ -25,6 +25,7 @@ import type {
   TAgentStopWarningOverride
 } from './types/parts/agent-stop-rule.types.js'
 import { AGENT_DOCUMENT_KINDS_BY_ONGOING_HANDLER } from './types/relations/agent-document-kind-by-ongoing-handler.js'
+import { AGENT_DOCUMENT_KINDS_BY_PIPELINE_TOOL } from './types/relations/agent-document-kind-by-pipeline-tool.js'
 import { AGENT_DOCUMENT_KINDS_BY_STOP_HANDLER } from './types/relations/agent-document-kind-by-stop-handler.js'
 import { AGENT_SETTING_NAMES_BY_SCOPE } from './types/relations/agent-setting-name-by-scope.js'
 import type { TAgentAfterStopHandler } from './types/relations/agent-stop-handler-by-mode.types.js'
@@ -99,6 +100,13 @@ const CACHE_TIME_TO_LIVE_BY_MINUTES = {
 
 const WARN_BEFORE_STOP: TAgentStopHandler = 'warn-before-stop'
 
+function isRequiredDocumentMissing(
+  requiredKinds: readonly TAgentDocumentKind[],
+  writtenKinds: readonly TAgentDocumentKind[]
+): boolean {
+  return requiredKinds.length > 0 && !requiredKinds.some((kind) => writtenKinds.includes(kind))
+}
+
 function isPipelineToolName(toolName: TAgentToolName): toolName is TAgentPipelineToolName {
   return AGENT_PIPELINE_TOOL_NAMES.some((pipelineToolName) => pipelineToolName === toolName)
 }
@@ -114,6 +122,25 @@ function resolvePipelineToolNames(preset: TAgentPreset): readonly TAgentPipeline
     )
   }
   return toolNames.filter(isPipelineToolName)
+}
+
+function checkPipelineToolDocuments(
+  preset: TAgentPreset,
+  pipelineToolNames: readonly TAgentPipelineToolName[]
+): void {
+  const writtenKinds = listWrittenDocumentKinds(preset)
+  const toolNamesWithoutDocument = pipelineToolNames.filter((toolName) => {
+    const requiredKinds: readonly TAgentDocumentKind[] =
+      AGENT_DOCUMENT_KINDS_BY_PIPELINE_TOOL[toolName]
+    return isRequiredDocumentMissing(requiredKinds, writtenKinds)
+  })
+  if (toolNamesWithoutDocument.length > 0) {
+    throw new AgentPresetError(
+      'PIPELINE_TOOL_DOCUMENT_NOT_WRITTEN',
+      `The preset ${preset.id} selects pipeline tools whose documents its agent does not write: ${toolNamesWithoutDocument.join(', ')}`,
+      { presetId: preset.id, toolNames: toolNamesWithoutDocument }
+    )
+  }
 }
 
 function checkExternalStopRules(preset: TAgentPreset): void {
@@ -226,7 +253,7 @@ function checkStopHandlerDocuments(
     for (const handler of [...phaseHandlers, ...afterStop]) {
       const requiredKinds: readonly TAgentDocumentKind[] =
         AGENT_DOCUMENT_KINDS_BY_STOP_HANDLER[handler]
-      if (requiredKinds.length > 0 && !requiredKinds.some((kind) => writtenKinds.includes(kind))) {
+      if (isRequiredDocumentMissing(requiredKinds, writtenKinds)) {
         throw new AgentPresetError(
           'STOP_HANDLER_DOCUMENT_NOT_WRITTEN',
           `The preset ${preset.id} runs the stop handler ${handler} for the ${rule.limit} limit of the ${scope} scope, but its agent writes none of the documents the handler requires: ${requiredKinds.join(', ')}`,
@@ -331,7 +358,7 @@ function checkOngoingHandlerDocuments(
   for (const { scope, rule } of ongoingRules) {
     const requiredKinds: readonly TAgentDocumentKind[] =
       AGENT_DOCUMENT_KINDS_BY_ONGOING_HANDLER[rule.handler]
-    if (requiredKinds.length > 0 && !requiredKinds.some((kind) => writtenKinds.includes(kind))) {
+    if (isRequiredDocumentMissing(requiredKinds, writtenKinds)) {
       throw new AgentPresetError(
         'ONGOING_HANDLER_DOCUMENT_NOT_WRITTEN',
         `The preset ${preset.id} runs the ongoing handler ${rule.handler} in the ${scope} scope, but its agent writes none of the documents the handler requires: ${requiredKinds.join(', ')}`,
@@ -384,6 +411,7 @@ function resolveSessionOngoingRules(preset: TAgentPreset): readonly TAgentSessio
 
 export function resolveAgentRuntime(preset: TAgentPreset): TAgentRuntime {
   const pipelineToolNames = resolvePipelineToolNames(preset)
+  checkPipelineToolDocuments(preset, pipelineToolNames)
   checkExternalStopRules(preset)
   checkSettings(preset)
   const limitRules = listLimitRules(preset)

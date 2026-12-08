@@ -22,9 +22,9 @@ import type {
   TSubmitVerdictResult
 } from './submit-verdict-tool.types.js'
 
-const SUBMIT_VERDICT_DESCRIPTION = `Submits your verdict on the work: "approve" when the work does the task and the findings hold none, "request-changes" otherwise.
+const SUBMIT_VERDICT_DESCRIPTION = `Submits your verdict on the work: "approve" when the findings hold none, "request-changes" when they hold any finding. Whatever keeps the work from being approved, a disagreement with the work as a whole included, is written as a finding.
 
-The verdict needs finished findings: write /session/findings.md and finish it with finish-document first. "approve" is accepted only when the section "Findings" says "None".
+The verdict needs finished findings: write /session/findings.md and finish it with finish-document first. "approve" is accepted only when the section "Findings" says "None", and "request-changes" only when it does not.
 
 When a check fails, no verdict is submitted and the result names the problem by its code. Fix it and call the tool again.
 
@@ -62,8 +62,12 @@ async function findVerdictProblem({
   if (submittedVerdict !== undefined) {
     return { code: 'VERDICT_ALREADY_SUBMITTED', submittedVerdict }
   }
-  if (verdict === 'approve' && (await hasFindings(filesystem))) {
+  const isWithFindings = await hasFindings(filesystem)
+  if (verdict === 'approve' && isWithFindings) {
     return { code: 'APPROVE_WITH_FINDINGS', path: FINDINGS_PATH }
+  }
+  if (verdict === 'request-changes' && !isWithFindings) {
+    return { code: 'REQUEST_CHANGES_WITHOUT_FINDINGS', path: FINDINGS_PATH }
   }
   return undefined
 }

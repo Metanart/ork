@@ -220,6 +220,69 @@ describe('finish-document', () => {
   })
 })
 
+describe('finishing a document marked unfinished', () => {
+  const UNFINISHED_MARK =
+    '> **Unfinished.** Its author was stopped before finishing this document. Its "Not covered" section, if it has one, lists what is missing.'
+
+  async function closeWithDocument(text: string): Promise<void> {
+    await writeSessionFile('report.md', text)
+    await runSession([])
+  }
+
+  it('removes the mark that an earlier close of the session left', async () => {
+    await closeWithDocument(REPORT_TEXT)
+    expect(await readSessionFile('report.md')).toBe(`${UNFINISHED_MARK}\n\n${REPORT_TEXT}`)
+
+    const result = await finishDocument(REPORT_PATH)
+
+    expect(result).toEqual({ status: 'finished', path: REPORT_PATH })
+    expect(readFinishedDocumentPaths(session.requestContext)).toEqual([REPORT_PATH])
+    await expect(readSessionFile('report.md')).resolves.toBe(REPORT_TEXT)
+  })
+
+  it('judges the form of the document without the mark', async () => {
+    const { maxCharacterCount } = AGENT_DOCUMENT_KINDS.report.form
+    const fullText = REPORT_TEXT.padEnd(maxCharacterCount, '.')
+    await closeWithDocument(fullText)
+
+    const result = await finishDocument(REPORT_PATH)
+
+    expect(result).toEqual({ status: 'finished', path: REPORT_PATH })
+    await expect(readSessionFile('report.md')).resolves.toBe(fullText)
+  })
+
+  it('names the length of the document without the mark with DOCUMENT_TOO_LONG', async () => {
+    const { maxCharacterCount } = AGENT_DOCUMENT_KINDS.report.form
+    await closeWithDocument(REPORT_TEXT.padEnd(maxCharacterCount + 1, '.'))
+
+    const result = await finishDocument(REPORT_PATH)
+
+    expect(result).toMatchObject({
+      problems: [
+        { code: 'DOCUMENT_TOO_LONG', characterCount: maxCharacterCount + 1, maxCharacterCount }
+      ]
+    })
+  })
+
+  it('keeps the mark on a document it does not finish', async () => {
+    const draftText = '## Changes\n\nsum.ts: started sum.\n'
+    await closeWithDocument(draftText)
+
+    await finishDocument(REPORT_PATH)
+
+    await expect(readSessionFile('report.md')).resolves.toBe(`${UNFINISHED_MARK}\n\n${draftText}`)
+  })
+
+  it('leaves a document without the mark at its top as it is', async () => {
+    const quotingText = `${REPORT_TEXT}\n${UNFINISHED_MARK}\n`
+    await writeSessionFile('report.md', quotingText)
+
+    await finishDocument(REPORT_PATH)
+
+    await expect(readSessionFile('report.md')).resolves.toBe(quotingText)
+  })
+})
+
 describe('a document the agent finished', () => {
   const readReportCall: TScriptedReply = {
     toolName: 'mastra_workspace_read_file',

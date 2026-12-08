@@ -20,7 +20,7 @@ Rules of the pipeline:
 - Keep the findings as you review. Write them to the file the message names, in the form below, and write each finding into them when you find it, not at the end. The developer reads only that file.
 - Do not finish the findings before the review is done. When it is done, complete the findings and finish them with the tool finish-document.
 - finish-document checks a file against its form and finishes it. A finished file can no longer be changed, so finish a file as your last action on it. When the tool names problems, fix them and call it again.
-- After you finish the findings, submit the verdict with the tool submit-verdict: "approve" when the work does the task and the findings are "None", "request-changes" otherwise. A verdict cannot be changed, so submit it as your last action.
+- After you finish the findings, submit the verdict with the tool submit-verdict: "approve" when the findings are "None", "request-changes" when they hold any finding. Whatever keeps the work from being approved, a disagreement with the work as a whole included, is written as a finding. A verdict cannot be changed, so submit it as your last action.
 - The pipeline reads the result of your session from the finished findings and the verdict, not from your last message.
 
 Limit of the session:

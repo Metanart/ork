@@ -4,7 +4,11 @@ import { createTool, type Tool } from '@mastra/core/tools'
 import type { WorkspaceFilesystem } from '@mastra/core/workspace'
 
 import { checkContractFile, type TContractForm } from '@/contracts'
-import { finishSessionDocument, readFinishedDocumentPaths } from '@/workspaces'
+import {
+  finishSessionDocument,
+  readFinishedDocumentPaths,
+  removeUnfinishedDocumentMark
+} from '@/workspaces'
 
 import {
   finishDocumentInputSchema,
@@ -34,7 +38,6 @@ const NOT_COVERED_HEADING_PATTERN = /^## Not covered\s*$/im
 
 type TDocumentCheck = {
   readonly documentPath: string
-  readonly documentKindsByPath: ReadonlyMap<string, TAgentDocumentKind>
   readonly requestContext: RequestContext
   readonly filesystem: WorkspaceFilesystem
 }
@@ -57,23 +60,24 @@ function listFormProblems(form: TContractForm, text: string): readonly TFinishDo
   ]
 }
 
-async function findDocumentProblems({
+async function findFileProblem({
   documentPath,
-  documentKindsByPath,
   requestContext,
   filesystem
-}: TDocumentCheck): Promise<readonly TFinishDocumentProblem[]> {
-  const kind = documentKindsByPath.get(documentPath)
-  if (kind === undefined) {
-    return [{ code: 'UNKNOWN_DOCUMENT', documentPaths: [...documentKindsByPath.keys()] }]
-  }
+}: TDocumentCheck): Promise<TFinishDocumentProblem | undefined> {
   if (readFinishedDocumentPaths(requestContext).includes(documentPath)) {
-    return [{ code: 'DOCUMENT_ALREADY_FINISHED' }]
+    return { code: 'DOCUMENT_ALREADY_FINISHED' }
   }
   if (!(await filesystem.exists(documentPath))) {
-    return [{ code: 'DOCUMENT_MISSING' }]
+    return { code: 'DOCUMENT_MISSING' }
   }
-  const text = await readDocumentText(filesystem, documentPath)
+  return undefined
+}
+
+function findTextProblems(
+  kind: TAgentDocumentKind,
+  text: string
+): readonly TFinishDocumentProblem[] {
   if (text.trim() === '') {
     return [{ code: 'DOCUMENT_EMPTY' }]
   }
@@ -85,6 +89,28 @@ async function findDocumentProblems({
   if (NOT_COVERED_HEADING_PATTERN.test(text)) {
     return [{ code: 'NOT_COVERED_SECTION_PRESENT' }]
   }
+  return []
+}
+
+async function tryFinishDocument(
+  kind: TAgentDocumentKind,
+  check: TDocumentCheck
+): Promise<readonly TFinishDocumentProblem[]> {
+  const fileProblem = await findFileProblem(check)
+  if (fileProblem !== undefined) {
+    return [fileProblem]
+  }
+  const { documentPath, requestContext, filesystem } = check
+  const text = await readDocumentText(filesystem, documentPath)
+  const unmarkedText = removeUnfinishedDocumentMark(text)
+  const textProblems = findTextProblems(kind, unmarkedText)
+  if (textProblems.length > 0) {
+    return textProblems
+  }
+  if (unmarkedText !== text) {
+    await filesystem.writeFile(documentPath, unmarkedText)
+  }
+  finishSessionDocument(requestContext, documentPath)
   return []
 }
 
@@ -105,16 +131,14 @@ export function createFinishDocumentTool(
         throw new Error('finish-document runs only in a session with a workspace')
       }
       const documentPath = normalizeDocumentPath(path)
-      const problems = await findDocumentProblems({
-        documentPath,
-        documentKindsByPath,
-        requestContext,
-        filesystem
-      })
+      const kind = documentKindsByPath.get(documentPath)
+      const problems =
+        kind === undefined
+          ? [{ code: 'UNKNOWN_DOCUMENT' as const, documentPaths: [...documentKindsByPath.keys()] }]
+          : await tryFinishDocument(kind, { documentPath, requestContext, filesystem })
       if (problems.length > 0) {
         return { status: 'not-finished', path: documentPath, problems: [...problems] }
       }
-      finishSessionDocument(requestContext, documentPath)
       return { status: 'finished', path: documentPath }
     }
   })
