@@ -282,10 +282,10 @@ describe('a document the agent finished', () => {
     await runAfterFinishing([
       {
         toolName: 'mastra_workspace_write_file',
-        toolInput: { path: '/session/handover.md', content: 'Next: tests.' }
+        toolInput: { path: '/session/notes.md', content: 'Next: tests.' }
       }
     ])
 
-    await expect(readSessionFile('handover.md')).resolves.toBe('Next: tests.')
+    await expect(readSessionFile('notes.md')).resolves.toBe('Next: tests.')
   })
 })

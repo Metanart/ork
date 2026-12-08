@@ -1,3 +1,4 @@
+import { join, posix } from 'node:path'
 import { RequestContext } from '@mastra/core/request-context'
 import {
   type AnyWorkspace,
@@ -36,6 +37,11 @@ function readSessionDirectories(requestContext: RequestContext): TSessionDirecto
     )
   }
   return directories.data
+}
+
+export function resolveSessionFilePath(requestContext: RequestContext, path: string): string {
+  const { sessionDirectory } = readSessionDirectories(requestContext)
+  return join(sessionDirectory, posix.relative(SESSION_MOUNT_PATH, path))
 }
 
 export function resolveSessionWorkspace(

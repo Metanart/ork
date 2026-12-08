@@ -9,9 +9,15 @@ export interface IScriptedHang {
   readonly isHanging: true
 }
 
-export type TScriptedReply = string | IScriptedToolCall | IScriptedHang
+export interface IScriptedFailure {
+  readonly isFailing: true
+}
+
+export type TScriptedReply = string | IScriptedToolCall | IScriptedHang | IScriptedFailure
 
 export const HANGING_REPLY: IScriptedHang = { isHanging: true }
+
+export const FAILING_REPLY: IScriptedFailure = { isFailing: true }
 
 function waitForAbort(abortSignal: AbortSignal | undefined): Promise<never> {
   return new Promise((_resolve, reject) => {
@@ -42,6 +48,9 @@ export function createScriptedModel(
       const usage = { inputTokens: 10, outputTokens: 20, totalTokens: 30 }
       if (typeof reply !== 'string' && 'isHanging' in reply) {
         return waitForAbort(abortSignal)
+      }
+      if (typeof reply !== 'string' && 'isFailing' in reply) {
+        throw new Error('The scripted model failed')
       }
       if (typeof reply === 'string') {
         return {

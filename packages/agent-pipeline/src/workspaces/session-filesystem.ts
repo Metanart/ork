@@ -9,13 +9,8 @@ import {
 } from '@mastra/core/workspace'
 
 import { FinishedDocumentError } from './finished-document-error.js'
+import { isMissingPathError } from './is-missing-path-error.js'
 import type { TSessionFilesystemOptions } from './session-filesystem.types.js'
-
-const MISSING_PATH_ERROR_CODES: readonly unknown[] = ['ENOENT', 'ENOTDIR']
-
-function isMissingPathError(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && MISSING_PATH_ERROR_CODES.includes(error.code)
-}
 
 export class SessionFilesystem extends LocalFilesystem {
   readonly #mountPath: string

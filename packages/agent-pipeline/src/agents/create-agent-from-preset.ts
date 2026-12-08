@@ -1,13 +1,17 @@
 import { Agent } from '@mastra/core/agent'
 import type { MastraModelConfig } from '@mastra/core/llm'
+import type { IMastraLogger } from '@mastra/core/logger'
 import type { InputProcessor } from '@mastra/core/processors'
+import type { RequestContext } from '@mastra/core/request-context'
 
 import { createLimitReminderProcessor, createTokenLimitProcessor } from '@/processors'
 import { withProjectRules } from '@/rules'
 import { resolveSessionWorkspace } from '@/workspaces'
 
 import { buildAgentInstructions } from './build-agent-instructions.js'
+import { closeSession } from './close-session.js'
 import { createFinishDocumentTool } from './finish-document-tool.js'
+import { formatDocumentPath } from './format-document-path.js'
 import { listWrittenDocumentKinds } from './list-written-document-kinds.js'
 import { resolveAgentRuntime } from './resolve-agent-runtime.js'
 import type { TAgentRuntime } from './resolve-agent-runtime.types.js'
@@ -45,22 +49,31 @@ function createPipelineTools(preset: TAgentPreset, { pipelineToolNames }: TAgent
   )
 }
 
-function createDefaultOptions({
-  maxStepCount,
-  maxOutputTokenCount,
-  maxDurationMilliseconds,
-  anthropicOptions
-}: TAgentRuntime) {
-  return () => ({
-    ...(maxStepCount === undefined ? {} : { maxSteps: maxStepCount }),
-    ...(maxOutputTokenCount === undefined
-      ? {}
-      : { modelSettings: { maxOutputTokens: maxOutputTokenCount } }),
-    ...(maxDurationMilliseconds === undefined
-      ? {}
-      : { abortSignal: AbortSignal.timeout(maxDurationMilliseconds) }),
-    providerOptions: { anthropic: anthropicOptions }
-  })
+type TSessionClosingOptions = {
+  readonly documentPaths: readonly string[]
+  readonly readLogger: () => IMastraLogger
+}
+
+function createDefaultOptions(
+  { maxStepCount, maxOutputTokenCount, maxDurationMilliseconds, anthropicOptions }: TAgentRuntime,
+  { documentPaths, readLogger }: TSessionClosingOptions
+) {
+  return ({ requestContext }: { requestContext: RequestContext }) => {
+    const close = () => closeSession({ requestContext, documentPaths, logger: readLogger() })
+    return {
+      ...(maxStepCount === undefined ? {} : { maxSteps: maxStepCount }),
+      ...(maxOutputTokenCount === undefined
+        ? {}
+        : { modelSettings: { maxOutputTokens: maxOutputTokenCount } }),
+      ...(maxDurationMilliseconds === undefined
+        ? {}
+        : { abortSignal: AbortSignal.timeout(maxDurationMilliseconds) }),
+      providerOptions: { anthropic: anthropicOptions },
+      onFinish: close,
+      onAbort: close,
+      onError: close
+    }
+  }
 }
 
 export function createAgentFromPreset(
@@ -68,7 +81,7 @@ export function createAgentFromPreset(
   model: MastraModelConfig = preset.modelPath
 ): Agent {
   const runtime = resolveAgentRuntime(preset)
-  return new Agent({
+  const agent: Agent = new Agent({
     id: preset.id,
     name: preset.name,
     description: preset.description,
@@ -77,6 +90,10 @@ export function createAgentFromPreset(
     workspace: resolveSessionWorkspace(preset.workAccess),
     tools: createPipelineTools(preset, runtime),
     inputProcessors: [...createInputProcessors(runtime)],
-    defaultOptions: createDefaultOptions(runtime)
+    defaultOptions: createDefaultOptions(runtime, {
+      documentPaths: listWrittenDocumentKinds(preset).map(formatDocumentPath),
+      readLogger: () => agent.__getLogger()
+    })
   })
+  return agent
 }

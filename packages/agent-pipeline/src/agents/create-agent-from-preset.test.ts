@@ -1,12 +1,16 @@
-import { readFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { RequestContext } from '@mastra/core/request-context'
+import { createTool } from '@mastra/core/tools'
 
 import { setProjectRules } from '@/rules'
+import { REPORT_TEXT } from '@/test/fixtures/contract-file-texts.js'
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
 import {
   createScriptedModel,
+  FAILING_REPLY,
   HANGING_REPLY,
   type TScriptedReply
 } from '@/test/fixtures/scripted-model.js'
@@ -235,5 +239,175 @@ describe('createAgentFromPreset', () => {
     expect(() =>
       createAgentFromPreset({ ...PRESET, toolNames: ['mastra_workspace_read_file'] })
     ).toThrow(AgentPresetError)
+  })
+})
+
+describe('closing a session', () => {
+  const UNFINISHED_MARK =
+    '> **Unfinished.** Its author was stopped before finishing this document. Its "Not covered" section, if it has one, lists what is missing.'
+
+  const DRAFT_TEXT = '## Changes\n\nsum.ts: started sum.\n'
+
+  const failingTool = createTool({
+    id: 'failingTool',
+    description: 'Fails.',
+    inputSchema: z.object({ note: z.string() }),
+    execute: async () => {
+      throw new Error('The tool failed')
+    }
+  })
+
+  async function writeSessionFile(fileName: string, text: string): Promise<void> {
+    await writeFile(join(session.directories.sessionDirectory, fileName), text)
+  }
+
+  async function readSessionFile(fileName: string): Promise<string> {
+    return readFile(join(session.directories.sessionDirectory, fileName), 'utf8')
+  }
+
+  async function closeSession(
+    replies: readonly TScriptedReply[],
+    preset: TAgentPreset = withSessionRules(STEP_COUNT_RULE)
+  ) {
+    const agent = createAgentFromPreset(preset, createScriptedModel(replies))
+    return agent.generate('Write a sum function.', {
+      toolsets: { test: { noteTool, failingTool } },
+      requestContext: session.requestContext
+    })
+  }
+
+  it('marks an unfinished document at its top when the session ends', async () => {
+    await writeSessionFile('report.md', DRAFT_TEXT)
+
+    await closeSession(['Done.'])
+
+    expect(await readSessionFile('report.md')).toBe(`${UNFINISHED_MARK}\n\n${DRAFT_TEXT}`)
+  })
+
+  it('marks an unfinished document when the session reaches the step count limit', async () => {
+    await writeSessionFile('report.md', DRAFT_TEXT)
+
+    await closeSession([noteToolCall], withSessionRules({ ...STEP_COUNT_RULE, maximum: 2 }))
+
+    expect(await readSessionFile('report.md')).toBe(`${UNFINISHED_MARK}\n\n${DRAFT_TEXT}`)
+  })
+
+  it('marks an unfinished document when the session reaches the token count limit', async () => {
+    await writeSessionFile('report.md', DRAFT_TEXT)
+
+    const response = await closeSession(
+      [noteToolCall],
+      withSessionRules({ ...STEP_COUNT_RULE, limit: 'token-count', maximum: 60 })
+    )
+
+    expect(response.tripwire?.processorId).toBe('token-limit')
+    expect(await readSessionFile('report.md')).toBe(`${UNFINISHED_MARK}\n\n${DRAFT_TEXT}`)
+  })
+
+  it('marks an unfinished document when the session reaches the duration limit', async () => {
+    await writeSessionFile('report.md', DRAFT_TEXT)
+    const timeout = stubSessionTimeout()
+    const prompts: string[] = []
+    const agent = createAgentFromPreset(
+      withSessionRules({
+        ...STEP_COUNT_RULE,
+        limit: 'duration',
+        maximum: 5_000,
+        effect: 'interrupt-current'
+      }),
+      createScriptedModel([HANGING_REPLY], prompts)
+    )
+
+    const generation = agent.generate('Write a sum function.', {
+      requestContext: session.requestContext
+    })
+    await vi.waitFor(() => {
+      expect(prompts).toHaveLength(1)
+    })
+    timeout.expire()
+    const response = await generation
+
+    expect(response.finishReason).toBe('aborted')
+    expect(await readSessionFile('report.md')).toBe(`${UNFINISHED_MARK}\n\n${DRAFT_TEXT}`)
+  })
+
+  it('marks an unfinished document when the model fails', async () => {
+    await writeSessionFile('report.md', DRAFT_TEXT)
+
+    await expect(closeSession([FAILING_REPLY])).rejects.toThrow('The scripted model failed')
+
+    expect(await readSessionFile('report.md')).toBe(`${UNFINISHED_MARK}\n\n${DRAFT_TEXT}`)
+  })
+
+  it('marks an unfinished document when the session ends after a tool fails', async () => {
+    await writeSessionFile('report.md', DRAFT_TEXT)
+
+    await closeSession([{ toolName: 'failingTool', toolInput: { note: 'A note.' } }, 'Done.'])
+
+    expect(await readSessionFile('report.md')).toBe(`${UNFINISHED_MARK}\n\n${DRAFT_TEXT}`)
+  })
+
+  it('marks every unfinished document the agent writes', async () => {
+    await writeSessionFile('report.md', DRAFT_TEXT)
+    await writeSessionFile('analysis.md', 'The sum is missing.\n')
+
+    await closeSession(['Done.'])
+
+    expect(await readSessionFile('analysis.md')).toBe(`${UNFINISHED_MARK}\n\nThe sum is missing.\n`)
+  })
+
+  it('leaves a finished document as it is', async () => {
+    await writeSessionFile('report.md', REPORT_TEXT)
+
+    await closeSession(
+      [{ toolName: 'finish-document', toolInput: { path: '/session/report.md' } }, 'Done.'],
+      { ...withSessionRules(STEP_COUNT_RULE), toolNames: ['finish-document'] }
+    )
+
+    expect(await readSessionFile('report.md')).toBe(REPORT_TEXT)
+  })
+
+  it('does not create a document the agent did not write', async () => {
+    await closeSession(['Done.'])
+
+    expect(await readdir(session.directories.sessionDirectory)).toEqual([])
+  })
+
+  it('leaves files that are not documents the agent writes as they are', async () => {
+    await writeSessionFile('findings.md', DRAFT_TEXT)
+    await writeSessionFile('notes.md', DRAFT_TEXT)
+
+    await closeSession(['Done.'])
+
+    expect(await readSessionFile('findings.md')).toBe(DRAFT_TEXT)
+    expect(await readSessionFile('notes.md')).toBe(DRAFT_TEXT)
+  })
+
+  it('marks a document once when the session closes twice', async () => {
+    await writeSessionFile('report.md', DRAFT_TEXT)
+
+    await closeSession(['Done.'])
+    await closeSession(['Done.'])
+
+    expect(await readSessionFile('report.md')).toBe(`${UNFINISHED_MARK}\n\n${DRAFT_TEXT}`)
+  })
+
+  it('logs a document it cannot mark and keeps the outcome of the session', async () => {
+    await mkdir(join(session.directories.sessionDirectory, 'report.md'))
+    const agent = createAgentFromPreset(
+      withSessionRules(STEP_COUNT_RULE),
+      createScriptedModel(['Done.'])
+    )
+    const errorLog = vi.spyOn(agent.__getLogger(), 'error').mockReturnValue(undefined)
+
+    const response = await agent.generate('Write a sum function.', {
+      requestContext: session.requestContext
+    })
+
+    expect(response.text).toBe('Done.')
+    expect(errorLog).toHaveBeenCalledWith(expect.any(String), {
+      path: '/session/report.md',
+      error: expect.objectContaining({ code: 'EISDIR' })
+    })
   })
 })
