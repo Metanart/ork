@@ -100,6 +100,65 @@ describe('TAgentPresetLimitRuleDefinition', () => {
     }>().not.toExtend<TAgentPresetLimitRuleDefinition>()
   })
 
+  it('accepts handlers that the scope, the stop and the mode allow', () => {
+    expectTypeOf<{
+      readonly scope: 'session'
+      readonly limit: 'token-count'
+      readonly value: number
+      readonly effect: 'end-after-current'
+      readonly mode: 'stop'
+      readonly stopHandlers: readonly [
+        { readonly handler: 'write-handover' },
+        { readonly handler: 'record-stop' }
+      ]
+      readonly afterStopHandlers: readonly [{ readonly handler: 'start-next-from-handover' }]
+    }>().toExtend<TAgentPresetLimitRuleDefinition>()
+  })
+
+  it('rejects a stop handler that does not run at a stop', () => {
+    expectTypeOf<{
+      readonly scope: 'session'
+      readonly limit: 'token-count'
+      readonly value: number
+      readonly effect: 'end-after-current'
+      readonly mode: 'stop'
+      readonly stopHandlers: readonly [{ readonly handler: 'warn-before-stop' }]
+    }>().not.toExtend<TAgentPresetLimitRuleDefinition>()
+  })
+
+  it('rejects a stop handler that the scope does not have', () => {
+    expectTypeOf<{
+      readonly scope: 'tool'
+      readonly limit: 'duration'
+      readonly value: number
+      readonly effect: 'interrupt-current'
+      readonly mode: 'stop'
+      readonly stopHandlers: readonly [{ readonly handler: 'write-handover' }]
+    }>().not.toExtend<TAgentPresetLimitRuleDefinition>()
+  })
+
+  it('rejects a handler after the stop that the mode does not allow', () => {
+    expectTypeOf<{
+      readonly scope: 'session'
+      readonly limit: 'token-count'
+      readonly value: number
+      readonly effect: 'end-after-current'
+      readonly mode: 'stop'
+      readonly afterStopHandlers: readonly [{ readonly handler: 'resume-current' }]
+    }>().not.toExtend<TAgentPresetLimitRuleDefinition>()
+  })
+
+  it('rejects a handler after the stop that the scope does not have', () => {
+    expectTypeOf<{
+      readonly scope: 'step'
+      readonly limit: 'duration'
+      readonly value: number
+      readonly effect: 'interrupt-current'
+      readonly mode: 'stop'
+      readonly afterStopHandlers: readonly [{ readonly handler: 'start-next-from-handover' }]
+    }>().not.toExtend<TAgentPresetLimitRuleDefinition>()
+  })
+
   it('rejects a rule on a task', () => {
     expectTypeOf<{
       readonly scope: 'task'
