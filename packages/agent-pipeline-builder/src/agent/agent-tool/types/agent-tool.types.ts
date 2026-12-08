@@ -1,3 +1,3 @@
-import type { AGENT_PIPELINE_TOOL_NAMES } from '../const/agent-tool.js'
+import type { AGENT_TOOL_NAMES } from '../const/agent-tool.js'
 
-export type TAgentPipelineToolName = (typeof AGENT_PIPELINE_TOOL_NAMES)[number]
+export type TAgentToolName = (typeof AGENT_TOOL_NAMES)[number]

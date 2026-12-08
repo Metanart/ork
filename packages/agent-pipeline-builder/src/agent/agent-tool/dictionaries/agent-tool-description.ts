@@ -1,6 +1,6 @@
-import type { TAgentPipelineToolDescriptions } from '../types/agent-pipeline-tool-description.types.js'
+import type { TAgentToolDescriptions } from '../types/agent-tool-description.types.js'
 
-export const AGENT_PIPELINE_TOOL_DESCRIPTIONS = {
+export const AGENT_TOOL_DESCRIPTIONS = {
   'finish-document': ({ documentPaths }) =>
     `Finishes a document you wrote in this session, such as ${documentPaths.report}, after checking it. The file must exist and have text. When its kind has a form, it must have every section of the form, each filled with more than its guidance, and stay within the size limit. It must have no section headed "Not covered": a document with that section is not finished.
 
@@ -15,4 +15,4 @@ The verdict needs finished findings: write ${documentPaths.findings} and finish 
 When a check fails, no verdict is submitted and the result names the problem by its code. Fix it and call the tool again.
 
 A submitted verdict cannot be changed: every later call fails with VERDICT_ALREADY_SUBMITTED. Submit the verdict as your last action in the session.`
-} as const satisfies TAgentPipelineToolDescriptions
+} as const satisfies TAgentToolDescriptions

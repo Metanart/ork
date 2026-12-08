@@ -1,10 +1,10 @@
 import type { TAgentDocumentKind } from '../../agent-document/types/agent-document-kind.types.js'
 
-import type { TAgentPipelineToolName } from './agent-tool.types.js'
+import type { TAgentToolName } from './agent-tool.types.js'
 
-export type TAgentPipelineToolDescriptions = Readonly<
+export type TAgentToolDescriptions = Readonly<
   Record<
-    TAgentPipelineToolName,
+    TAgentToolName,
     (parameters: { readonly documentPaths: Readonly<Record<TAgentDocumentKind, string>> }) => string
   >
 >
