@@ -1,4 +1,4 @@
-import type { AGENT_SCOPE_PHASES, AGENT_SCOPES } from './agent-scope.js'
+import type { AGENT_SCOPE_PHASES, AGENT_SCOPES } from '../const/agent-scope.js'
 
 export type TAgentScope = (typeof AGENT_SCOPES)[number]
 

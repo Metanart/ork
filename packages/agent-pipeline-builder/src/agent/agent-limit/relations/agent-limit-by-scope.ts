@@ -1,6 +1,5 @@
-import type { TAgentScope } from '../agent-scope/agent-scope.types.js'
-
-import type { TAgentLimit } from './agent-limit.types.js'
+import type { TAgentScope } from '../../agent-scope/types/agent-scope.types.js'
+import type { TAgentLimit } from '../types/agent-limit.types.js'
 
 export const AGENT_LIMITS_BY_SCOPE = {
   task: [
