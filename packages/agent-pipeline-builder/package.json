@@ -9,7 +9,22 @@
     "directory": "packages/agent-pipeline-builder"
   },
   "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
   "devDependencies": {
-    "@metanart/tsconfig": "workspace:*"
+    "@metanart/tsconfig": "workspace:*",
+    "@types/node": "^26.6.11"
   }
 }
