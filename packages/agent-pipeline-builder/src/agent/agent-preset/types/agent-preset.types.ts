@@ -2,7 +2,6 @@ import type { TAgentDocumentKind } from '../../agent-document/types/agent-docume
 import type { TAgentRole } from '../../agent-role/types/agent-role.types.js'
 import type { TAgentSettingsByScope } from '../../agent-settings/relations/agent-setting-name-by-scope.types.js'
 import type { TAgentModelPath } from '../../agent-settings/types/agent-settings.types.js'
-import type { TAgentSpecializationByRole } from '../../agent-specialization/relations/agent-specialization-by-role.types.js'
 import type { TAgentSpecialization } from '../../agent-specialization/types/agent-specialization.types.js'
 
 import type {
@@ -11,15 +10,13 @@ import type {
 } from './agent-preset-limit-rule.types.js'
 
 export type TAgentPresetDefinition = {
-  readonly [GRole in TAgentRole]: {
-    readonly name: string
-    readonly role: GRole
-    readonly specializations: readonly TAgentSpecializationByRole[GRole][]
-    readonly model: TAgentModelPath
-    readonly settings?: TAgentSettingsByScope['session']
-    readonly limitRules?: readonly TAgentPresetLimitRuleDefinition[]
-  }
-}[TAgentRole]
+  readonly name: string
+  readonly role: TAgentRole
+  readonly specializations: readonly TAgentSpecialization[]
+  readonly model: TAgentModelPath
+  readonly settings?: TAgentSettingsByScope['session']
+  readonly limitRules?: readonly TAgentPresetLimitRuleDefinition[]
+}
 
 export type TAgentPreset = {
   readonly name: string
