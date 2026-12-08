@@ -8,8 +8,11 @@ import { AGENT_STOP_EFFECTS_BY_SCOPE } from '../../agent-stop/relations/agent-st
 import { AGENT_STOP_EFFECT_EXCEPTIONS } from '../../agent-stop/relations/agent-stop-effect-exception.js'
 import { AGENT_STOP_MODES_BY_EFFECT } from '../../agent-stop/relations/agent-stop-mode-by-effect.js'
 import { AGENT_STOP_MODES_BY_SCOPE } from '../../agent-stop/relations/agent-stop-mode-by-scope.js'
+import type { TAgentPresetChoice } from '../types/agent-preset-choice.types.js'
 import type { TAgentPresetLimitRuleDefinition } from '../types/agent-preset-limit-rule.types.js'
 import type { TAgentPresetViolation } from '../types/agent-preset-violation.types.js'
+
+import { listAgentPresetChoiceViolations } from './list-agent-preset-choice-violations.js'
 
 export function listAgentPresetLimitRuleViolations(
   definition: TAgentPresetLimitRuleDefinition,
@@ -24,7 +27,7 @@ export function listAgentPresetLimitRuleViolations(
     AGENT_HANDLERS_BY_SCOPE[scope],
     AGENT_HANDLERS_BY_MODE[mode]
   ])
-  const choices: readonly Omit<TAgentPresetViolation, 'code'>[] = [
+  const choices: readonly TAgentPresetChoice[] = [
     {
       path: [...path, 'limit'],
       value: limit,
@@ -66,7 +69,5 @@ export function listAgentPresetLimitRuleViolations(
     }))
   ]
 
-  return choices
-    .filter((choice) => !choice.allowedValues.includes(choice.value))
-    .map((choice) => ({ code: 'value-not-allowed', ...choice }))
+  return listAgentPresetChoiceViolations(choices)
 }

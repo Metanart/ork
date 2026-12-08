@@ -5,6 +5,7 @@ import { AGENT_LIMITS_BY_SCOPE } from '../../agent-limit/relations/agent-limit-b
 import { AGENT_LIMIT_UNIT_BY_LIMIT } from '../../agent-limit/relations/agent-limit-unit-by-limit.js'
 import { AGENT_ROLE_DESCRIPTIONS } from '../../agent-role/dictionaries/agent-role-description.js'
 import { AGENT_SPECIALIZATION_DESCRIPTIONS } from '../../agent-specialization/dictionaries/agent-specialization-description.js'
+import { AGENT_SPECIALIZATIONS_BY_ROLE } from '../../agent-specialization/relations/agent-specialization-by-role.js'
 import { AgentPresetDefinitionError } from '../errors/agent-preset-definition-error.js'
 import type { TAgentPresetDefinition } from '../types/agent-preset.types.js'
 
@@ -603,6 +604,71 @@ describe('buildAgentPreset', () => {
           }),
           expect.objectContaining({ path: ['limitRules', 0, 'mode'], value: 'pause' }),
           expect.objectContaining({ path: ['limitRules', 1, 'effect'], value: 'interrupt-current' })
+        ]
+      })
+    )
+  })
+
+  it('rejects a specialization that the role does not have', () => {
+    const definition: TAgentPresetDefinition = {
+      name: 'system-architect',
+      role: 'architect',
+      specializations: ['backend', 'ui'],
+      model: 'anthropic/claude-opus-5-5'
+    }
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['specializations', 1],
+            value: 'ui',
+            allowedValues: AGENT_SPECIALIZATIONS_BY_ROLE.architect
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects every specialization of a role that has none', () => {
+    const definition: TAgentPresetDefinition = {
+      name: 'task-manager',
+      role: 'manager',
+      specializations: ['backend'],
+      model: 'anthropic/claude-opus-5-5'
+    }
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['specializations', 0],
+            value: 'backend',
+            allowedValues: []
+          }
+        ]
+      })
+    )
+  })
+
+  it('reports the violations of the specializations and of the limit rules in one error', () => {
+    const definition: TAgentPresetDefinition = {
+      name: 'task-manager',
+      role: 'manager',
+      specializations: ['backend'],
+      model: 'anthropic/claude-opus-5-5',
+      limitRules: [
+        { scope: 'tool', limit: 'cost', value: 1_000, effect: 'interrupt-current', mode: 'stop' }
+      ]
+    }
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          expect.objectContaining({ path: ['specializations', 0], value: 'backend' }),
+          expect.objectContaining({ path: ['limitRules', 0, 'limit'], value: 'cost' })
         ]
       })
     )
