@@ -17,6 +17,7 @@
 - Start boolean names with `is`, `has`, `can` or `should`: `isReady`.
 - Do not abbreviate names: `context`, not `ctx`.
 - Give one concept one name everywhere. Do not use synonyms for it.
+- Do not build names of functions, types, variables, identifiers and similar entities by concatenating strings, with template literals or with template literal types. Write every name in full, so that a search finds it.
 
 ## Files
 
