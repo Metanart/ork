@@ -1,4 +1,4 @@
-import type { TAgentScope } from '../agent-scope/agent-scope.types.js'
+import type { TAgentScope } from '../../agent-scope/types/agent-scope.types.js'
 
 import type { AGENT_LIMITS_BY_SCOPE } from './agent-limit-by-scope.js'
 
