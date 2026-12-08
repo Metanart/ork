@@ -8,6 +8,5 @@ export const AGENT_STOP_EFFECTS_BY_LIMIT = {
   'output-token-count': ['interrupt-current', 'end-after-current', 'truncate-current'],
   cost: ['interrupt-current', 'end-after-current', 'truncate-current'],
   'nested-scope-count': ['end-after-current', 'skip-next'],
-  'repeated-scope-count': ['end-after-current'],
-  'retry-count': []
+  'repeated-scope-count': ['end-after-current']
 } as const satisfies Readonly<Record<TAgentLimit, readonly TAgentStopEffect[]>>

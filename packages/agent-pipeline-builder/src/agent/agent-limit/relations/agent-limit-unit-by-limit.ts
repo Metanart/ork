@@ -7,6 +7,5 @@ export const AGENT_LIMIT_UNIT_BY_LIMIT = {
   'output-token-count': 'token',
   cost: 'microdollar',
   'nested-scope-count': 'count',
-  'repeated-scope-count': 'count',
-  'retry-count': 'count'
+  'repeated-scope-count': 'count'
 } as const satisfies Readonly<Record<TAgentLimit, TAgentLimitUnit>>

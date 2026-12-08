@@ -15,8 +15,4 @@ describe('TAgentStopEffectByLimit', () => {
       TAgentStopEffectByLimit['nested-scope-count' | 'repeated-scope-count']
     >().toEqualTypeOf<'end-after-current' | 'skip-next'>()
   })
-
-  it('gives the retry count no effect', () => {
-    expectTypeOf<TAgentStopEffectByLimit['retry-count']>().toEqualTypeOf<never>()
-  })
 })

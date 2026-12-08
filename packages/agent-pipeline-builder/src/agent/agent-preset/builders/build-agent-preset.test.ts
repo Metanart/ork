@@ -209,6 +209,25 @@ describe('buildAgentPreset', () => {
     ])
   })
 
+  it('keeps the maximum retry count of a retry', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'tool',
+        limit: 'duration',
+        value: 120_000,
+        effect: 'interrupt-current',
+        mode: 'stop',
+        afterStopHandlers: [{ handler: 'retry', maximumRetryCount: 3 }]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.limitRules[0]?.afterStopHandlers).toEqual([
+      { handler: 'retry', maximumRetryCount: 3 }
+    ])
+  })
+
   it('keeps the handlers that run after the stop in their order', () => {
     const preset = buildAgentPreset({
       name: 'backend-developer',
@@ -510,25 +529,6 @@ describe('buildAgentPreset', () => {
             path: ['limitRules', 0, 'effect'],
             value: 'interrupt-current',
             allowedValues: ['end-after-current']
-          }
-        ]
-      })
-    )
-  })
-
-  it('rejects every effect of a rule on the retry count', () => {
-    const definition = createDefinitionWithLimitRules([
-      { scope: 'tool', limit: 'retry-count', value: 3, effect: 'interrupt-current', mode: 'stop' }
-    ])
-
-    expect(() => buildAgentPreset(definition)).toThrow(
-      expect.objectContaining({
-        violations: [
-          {
-            code: 'value-not-allowed',
-            path: ['limitRules', 0, 'effect'],
-            value: 'interrupt-current',
-            allowedValues: []
           }
         ]
       })
@@ -1062,6 +1062,30 @@ describe('buildAgentPreset', () => {
           {
             code: 'value-missing',
             path: ['limitRules', 0, 'stopHandlers', 1, 'gracePeriodMilliseconds']
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a retry without its maximum retry count', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'token-count',
+        value: 200_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        afterStopHandlers: [{ handler: 'retry' }]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-missing',
+            path: ['limitRules', 0, 'afterStopHandlers', 0, 'maximumRetryCount']
           }
         ]
       })

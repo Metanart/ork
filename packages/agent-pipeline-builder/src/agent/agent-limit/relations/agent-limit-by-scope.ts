@@ -26,8 +26,7 @@ export const AGENT_LIMITS_BY_SCOPE = {
     'input-token-count',
     'output-token-count',
     'cost',
-    'nested-scope-count',
-    'retry-count'
+    'nested-scope-count'
   ],
-  tool: ['duration', 'output-token-count', 'retry-count']
+  tool: ['duration', 'output-token-count']
 } as const satisfies Readonly<Record<TAgentScope, readonly TAgentLimit[]>>
