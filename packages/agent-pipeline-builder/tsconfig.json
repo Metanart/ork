@@ -1,0 +1,10 @@
+{
+  "extends": "@metanart/tsconfig/base.json",
+  "compilerOptions": {
+    "lib": ["es2022"],
+    "types": [],
+    "composite": false,
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts"]
+}
