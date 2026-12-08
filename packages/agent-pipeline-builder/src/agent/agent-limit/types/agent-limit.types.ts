@@ -13,7 +13,5 @@ export type TAgentLimit =
   | 'nested-scope-count'
   /** Identical scopes in a row, a sign that the work makes no progress. */
   | 'repeated-scope-count'
-  /** Repeats of the scope after it failed. */
-  | 'retry-count'
 
 export type TAgentLimitUnit = 'millisecond' | 'token' | 'microdollar' | 'count'

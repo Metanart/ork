@@ -17,6 +17,6 @@ export const AGENT_HANDLER_PARAMETERS_BY_HANDLER = {
   'resume-current': [],
   'resume-with-instruction': [],
   'start-next-from-handover': [],
-  retry: [],
+  retry: ['maximumRetryCount'],
   escalate: []
 } as const satisfies Readonly<Record<TAgentHandler, readonly TAgentHandlerParameter[]>>
