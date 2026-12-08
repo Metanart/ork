@@ -3,6 +3,6 @@ import type { TAgentSpecializationByRole } from '../relations/agent-specializati
 
 export type TAgentProfile = {
   readonly [GRole in TAgentRole]: [TAgentSpecializationByRole[GRole]] extends [never]
-    ? { readonly role: GRole }
-    : { readonly role: GRole; readonly specialization: TAgentSpecializationByRole[GRole] }
+    ? { readonly role: GRole; readonly specialization?: never }
+    : { readonly role: GRole; readonly specialization?: TAgentSpecializationByRole[GRole] }
 }[TAgentRole]

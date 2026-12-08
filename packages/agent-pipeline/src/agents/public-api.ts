@@ -1,1 +1,5 @@
+export { AgentPresetError } from './agent-preset-error.js'
+export type { TAgentPresetErrorCode, TAgentPresetErrorDetails } from './agent-preset-error.types.js'
 export { agents } from './agents.js'
+export { createAgentFromPreset } from './create-agent-from-preset.js'
+export type { TAgentPreset } from './types/agent-preset.types.js'

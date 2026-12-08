@@ -1,0 +1,24 @@
+import type { TAgentPresetScope } from './types/agent-preset.types.js'
+import type { TAgentLimit } from './types/base/agent-limit.types.js'
+import type { TAgentSettings } from './types/base/agent-settings.types.js'
+import type { TAgentStopHandler } from './types/base/agent-stop-handler.types.js'
+
+export type TAgentPresetErrorCode =
+  | 'UNSUPPORTED_TOOL_NAMES'
+  | 'UNSUPPORTED_SETTING'
+  | 'UNSUPPORTED_EXTERNAL_STOP_RULE'
+  | 'UNSUPPORTED_LIMIT_RULE'
+  | 'DUPLICATE_LIMIT_RULE'
+  | 'UNSUPPORTED_STOP_HANDLER'
+  | 'WARNING_THRESHOLD_MISSING'
+  | 'WARNING_HANDLER_MISSING'
+  | 'WARNING_THRESHOLD_NOT_BELOW_MAXIMUM'
+  | 'STOP_WARNING_TEXT_MISSING'
+
+export type TAgentPresetErrorDetails = {
+  readonly presetId: string
+  readonly scope?: TAgentPresetScope
+  readonly limit?: TAgentLimit
+  readonly settingName?: keyof TAgentSettings
+  readonly handler?: TAgentStopHandler
+}

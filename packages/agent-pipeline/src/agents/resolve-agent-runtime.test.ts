@@ -1,0 +1,352 @@
+import { describe, expect, it } from 'vitest'
+
+import { AgentPresetError } from './agent-preset-error.js'
+import { resolveAgentRuntime } from './resolve-agent-runtime.js'
+
+import type { TAgentPreset } from './types/agent-preset.types.js'
+import type { TAgentLimitRule } from './types/parts/agent-limit-rule.types.js'
+
+const PRESET: TAgentPreset = {
+  id: 'developer-agent',
+  name: 'Developer',
+  description: 'Writes code.',
+  profile: { role: 'developer' },
+  modelPath: 'anthropic/claude-opus-5-5',
+  workAccess: 'read-write',
+  scopes: {}
+}
+
+const STEP_COUNT_RULE: TAgentLimitRule<'session'> = {
+  limit: 'nested-scope-count',
+  maximum: 30,
+  mode: 'stop',
+  effect: 'end-after-current',
+  handlers: {}
+}
+
+const WARNED_STEP_COUNT_RULE: TAgentLimitRule<'session'> = {
+  ...STEP_COUNT_RULE,
+  warningThreshold: 24,
+  handlers: { execution: ['warn-before-stop'] }
+}
+
+function withSessionRules(...limitRules: readonly TAgentLimitRule<'session'>[]): TAgentPreset {
+  return { ...PRESET, scopes: { session: { limitRules } } }
+}
+
+function catchPresetError(preset: TAgentPreset): AgentPresetError {
+  try {
+    resolveAgentRuntime(preset)
+  } catch (error) {
+    if (error instanceof AgentPresetError) {
+      return error
+    }
+    throw error
+  }
+  throw new Error('The preset was resolved without an error')
+}
+
+describe('resolveAgentRuntime', () => {
+  it('ends the session after the step that reaches the step count limit', () => {
+    const runtime = resolveAgentRuntime(withSessionRules(STEP_COUNT_RULE))
+
+    expect(runtime.maxStepCount).toBe(30)
+  })
+
+  it('ends the session after the step that reaches the token count limit', () => {
+    const runtime = resolveAgentRuntime(
+      withSessionRules({ ...STEP_COUNT_RULE, limit: 'token-count', maximum: 600_000 })
+    )
+
+    expect(runtime.maxTokenCount).toBe(600_000)
+  })
+
+  it('interrupts the session that reaches the duration limit', () => {
+    const runtime = resolveAgentRuntime(
+      withSessionRules({
+        ...STEP_COUNT_RULE,
+        limit: 'duration',
+        maximum: 1_800_000,
+        effect: 'interrupt-current'
+      })
+    )
+
+    expect(runtime.maxDurationMilliseconds).toBe(1_800_000)
+  })
+
+  it('truncates the output of a step at the output token count limit', () => {
+    const runtime = resolveAgentRuntime({
+      ...PRESET,
+      scopes: {
+        step: {
+          limitRules: [
+            {
+              limit: 'output-token-count',
+              maximum: 32_000,
+              mode: 'stop',
+              effect: 'truncate-current',
+              handlers: {}
+            }
+          ]
+        }
+      }
+    })
+
+    expect(runtime.maxOutputTokenCount).toBe(32_000)
+  })
+
+  it('warns before the stop at the warning thresholds of the rules', () => {
+    const runtime = resolveAgentRuntime({
+      ...withSessionRules(
+        WARNED_STEP_COUNT_RULE,
+        {
+          ...WARNED_STEP_COUNT_RULE,
+          limit: 'token-count',
+          maximum: 600_000,
+          warningThreshold: 450_000
+        },
+        {
+          ...WARNED_STEP_COUNT_RULE,
+          limit: 'duration',
+          maximum: 1_800_000,
+          warningThreshold: 1_440_000,
+          effect: 'interrupt-current'
+        }
+      ),
+      stopWarningText: 'Finish your action.'
+    })
+
+    expect(runtime.stopWarning).toEqual({
+      stepNumber: 24,
+      tokenCount: 450_000,
+      elapsedMilliseconds: 1_440_000,
+      text: 'Finish your action.'
+    })
+  })
+
+  it('gives no stop warning when no rule warns before the stop', () => {
+    const runtime = resolveAgentRuntime(withSessionRules(STEP_COUNT_RULE))
+
+    expect(runtime.stopWarning).toBeUndefined()
+  })
+
+  it('asks the model for the effort of the session', () => {
+    const runtime = resolveAgentRuntime({
+      ...PRESET,
+      scopes: { session: { settings: { effort: 'xhigh' } } }
+    })
+
+    expect(runtime.anthropicOptions).toEqual({ effort: 'xhigh' })
+  })
+
+  it.each([
+    [5, '5m'],
+    [60, '1h']
+  ] as const)(
+    'caches the prompt for %i minutes after its last use',
+    (promptCacheLifetimeMinutes, ttl) => {
+      const runtime = resolveAgentRuntime({
+        ...PRESET,
+        scopes: { session: { settings: { promptCacheLifetimeMinutes } } }
+      })
+
+      expect(runtime.anthropicOptions).toEqual({ cacheControl: { type: 'ephemeral', ttl } })
+    }
+  )
+
+  it('rejects a selection of tools', () => {
+    const error = catchPresetError({ ...PRESET, toolNames: ['mastra_workspace_read_file'] })
+
+    expect(error.code).toBe('UNSUPPORTED_TOOL_NAMES')
+    expect(error.details).toEqual({ presetId: 'developer-agent' })
+  })
+
+  it('rejects a session setting that the runtime does not apply', () => {
+    const error = catchPresetError({
+      ...PRESET,
+      scopes: { session: { settings: { thinkingDisplay: 'summarized' } } }
+    })
+
+    expect(error.code).toBe('UNSUPPORTED_SETTING')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      settingName: 'thinkingDisplay'
+    })
+  })
+
+  it('rejects a step setting', () => {
+    const error = catchPresetError({
+      ...PRESET,
+      scopes: { step: { settings: { effort: 'low' } } }
+    })
+
+    expect(error.code).toBe('UNSUPPORTED_SETTING')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'step',
+      settingName: 'effort'
+    })
+  })
+
+  it('rejects a rule for an external stop', () => {
+    const error = catchPresetError({
+      ...PRESET,
+      scopes: {
+        session: {
+          externalStopRules: {
+            user: { mode: 'stop', effect: 'interrupt-current', handlers: {} }
+          }
+        }
+      }
+    })
+
+    expect(error.code).toBe('UNSUPPORTED_EXTERNAL_STOP_RULE')
+    expect(error.details).toEqual({ presetId: 'developer-agent', scope: 'session' })
+  })
+
+  it('rejects a limit that the runtime does not measure', () => {
+    const error = catchPresetError(
+      withSessionRules({ ...STEP_COUNT_RULE, limit: 'cost', maximum: 1_000_000 })
+    )
+
+    expect(error.code).toBe('UNSUPPORTED_LIMIT_RULE')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      limit: 'cost'
+    })
+  })
+
+  it('rejects an effect that the runtime does not apply to the limit', () => {
+    const error = catchPresetError(
+      withSessionRules({ ...STEP_COUNT_RULE, limit: 'duration', maximum: 60_000 })
+    )
+
+    expect(error.code).toBe('UNSUPPORTED_LIMIT_RULE')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      limit: 'duration'
+    })
+  })
+
+  it('rejects a pause', () => {
+    const error = catchPresetError(
+      withSessionRules({
+        limit: 'nested-scope-count',
+        maximum: 30,
+        mode: 'pause',
+        effect: 'end-after-current',
+        handlers: {}
+      })
+    )
+
+    expect(error.code).toBe('UNSUPPORTED_LIMIT_RULE')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      limit: 'nested-scope-count'
+    })
+  })
+
+  it('rejects two rules for one limit of a scope', () => {
+    const error = catchPresetError(withSessionRules(STEP_COUNT_RULE, STEP_COUNT_RULE))
+
+    expect(error.code).toBe('DUPLICATE_LIMIT_RULE')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      limit: 'nested-scope-count'
+    })
+  })
+
+  it('rejects a stop handler that the runtime does not run', () => {
+    const error = catchPresetError(
+      withSessionRules({ ...STEP_COUNT_RULE, handlers: { closing: ['record-stop'] } })
+    )
+
+    expect(error.code).toBe('UNSUPPORTED_STOP_HANDLER')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      limit: 'nested-scope-count',
+      handler: 'record-stop'
+    })
+  })
+
+  it('rejects a warning before the stop of a step', () => {
+    const error = catchPresetError({
+      ...PRESET,
+      stopWarningText: 'Finish your action.',
+      scopes: {
+        step: {
+          limitRules: [
+            {
+              limit: 'output-token-count',
+              maximum: 32_000,
+              warningThreshold: 30_000,
+              mode: 'stop',
+              effect: 'truncate-current',
+              handlers: { execution: ['warn-before-stop'] }
+            }
+          ]
+        }
+      }
+    })
+
+    expect(error.code).toBe('UNSUPPORTED_STOP_HANDLER')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'step',
+      limit: 'output-token-count',
+      handler: 'warn-before-stop'
+    })
+  })
+
+  it('rejects a warning before the stop without a warning threshold', () => {
+    const error = catchPresetError({
+      ...withSessionRules({ ...STEP_COUNT_RULE, handlers: { execution: ['warn-before-stop'] } }),
+      stopWarningText: 'Finish your action.'
+    })
+
+    expect(error.code).toBe('WARNING_THRESHOLD_MISSING')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      limit: 'nested-scope-count'
+    })
+  })
+
+  it('rejects a warning threshold without a warning before the stop', () => {
+    const error = catchPresetError(withSessionRules({ ...STEP_COUNT_RULE, warningThreshold: 24 }))
+
+    expect(error.code).toBe('WARNING_HANDLER_MISSING')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      limit: 'nested-scope-count'
+    })
+  })
+
+  it('rejects a warning threshold at the maximum of the limit', () => {
+    const error = catchPresetError({
+      ...withSessionRules({ ...WARNED_STEP_COUNT_RULE, warningThreshold: 30 }),
+      stopWarningText: 'Finish your action.'
+    })
+
+    expect(error.code).toBe('WARNING_THRESHOLD_NOT_BELOW_MAXIMUM')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      limit: 'nested-scope-count'
+    })
+  })
+
+  it('rejects a warning before the stop without its text', () => {
+    const error = catchPresetError(withSessionRules(WARNED_STEP_COUNT_RULE))
+
+    expect(error.code).toBe('STOP_WARNING_TEXT_MISSING')
+    expect(error.details).toEqual({ presetId: 'developer-agent' })
+  })
+})

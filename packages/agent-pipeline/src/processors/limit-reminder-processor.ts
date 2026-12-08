@@ -1,9 +1,9 @@
 import type { InputProcessor } from '@mastra/core/processors'
 
 interface ILimitReminderProcessorOptions {
-  readonly reminderStepNumber: number
-  readonly reminderTokenCount: number
-  readonly reminderElapsedMilliseconds: number
+  readonly reminderStepNumber?: number | undefined
+  readonly reminderTokenCount?: number | undefined
+  readonly reminderElapsedMilliseconds?: number | undefined
   readonly reminder: string
 }
 
@@ -14,6 +14,10 @@ function readStartedAt(state: Record<string, unknown>): number {
   const startedAt = Date.now()
   state.startedAt = startedAt
   return startedAt
+}
+
+function isThresholdReached(value: number, threshold: number | undefined): boolean {
+  return threshold !== undefined && value >= threshold
 }
 
 export function createLimitReminderProcessor({
@@ -31,9 +35,9 @@ export function createLimitReminderProcessor({
       }
       const usedTokenCount = steps.reduce((sum, step) => sum + (step.usage.totalTokens ?? 0), 0)
       const isReminderDue =
-        stepNumber >= reminderStepNumber ||
-        usedTokenCount >= reminderTokenCount ||
-        Date.now() - startedAt >= reminderElapsedMilliseconds
+        isThresholdReached(stepNumber, reminderStepNumber) ||
+        isThresholdReached(usedTokenCount, reminderTokenCount) ||
+        isThresholdReached(Date.now() - startedAt, reminderElapsedMilliseconds)
       if (!isReminderDue) {
         return
       }
