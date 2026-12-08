@@ -13,6 +13,15 @@ const contractFileSchema = z.object({
   path: z.string().min(1)
 })
 
+const tokenCountSchema = z.number().int().nonnegative()
+
+export const sessionUsageSchema = z.object({
+  inputTokens: tokenCountSchema,
+  outputTokens: tokenCountSchema,
+  cachedInputTokens: tokenCountSchema,
+  totalTokens: tokenCountSchema
+})
+
 export const sessionStartedRecordSchema = z.object({
   type: z.literal('session-started'),
   number: z.number().int().positive(),
@@ -30,7 +39,8 @@ export const sessionFinishedRecordSchema = z.object({
   number: z.number().int().positive(),
   finishedAt: z.iso.datetime(),
   status: z.string().min(1),
-  contractFiles: z.array(contractFileSchema)
+  contractFiles: z.array(contractFileSchema),
+  usage: sessionUsageSchema.optional()
 })
 
 export const taskJournalRecordSchema = z.discriminatedUnion('type', [

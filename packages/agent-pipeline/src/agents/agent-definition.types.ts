@@ -18,6 +18,7 @@ export type TAgentLimits = {
   readonly reminderReserveSteps: number
   readonly maxTokenCount: number
   readonly reminderReserveTokenCount: number
+  readonly maxOutputTokenCount: number
   readonly maxDurationMilliseconds: number
   readonly reminderReserveMilliseconds: number
 }

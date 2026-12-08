@@ -12,6 +12,7 @@ import {
   openTaskFolder,
   readTaskJournal,
   startTaskSession,
+  type TSessionUsage,
   type TTaskFolder,
   type TTaskSession
 } from '@/tasks'
@@ -101,6 +102,22 @@ function formatReviewerPrompt(): string {
   ].join('\n')
 }
 
+type TModelUsage = {
+  readonly inputTokens?: number | undefined
+  readonly outputTokens?: number | undefined
+  readonly cachedInputTokens?: number | undefined
+  readonly totalTokens?: number | undefined
+}
+
+function readSessionUsage(usage: TModelUsage): TSessionUsage {
+  return {
+    inputTokens: usage.inputTokens ?? 0,
+    outputTokens: usage.outputTokens ?? 0,
+    cachedInputTokens: usage.cachedInputTokens ?? 0,
+    totalTokens: usage.totalTokens ?? 0
+  }
+}
+
 async function readFileIfPresent(path: string): Promise<string | undefined> {
   try {
     return await readFile(path, 'utf8')
@@ -173,12 +190,18 @@ async function finishWithContractFile(
   session: TTaskSession,
   agentId: string,
   status: string,
-  kind: TContractKind
+  kind: TContractKind,
+  usage: TSessionUsage
 ): Promise<string> {
   const { fileName } = CONTRACT_FILES[kind]
   const text = await readFileIfPresent(join(session.sessionDirectory, fileName))
   if (text === undefined) {
-    await finishTaskSession(taskFolder, { number: session.number, status, contractFiles: [] })
+    await finishTaskSession(taskFolder, {
+      number: session.number,
+      status,
+      contractFiles: [],
+      usage
+    })
     throw new DevelopAndReviewError(
       'CONTRACT_FILE_MISSING',
       `The session ${String(session.number)} of ${agentId} ended without ${fileName}`,
@@ -187,7 +210,12 @@ async function finishWithContractFile(
   }
   const check = checkContractFile(kind, text)
   if (!check.isValid) {
-    await finishTaskSession(taskFolder, { number: session.number, status, contractFiles: [] })
+    await finishTaskSession(taskFolder, {
+      number: session.number,
+      status,
+      contractFiles: [],
+      usage
+    })
     throw new DevelopAndReviewError(
       'CONTRACT_FILE_INVALID',
       `The session ${String(session.number)} of ${agentId} wrote ${fileName} out of its form`,
@@ -205,7 +233,8 @@ async function finishWithContractFile(
   await finishTaskSession(taskFolder, {
     number: session.number,
     status,
-    contractFiles: [{ kind, fileName }]
+    contractFiles: [{ kind, fileName }],
+    usage
   })
   return `${session.sessionPath}/${fileName}`
 }
@@ -261,11 +290,13 @@ export function createDevelopAndReviewSteps({
             ...tracingOptions
           }
         )
+        const developerUsage = readSessionUsage(session.totalUsage)
         if (session.tripwire) {
           await finishTaskSession(taskFolder, {
             number: developerSession.number,
             status: 'stopped',
-            contractFiles: []
+            contractFiles: [],
+            usage: developerUsage
           })
           throw new DevelopAndReviewError('DEVELOPER_SESSION_STOPPED', session.tripwire.reason, {
             specialty,
@@ -278,7 +309,8 @@ export function createDevelopAndReviewSteps({
           await finishTaskSession(taskFolder, {
             number: developerSession.number,
             status: 'aborted',
-            contractFiles: []
+            contractFiles: [],
+            usage: developerUsage
           })
           throw new DevelopAndReviewError(
             'DEVELOPER_SESSION_ABORTED',
@@ -291,7 +323,8 @@ export function createDevelopAndReviewSteps({
           await finishTaskSession(taskFolder, {
             number: developerSession.number,
             status: 'result-missing',
-            contractFiles: []
+            contractFiles: [],
+            usage: developerUsage
           })
           throw new DevelopAndReviewError(
             'DEVELOPER_RESULT_MISSING',
@@ -306,7 +339,8 @@ export function createDevelopAndReviewSteps({
             developerSession,
             developerAgent.id,
             status,
-            'handover'
+            'handover',
+            developerUsage
           )
           continue
         }
@@ -315,7 +349,8 @@ export function createDevelopAndReviewSteps({
           developerSession,
           developerAgent.id,
           status,
-          'report'
+          'report',
+          developerUsage
         )
 
         const reviewerSession = await startSession(reviewerAgent, 'reviewer')
@@ -329,11 +364,13 @@ export function createDevelopAndReviewSteps({
           ),
           ...tracingOptions
         })
+        const reviewerUsage = readSessionUsage(review.totalUsage)
         if (review.tripwire) {
           await finishTaskSession(taskFolder, {
             number: reviewerSession.number,
             status: 'stopped',
-            contractFiles: []
+            contractFiles: [],
+            usage: reviewerUsage
           })
           throw new DevelopAndReviewError('REVIEWER_SESSION_STOPPED', review.tripwire.reason, {
             specialty,
@@ -345,7 +382,8 @@ export function createDevelopAndReviewSteps({
           await finishTaskSession(taskFolder, {
             number: reviewerSession.number,
             status: 'aborted',
-            contractFiles: []
+            contractFiles: [],
+            usage: reviewerUsage
           })
           throw new DevelopAndReviewError(
             'REVIEWER_SESSION_ABORTED',
@@ -358,7 +396,8 @@ export function createDevelopAndReviewSteps({
           await finishTaskSession(taskFolder, {
             number: reviewerSession.number,
             status: 'result-missing',
-            contractFiles: []
+            contractFiles: [],
+            usage: reviewerUsage
           })
           throw new DevelopAndReviewError(
             'REVIEWER_RESULT_MISSING',
@@ -372,7 +411,8 @@ export function createDevelopAndReviewSteps({
           reviewerSession,
           reviewerAgent.id,
           verdict,
-          'review'
+          'review',
+          reviewerUsage
         )
         return {
           taskId,

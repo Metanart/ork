@@ -6,6 +6,7 @@ export type {
   TSessionFinishedRecord,
   TSessionLabels,
   TSessionStartedRecord,
+  TSessionUsage,
   TStartTaskSessionOptions,
   TTaskFolder,
   TTaskFolderErrorCode,

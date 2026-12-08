@@ -444,6 +444,24 @@ describe('createDevelopAndReviewWorkflow', () => {
     ])
   })
 
+  it('records the token usage of every session in the journal', async () => {
+    await runWorkflow()
+
+    const journal = await readJournal()
+    const sessionUsage = {
+      inputTokens: 20,
+      outputTokens: 40,
+      cachedInputTokens: 0,
+      totalTokens: 60
+    }
+    expect(journal).toMatchObject([
+      { type: 'session-started', number: 1 },
+      { type: 'session-finished', number: 1, usage: sessionUsage },
+      { type: 'session-started', number: 2 },
+      { type: 'session-finished', number: 2, usage: sessionUsage }
+    ])
+  })
+
   it('keeps the files of the sessions after the run', async () => {
     await runWorkflow({ developerReplies: [...handoverSession, ...developerSession] })
 
@@ -632,7 +650,8 @@ describe('createDevelopAndReviewWorkflow', () => {
       type: 'session-finished',
       number: 2,
       status: 'stopped',
-      contractFiles: []
+      contractFiles: [],
+      usage: { inputTokens: 10, outputTokens: 20, cachedInputTokens: 0, totalTokens: 30 }
     })
   })
 

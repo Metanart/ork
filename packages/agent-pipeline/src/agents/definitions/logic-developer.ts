@@ -10,6 +10,7 @@ export const logicDeveloperDefinition: TAgentDefinition = {
     reminderReserveSteps: 6,
     maxTokenCount: 600_000,
     reminderReserveTokenCount: 150_000,
+    maxOutputTokenCount: 32_000,
     maxDurationMilliseconds: 30 * 60_000,
     reminderReserveMilliseconds: 6 * 60_000
   },
