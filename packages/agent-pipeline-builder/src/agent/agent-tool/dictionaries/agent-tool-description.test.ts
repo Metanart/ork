@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { TAgentDocumentKind } from '../../agent-document/types/agent-document-kind.types.js'
 
-import { AGENT_PIPELINE_TOOL_DESCRIPTIONS } from './agent-pipeline-tool-description.js'
+import { AGENT_TOOL_DESCRIPTIONS } from './agent-tool-description.js'
 
 const DOCUMENT_PATHS: Readonly<Record<TAgentDocumentKind, string>> = {
   task: '/work/task.md',
@@ -16,16 +16,16 @@ const DOCUMENT_PATHS: Readonly<Record<TAgentDocumentKind, string>> = {
   reference: '/work/reference.md'
 }
 
-describe('AGENT_PIPELINE_TOOL_DESCRIPTIONS', () => {
+describe('AGENT_TOOL_DESCRIPTIONS', () => {
   it('shows the report as an example of a document to finish', () => {
-    expect(
-      AGENT_PIPELINE_TOOL_DESCRIPTIONS['finish-document']({ documentPaths: DOCUMENT_PATHS })
-    ).toMatch(/^Finishes a document you wrote in this session, such as \/work\/report\.md, /)
+    expect(AGENT_TOOL_DESCRIPTIONS['finish-document']({ documentPaths: DOCUMENT_PATHS })).toMatch(
+      /^Finishes a document you wrote in this session, such as \/work\/report\.md, /
+    )
   })
 
   it('names the findings that the verdict needs', () => {
-    expect(
-      AGENT_PIPELINE_TOOL_DESCRIPTIONS['submit-verdict']({ documentPaths: DOCUMENT_PATHS })
-    ).toContain('write /work/findings.md and finish it with finish-document first.')
+    expect(AGENT_TOOL_DESCRIPTIONS['submit-verdict']({ documentPaths: DOCUMENT_PATHS })).toContain(
+      'write /work/findings.md and finish it with finish-document first.'
+    )
   })
 })
