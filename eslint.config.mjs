@@ -14,7 +14,7 @@ import {
   unusedImportsConfig
 } from '@metanart/eslint-config'
 
-const AGENT_PIPELINE_SOURCE = 'packages/agent-pipeline/src'
+const AGENT_PIPELINE_SOURCE = 'packages/agent-pipeline-v1/src'
 
 const AGENT_PIPELINE_DOMAIN_IMPORTS = {
   agents: ['processors', 'rules', 'workspaces', 'contracts', 'config'],

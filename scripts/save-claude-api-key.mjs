@@ -15,7 +15,7 @@ const defaultEnvFilePath = join(
   dirname(fileURLToPath(import.meta.url)),
   '..',
   'packages',
-  'agent-pipeline',
+  'agent-pipeline-v1',
   '.env'
 )
 
