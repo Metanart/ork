@@ -6,6 +6,10 @@ export type TAgentPresetViolation =
       readonly allowedValues: readonly string[]
     }
   | {
+      readonly code: 'value-missing'
+      readonly path: readonly (string | number)[]
+    }
+  | {
       readonly code: 'number-not-whole'
       readonly path: readonly (string | number)[]
       readonly value: number

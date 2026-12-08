@@ -29,28 +29,26 @@ export function buildAgentPresetLimitRule(
     mode: definition.mode,
     thresholdHandlers: (definition.thresholdHandlers ?? []).flatMap((thresholdHandler) =>
       listAgentHandlerPhases(thresholdHandler.handler).map((phase) => ({
-        handler: thresholdHandler.handler,
+        ...thresholdHandler,
         phase,
-        thresholdPercent: thresholdHandler.thresholdPercent,
         thresholdValue: Math.floor((definition.value * thresholdHandler.thresholdPercent) / 100)
       }))
     ),
     intervalHandlers: (definition.intervalHandlers ?? []).flatMap((intervalHandler) =>
       listAgentHandlerPhases(intervalHandler.handler).map((phase) => ({
-        handler: intervalHandler.handler,
+        ...intervalHandler,
         phase,
-        interval: intervalHandler.interval,
         intervalUnit: unit
       }))
     ),
     stopHandlers: (definition.stopHandlers ?? []).flatMap((stopHandler) =>
       listAgentHandlerPhases(stopHandler.handler).map((phase) => ({
-        handler: stopHandler.handler,
+        ...stopHandler,
         phase
       }))
     ),
     afterStopHandlers: (definition.afterStopHandlers ?? []).map((afterStopHandler) => ({
-      handler: afterStopHandler.handler
+      ...afterStopHandler
     }))
   }
 }

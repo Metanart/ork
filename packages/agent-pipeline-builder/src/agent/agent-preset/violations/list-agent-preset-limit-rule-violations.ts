@@ -14,6 +14,7 @@ import type { TAgentPresetQuantity } from '../types/agent-preset-quantity.types.
 import type { TAgentPresetViolation } from '../types/agent-preset-violation.types.js'
 
 import { listAgentPresetChoiceViolations } from './list-agent-preset-choice-violations.js'
+import { listAgentPresetHandlerViolations } from './list-agent-preset-handler-violations.js'
 import { listAgentPresetQuantityViolations } from './list-agent-preset-quantity-violations.js'
 
 export function listAgentPresetLimitRuleViolations(
@@ -112,6 +113,11 @@ export function listAgentPresetLimitRuleViolations(
 
   return [
     ...listAgentPresetChoiceViolations(choices),
-    ...listAgentPresetQuantityViolations(quantities)
+    ...listAgentPresetQuantityViolations(quantities),
+    ...handlerLists.flatMap((handlerList) =>
+      (definition[handlerList.name] ?? []).flatMap((entry, index) =>
+        listAgentPresetHandlerViolations(entry, [...path, handlerList.name, index])
+      )
+    )
   ]
 }
