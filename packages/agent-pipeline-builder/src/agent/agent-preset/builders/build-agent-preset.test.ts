@@ -140,16 +140,85 @@ describe('buildAgentPreset', () => {
       ]
     })
 
-    expect(preset.limitRules).toEqual([
-      {
-        scope: 'session',
-        limit: 'cost',
-        value: 2_000_000,
-        unit: AGENT_LIMIT_UNIT_BY_LIMIT.cost,
-        effect: 'end-after-current',
-        mode: 'stop'
-      }
+    expect(preset.limitRules).toMatchObject([
+      { limit: 'cost', value: 2_000_000, unit: AGENT_LIMIT_UNIT_BY_LIMIT.cost }
     ])
+  })
+
+  it('adds to a stop handler the phase in which it runs', () => {
+    const preset = buildAgentPreset({
+      name: 'backend-developer',
+      role: 'developer',
+      specializations: ['backend'],
+      model: 'anthropic/claude-sonnet-5-5',
+      limitRules: [
+        {
+          scope: 'session',
+          limit: 'token-count',
+          value: 200_000,
+          effect: 'end-after-current',
+          mode: 'stop',
+          stopHandlers: [
+            { handler: 'record-stop' },
+            { handler: 'write-handover' },
+            { handler: 'let-running-action-finish' }
+          ]
+        }
+      ]
+    })
+
+    expect(preset.limitRules[0]?.stopHandlers).toEqual([
+      { handler: 'record-stop', phase: 'closing' },
+      { handler: 'write-handover', phase: 'completion' },
+      { handler: 'let-running-action-finish', phase: 'execution' }
+    ])
+  })
+
+  it('keeps the handlers that run after the stop in their order', () => {
+    const preset = buildAgentPreset({
+      name: 'backend-developer',
+      role: 'developer',
+      specializations: ['backend'],
+      model: 'anthropic/claude-sonnet-5-5',
+      limitRules: [
+        {
+          scope: 'session',
+          limit: 'token-count',
+          value: 200_000,
+          effect: 'end-after-current',
+          mode: 'stop',
+          afterStopHandlers: [
+            { handler: 'start-next-from-handover' },
+            { handler: 'check-consistency' }
+          ]
+        }
+      ]
+    })
+
+    expect(preset.limitRules[0]?.afterStopHandlers).toEqual([
+      { handler: 'start-next-from-handover' },
+      { handler: 'check-consistency' }
+    ])
+  })
+
+  it('gives a limit rule without handlers empty lists of them', () => {
+    const preset = buildAgentPreset({
+      name: 'backend-developer',
+      role: 'developer',
+      specializations: ['backend'],
+      model: 'anthropic/claude-sonnet-5-5',
+      limitRules: [
+        {
+          scope: 'tool',
+          limit: 'duration',
+          value: 120_000,
+          effect: 'interrupt-current',
+          mode: 'stop'
+        }
+      ]
+    })
+
+    expect(preset.limitRules).toMatchObject([{ stopHandlers: [], afterStopHandlers: [] }])
   })
 
   it('gives a preset without limit rules an empty list', () => {
