@@ -10,9 +10,11 @@ import { AGENT_STOP_MODES_BY_EFFECT } from '../../agent-stop/relations/agent-sto
 import { AGENT_STOP_MODES_BY_SCOPE } from '../../agent-stop/relations/agent-stop-mode-by-scope.js'
 import type { TAgentPresetChoice } from '../types/agent-preset-choice.types.js'
 import type { TAgentPresetLimitRuleDefinition } from '../types/agent-preset-limit-rule.types.js'
+import type { TAgentPresetQuantity } from '../types/agent-preset-quantity.types.js'
 import type { TAgentPresetViolation } from '../types/agent-preset-violation.types.js'
 
 import { listAgentPresetChoiceViolations } from './list-agent-preset-choice-violations.js'
+import { listAgentPresetQuantityViolations } from './list-agent-preset-quantity-violations.js'
 
 export function listAgentPresetLimitRuleViolations(
   definition: TAgentPresetLimitRuleDefinition,
@@ -87,6 +89,29 @@ export function listAgentPresetLimitRuleViolations(
       }))
     )
   ]
+  const quantities: readonly TAgentPresetQuantity[] = [
+    {
+      path: [...path, 'value'],
+      value: definition.value,
+      minimum: 1,
+      maximum: Number.MAX_SAFE_INTEGER
+    },
+    ...(definition.thresholdHandlers ?? []).map((thresholdHandler, index) => ({
+      path: [...path, 'thresholdHandlers', index, 'thresholdPercent'],
+      value: thresholdHandler.thresholdPercent,
+      minimum: 1,
+      maximum: 99
+    })),
+    ...(definition.intervalHandlers ?? []).map((intervalHandler, index) => ({
+      path: [...path, 'intervalHandlers', index, 'interval'],
+      value: intervalHandler.interval,
+      minimum: 1,
+      maximum: definition.value - 1
+    }))
+  ]
 
-  return listAgentPresetChoiceViolations(choices)
+  return [
+    ...listAgentPresetChoiceViolations(choices),
+    ...listAgentPresetQuantityViolations(quantities)
+  ]
 }
