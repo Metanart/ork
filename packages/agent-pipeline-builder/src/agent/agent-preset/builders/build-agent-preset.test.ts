@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { AGENT_DOCUMENT_KINDS_BY_ROLE } from '../../agent-document/relations/agent-document-kind-by-role.js'
+import { AGENT_LIMIT_UNIT_BY_LIMIT } from '../../agent-limit/relations/agent-limit-unit-by-limit.js'
 import { AGENT_ROLE_DESCRIPTIONS } from '../../agent-role/dictionaries/agent-role-description.js'
 import { AGENT_SPECIALIZATION_DESCRIPTIONS } from '../../agent-specialization/dictionaries/agent-specialization-description.js'
 
@@ -78,6 +79,88 @@ describe('buildAgentPreset', () => {
     })
 
     expect(preset.settings).toEqual({})
+  })
+
+  it('keeps the limit rules of the definition in their order', () => {
+    const preset = buildAgentPreset({
+      name: 'backend-developer',
+      role: 'developer',
+      specializations: ['backend'],
+      model: 'anthropic/claude-sonnet-5-5',
+      limitRules: [
+        {
+          scope: 'session',
+          limit: 'token-count',
+          value: 200_000,
+          effect: 'end-after-current',
+          mode: 'pause'
+        },
+        {
+          scope: 'tool',
+          limit: 'duration',
+          value: 120_000,
+          effect: 'interrupt-current',
+          mode: 'stop'
+        }
+      ]
+    })
+
+    expect(preset.limitRules).toMatchObject([
+      {
+        scope: 'session',
+        limit: 'token-count',
+        value: 200_000,
+        effect: 'end-after-current',
+        mode: 'pause'
+      },
+      {
+        scope: 'tool',
+        limit: 'duration',
+        value: 120_000,
+        effect: 'interrupt-current',
+        mode: 'stop'
+      }
+    ])
+  })
+
+  it('adds to a limit rule the unit of its limit', () => {
+    const preset = buildAgentPreset({
+      name: 'backend-developer',
+      role: 'developer',
+      specializations: ['backend'],
+      model: 'anthropic/claude-sonnet-5-5',
+      limitRules: [
+        {
+          scope: 'session',
+          limit: 'cost',
+          value: 2_000_000,
+          effect: 'end-after-current',
+          mode: 'stop'
+        }
+      ]
+    })
+
+    expect(preset.limitRules).toEqual([
+      {
+        scope: 'session',
+        limit: 'cost',
+        value: 2_000_000,
+        unit: AGENT_LIMIT_UNIT_BY_LIMIT.cost,
+        effect: 'end-after-current',
+        mode: 'stop'
+      }
+    ])
+  })
+
+  it('gives a preset without limit rules an empty list', () => {
+    const preset = buildAgentPreset({
+      name: 'code-reviewer',
+      role: 'reviewer',
+      specializations: [],
+      model: 'anthropic/claude-opus-5-5'
+    })
+
+    expect(preset.limitRules).toEqual([])
   })
 
   it('lists the document kinds that the role reads and writes', () => {
