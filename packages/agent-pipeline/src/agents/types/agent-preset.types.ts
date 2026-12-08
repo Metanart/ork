@@ -10,11 +10,14 @@ export type TAgentPresetScope = Exclude<TAgentScope, 'task'>
 
 export type TAgentPreset = {
   readonly id: string
+  readonly name: string
+  readonly description: string
   readonly profile: TAgentProfile
   readonly modelPath: TAgentModelPath
   readonly workAccess: TWorkAccess
   readonly toolNames?: readonly TAgentToolName[]
   readonly instructions?: string
+  readonly stopWarningText?: string
   readonly scopes: {
     readonly [GScope in TAgentPresetScope]?: TAgentScopePreset<GScope>
   }

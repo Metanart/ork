@@ -1,36 +1,14 @@
-import { Agent } from '@mastra/core/agent'
-
 import { CONTRACT_FILES } from '@/contracts'
-import { createLimitReminderProcessor, createTokenLimitProcessor } from '@/processors'
-import { withProjectRules } from '@/rules'
-import { resolveSessionWorkspace } from '@/workspaces'
 
-import type { TAgentOptions } from '../agent-definition.types.js'
+import { formatContractInstructions } from '../format-contract-instructions.js'
+import type { TAgentPreset } from '../types/agent-preset.types.js'
 
-import { formatContractInstructions } from './contract-instructions.js'
-
-const HANDOVER_REMINDER = `You are close to the limit of this session. Finish the action you are in the middle of and start nothing new.
+const STOP_WARNING_TEXT = `You are close to the limit of this session. Finish the action you are in the middle of and start nothing new.
 
 - When the task is done, end with the status "done".
 - When the task is not done, write the handover to /session/${CONTRACT_FILES.handover.fileName} in the form your instructions give. Then end with the status "handover". A new session continues the task from that file.`
 
-export function buildDeveloperAgent({
-  id,
-  name,
-  description,
-  model,
-  effort,
-  specialtyInstructions,
-  limits
-}: TAgentOptions): Agent {
-  return new Agent({
-    id,
-    name,
-    description,
-    instructions:
-      withProjectRules(`You are a developer in a pipeline of two agents. You receive a task and do it with the file tools. After you, a reviewer reads your work and may send a review back to you.
-
-${specialtyInstructions}
+const INSTRUCTIONS = `You receive a task and do it with the file tools. After you, a reviewer reads your work and may send a review back to you.
 
 Your workspace:
 
@@ -56,24 +34,58 @@ Limit of the session:
 ${formatContractInstructions([
   { kind: 'report', title: 'The report' },
   { kind: 'handover', title: 'The handover' }
-])}`),
-    model,
-    workspace: resolveSessionWorkspace('read-write'),
-    inputProcessors: [
-      createLimitReminderProcessor({
-        reminderStepNumber: limits.maxSteps - limits.reminderReserveSteps,
-        reminderTokenCount: limits.maxTokenCount - limits.reminderReserveTokenCount,
-        reminderElapsedMilliseconds:
-          limits.maxDurationMilliseconds - limits.reminderReserveMilliseconds,
-        reminder: HANDOVER_REMINDER
-      }),
-      createTokenLimitProcessor({ maxTokenCount: limits.maxTokenCount })
-    ],
-    defaultOptions: () => ({
-      maxSteps: limits.maxSteps,
-      modelSettings: { maxOutputTokens: limits.maxOutputTokenCount },
-      abortSignal: AbortSignal.timeout(limits.maxDurationMilliseconds),
-      providerOptions: { anthropic: { effort, cacheControl: { type: 'ephemeral' } } }
-    })
-  })
+])}`
+
+export const DEVELOPER_AGENT_PRESET: TAgentPreset = {
+  id: 'developer-agent',
+  name: 'Developer',
+  description:
+    'Does a task in the work folder and reports it, or hands it over to the next session.',
+  profile: { role: 'developer' },
+  modelPath: 'anthropic/claude-opus-5-5',
+  workAccess: 'read-write',
+  instructions: INSTRUCTIONS,
+  stopWarningText: STOP_WARNING_TEXT,
+  scopes: {
+    session: {
+      settings: { effort: 'medium', promptCacheLifetimeMinutes: 5 },
+      limitRules: [
+        {
+          limit: 'nested-scope-count',
+          maximum: 30,
+          warningThreshold: 24,
+          mode: 'stop',
+          effect: 'end-after-current',
+          handlers: { execution: ['warn-before-stop'] }
+        },
+        {
+          limit: 'token-count',
+          maximum: 600_000,
+          warningThreshold: 450_000,
+          mode: 'stop',
+          effect: 'end-after-current',
+          handlers: { execution: ['warn-before-stop'] }
+        },
+        {
+          limit: 'duration',
+          maximum: 30 * 60_000,
+          warningThreshold: 24 * 60_000,
+          mode: 'stop',
+          effect: 'interrupt-current',
+          handlers: { execution: ['warn-before-stop'] }
+        }
+      ]
+    },
+    step: {
+      limitRules: [
+        {
+          limit: 'output-token-count',
+          maximum: 32_000,
+          mode: 'stop',
+          effect: 'truncate-current',
+          handlers: {}
+        }
+      ]
+    }
+  }
 }

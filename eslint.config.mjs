@@ -17,16 +17,14 @@ import {
 const AGENT_PIPELINE_SOURCE = 'packages/agent-pipeline/src'
 
 const AGENT_PIPELINE_DOMAIN_IMPORTS = {
-  agents: ['processors', 'rules', 'workspaces', 'contracts', 'config', 'shared'],
-  workflows: ['github', 'tasks', 'rules', 'workspaces', 'contracts', 'shared'],
+  agents: ['processors', 'rules', 'workspaces', 'contracts', 'config'],
   processors: ['contracts'],
   rules: [],
   workspaces: [],
   tasks: [],
   contracts: [],
   github: [],
-  config: [],
-  shared: []
+  config: []
 }
 
 function createPublicApiSelector(domains) {
@@ -58,11 +56,11 @@ const agentPipelineBoundariesConfig = {
       {
         default: 'disallow',
         message:
-          'Import another domain only through its public-api.ts with an alias such as @/shared. Allowed domains: see AGENT_PIPELINE_DOMAIN_IMPORTS in eslint.config.mjs.',
+          'Import another domain only through its public-api.ts with an alias such as @/rules. Allowed domains: see AGENT_PIPELINE_DOMAIN_IMPORTS in eslint.config.mjs.',
         policies: [
           {
             from: { file: { categories: 'app' } },
-            allow: createPublicApiSelector(['workflows', 'agents', 'config', 'github', 'shared'])
+            allow: createPublicApiSelector(['agents', 'config', 'github'])
           },
           ...Object.entries(AGENT_PIPELINE_DOMAIN_IMPORTS).map(([domain, importedDomains]) => ({
             from: { element: { type: domain } },

@@ -34,12 +34,7 @@ function countReminders(prompt: string | undefined): number {
   return (prompt ?? '').split(REMINDER).length - 1
 }
 
-async function runSession({
-  replies,
-  reminderStepNumber = 9,
-  reminderTokenCount = 10_000,
-  reminderElapsedMilliseconds = 3_600_000
-}: ISessionOptions): Promise<ISession> {
+async function runSession({ replies, ...thresholds }: ISessionOptions): Promise<ISession> {
   const prompts: string[] = []
   const agent = new Agent({
     id: 'developer-agent',
@@ -49,9 +44,7 @@ async function runSession({
     tools: { noteTool, waitTool },
     inputProcessors: [
       createLimitReminderProcessor({
-        reminderStepNumber,
-        reminderTokenCount,
-        reminderElapsedMilliseconds,
+        ...thresholds,
         reminder: REMINDER
       })
     ],
@@ -144,5 +137,15 @@ describe('createLimitReminderProcessor', () => {
 
     expect(prompts).toHaveLength(5)
     expect(countReminders(prompts[4])).toBe(1)
+  })
+
+  it('sends no reminder to a session without reminder thresholds', async () => {
+    const waitCall = createWaitToolCall(WAIT_MILLISECONDS)
+    const { prompts } = await runSession({
+      replies: [waitCall, waitCall, noteToolCall, noteToolCall, 'Done.']
+    })
+
+    expect(prompts).toHaveLength(5)
+    expect(prompts.map(countReminders)).toEqual([0, 0, 0, 0, 0])
   })
 })

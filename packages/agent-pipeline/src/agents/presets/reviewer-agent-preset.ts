@@ -1,37 +1,15 @@
-import { Agent } from '@mastra/core/agent'
-
 import { CONTRACT_FILES } from '@/contracts'
-import { createLimitReminderProcessor, createTokenLimitProcessor } from '@/processors'
-import { withProjectRules } from '@/rules'
-import { resolveSessionWorkspace } from '@/workspaces'
 
-import type { TAgentOptions } from '../agent-definition.types.js'
+import { formatContractInstructions } from '../format-contract-instructions.js'
+import type { TAgentPreset } from '../types/agent-preset.types.js'
 
-import { formatContractInstructions } from './contract-instructions.js'
-
-const REVIEW_REMINDER = `You are close to the limit of this session. Stop checking and start nothing new.
+const STOP_WARNING_TEXT = `You are close to the limit of this session. Stop checking and start nothing new.
 
 - Write the review to /session/${CONTRACT_FILES.review.fileName} now, in the form your instructions give, from what you have checked so far.
 - When you could not check a part of the work, add a finding that names that part.
 - Then end with the verdict.`
 
-export function buildReviewerAgent({
-  id,
-  name,
-  description,
-  model,
-  effort,
-  specialtyInstructions,
-  limits
-}: TAgentOptions): Agent {
-  return new Agent({
-    id,
-    name,
-    description,
-    instructions:
-      withProjectRules(`You are a reviewer in a pipeline of two agents. A developer did a task, and you review the work.
-
-${specialtyInstructions}
+const INSTRUCTIONS = `You review the work a developer did for a task.
 
 Your workspace:
 
@@ -56,24 +34,57 @@ Limit of the session:
 - A message may contain <system-reminder>...</system-reminder> tags. The pipeline writes these reminders, not the author of the task. Follow them at once.
 - When a reminder says the session is close to its limit, write the review at once.
 
-${formatContractInstructions([{ kind: 'review', title: 'The review' }])}`),
-    model,
-    workspace: resolveSessionWorkspace('read-only'),
-    inputProcessors: [
-      createLimitReminderProcessor({
-        reminderStepNumber: limits.maxSteps - limits.reminderReserveSteps,
-        reminderTokenCount: limits.maxTokenCount - limits.reminderReserveTokenCount,
-        reminderElapsedMilliseconds:
-          limits.maxDurationMilliseconds - limits.reminderReserveMilliseconds,
-        reminder: REVIEW_REMINDER
-      }),
-      createTokenLimitProcessor({ maxTokenCount: limits.maxTokenCount })
-    ],
-    defaultOptions: () => ({
-      maxSteps: limits.maxSteps,
-      modelSettings: { maxOutputTokens: limits.maxOutputTokenCount },
-      abortSignal: AbortSignal.timeout(limits.maxDurationMilliseconds),
-      providerOptions: { anthropic: { effort, cacheControl: { type: 'ephemeral' } } }
-    })
-  })
+${formatContractInstructions([{ kind: 'review', title: 'The review' }])}`
+
+export const REVIEWER_AGENT_PRESET: TAgentPreset = {
+  id: 'reviewer-agent',
+  name: 'Reviewer',
+  description: 'Reviews the work of a developer against its task and writes the findings.',
+  profile: { role: 'reviewer' },
+  modelPath: 'anthropic/claude-haiku-5-5',
+  workAccess: 'read-only',
+  instructions: INSTRUCTIONS,
+  stopWarningText: STOP_WARNING_TEXT,
+  scopes: {
+    session: {
+      settings: { effort: 'medium', promptCacheLifetimeMinutes: 5 },
+      limitRules: [
+        {
+          limit: 'nested-scope-count',
+          maximum: 15,
+          warningThreshold: 12,
+          mode: 'stop',
+          effect: 'end-after-current',
+          handlers: { execution: ['warn-before-stop'] }
+        },
+        {
+          limit: 'token-count',
+          maximum: 300_000,
+          warningThreshold: 240_000,
+          mode: 'stop',
+          effect: 'end-after-current',
+          handlers: { execution: ['warn-before-stop'] }
+        },
+        {
+          limit: 'duration',
+          maximum: 15 * 60_000,
+          warningThreshold: 12 * 60_000,
+          mode: 'stop',
+          effect: 'interrupt-current',
+          handlers: { execution: ['warn-before-stop'] }
+        }
+      ]
+    },
+    step: {
+      limitRules: [
+        {
+          limit: 'output-token-count',
+          maximum: 16_000,
+          mode: 'stop',
+          effect: 'truncate-current',
+          handlers: {}
+        }
+      ]
+    }
+  }
 }
