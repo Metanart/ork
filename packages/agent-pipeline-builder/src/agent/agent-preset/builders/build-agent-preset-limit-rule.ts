@@ -13,9 +13,6 @@ export function buildAgentPresetLimitRule(
 ): TAgentPresetLimitRule {
   const handlersByPhase: Readonly<Record<TAgentScopePhase, readonly TAgentHandler[]>> =
     AGENT_HANDLERS_BY_PHASE
-  const stopHandlers: readonly { readonly handler: TAgentHandler }[] = definition.stopHandlers ?? []
-  const afterStopHandlers: readonly { readonly handler: TAgentHandler }[] =
-    definition.afterStopHandlers ?? []
 
   return {
     scope: definition.scope,
@@ -24,12 +21,12 @@ export function buildAgentPresetLimitRule(
     unit: AGENT_LIMIT_UNIT_BY_LIMIT[definition.limit],
     effect: definition.effect,
     mode: definition.mode,
-    stopHandlers: stopHandlers.flatMap((stopHandler) =>
+    stopHandlers: (definition.stopHandlers ?? []).flatMap((stopHandler) =>
       AGENT_SCOPE_PHASES.filter((phase) =>
         handlersByPhase[phase].includes(stopHandler.handler)
       ).map((phase) => ({ handler: stopHandler.handler, phase }))
     ),
-    afterStopHandlers: afterStopHandlers.map((afterStopHandler) => ({
+    afterStopHandlers: (definition.afterStopHandlers ?? []).map((afterStopHandler) => ({
       handler: afterStopHandler.handler
     }))
   }

@@ -1,11 +1,26 @@
 import { describe, expect, it } from 'vitest'
 
 import { AGENT_DOCUMENT_KINDS_BY_ROLE } from '../../agent-document/relations/agent-document-kind-by-role.js'
+import { AGENT_LIMITS_BY_SCOPE } from '../../agent-limit/relations/agent-limit-by-scope.js'
 import { AGENT_LIMIT_UNIT_BY_LIMIT } from '../../agent-limit/relations/agent-limit-unit-by-limit.js'
 import { AGENT_ROLE_DESCRIPTIONS } from '../../agent-role/dictionaries/agent-role-description.js'
 import { AGENT_SPECIALIZATION_DESCRIPTIONS } from '../../agent-specialization/dictionaries/agent-specialization-description.js'
+import { AgentPresetDefinitionError } from '../errors/agent-preset-definition-error.js'
+import type { TAgentPresetDefinition } from '../types/agent-preset.types.js'
 
 import { buildAgentPreset } from './build-agent-preset.js'
+
+function createDefinitionWithLimitRules(
+  limitRules: NonNullable<TAgentPresetDefinition['limitRules']>
+): TAgentPresetDefinition {
+  return {
+    name: 'backend-developer',
+    role: 'developer',
+    specializations: ['backend'],
+    model: 'anthropic/claude-sonnet-5-5',
+    limitRules
+  }
+}
 
 describe('buildAgentPreset', () => {
   it('keeps the name, the role and the model of the definition', () => {
@@ -253,5 +268,364 @@ describe('buildAgentPreset', () => {
 
     expect(preset.documentKinds.reads).not.toBe(AGENT_DOCUMENT_KINDS_BY_ROLE.manager.reads)
     expect(preset.documentKinds.writes).not.toBe(AGENT_DOCUMENT_KINDS_BY_ROLE.manager.writes)
+  })
+
+  it('builds a limit rule that every relation allows', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'step',
+        limit: 'output-token-count',
+        value: 8_000,
+        effect: 'truncate-current',
+        mode: 'stop'
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.limitRules).toMatchObject([{ scope: 'step', effect: 'truncate-current' }])
+  })
+
+  it('rejects a limit that the scope of the rule does not have', () => {
+    const definition = createDefinitionWithLimitRules([
+      { scope: 'tool', limit: 'cost', value: 1_000, effect: 'interrupt-current', mode: 'stop' }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'limit'],
+            value: 'cost',
+            allowedValues: AGENT_LIMITS_BY_SCOPE.tool
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects an effect that the scope of the rule does not allow', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'duration',
+        value: 600_000,
+        effect: 'truncate-current',
+        mode: 'stop'
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'effect'],
+            value: 'truncate-current',
+            allowedValues: ['interrupt-current', 'end-after-current']
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects an effect that the limit of the rule does not allow', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'nested-scope-count',
+        value: 40,
+        effect: 'interrupt-current',
+        mode: 'stop'
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'effect'],
+            value: 'interrupt-current',
+            allowedValues: ['end-after-current']
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects every effect of a rule on the retry count', () => {
+    const definition = createDefinitionWithLimitRules([
+      { scope: 'tool', limit: 'retry-count', value: 3, effect: 'interrupt-current', mode: 'stop' }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'effect'],
+            value: 'interrupt-current',
+            allowedValues: []
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects an effect that is listed as an exception for the scope and the limit', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'step',
+        limit: 'token-count',
+        value: 50_000,
+        effect: 'end-after-current',
+        mode: 'stop'
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'effect'],
+            value: 'end-after-current',
+            allowedValues: ['interrupt-current', 'truncate-current']
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a mode that the scope of the rule does not allow', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'tool',
+        limit: 'duration',
+        value: 120_000,
+        effect: 'interrupt-current',
+        mode: 'pause'
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'mode'],
+            value: 'pause',
+            allowedValues: ['stop']
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a mode that the effect of the rule does not allow', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'duration',
+        value: 600_000,
+        effect: 'interrupt-current',
+        mode: 'pause'
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'mode'],
+            value: 'pause',
+            allowedValues: ['stop']
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a stop handler that does not run at a stop', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'token-count',
+        value: 200_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        stopHandlers: [{ handler: 'record-stop' }, { handler: 'warn-before-stop' }]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'stopHandlers', 1, 'handler'],
+            value: 'warn-before-stop',
+            allowedValues: [
+              'let-running-action-finish',
+              'drop-incomplete-action',
+              'record-stop',
+              'write-handover',
+              'check-consistency',
+              'keep-partial-result',
+              'discard-result'
+            ]
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a stop handler that the scope of the rule does not have', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'tool',
+        limit: 'duration',
+        value: 120_000,
+        effect: 'interrupt-current',
+        mode: 'stop',
+        stopHandlers: [{ handler: 'write-handover' }]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'stopHandlers', 0, 'handler'],
+            value: 'write-handover',
+            allowedValues: [
+              'let-running-action-finish',
+              'record-stop',
+              'check-consistency',
+              'keep-partial-result',
+              'discard-result'
+            ]
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a handler after the stop that the mode of the rule does not allow', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'token-count',
+        value: 200_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        afterStopHandlers: [{ handler: 'resume-current' }]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'afterStopHandlers', 0, 'handler'],
+            value: 'resume-current',
+            allowedValues: [
+              'reconstruct-handover',
+              'check-consistency',
+              'roll-back-to-checkpoint',
+              'compensate-actions',
+              'start-next-from-handover',
+              'retry',
+              'escalate'
+            ]
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a handler after the stop that the scope of the rule does not have', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'step',
+        limit: 'duration',
+        value: 300_000,
+        effect: 'interrupt-current',
+        mode: 'stop',
+        afterStopHandlers: [{ handler: 'start-next-from-handover' }]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'afterStopHandlers', 0, 'handler'],
+            value: 'start-next-from-handover',
+            allowedValues: [
+              'check-consistency',
+              'roll-back-to-checkpoint',
+              'compensate-actions',
+              'retry',
+              'escalate'
+            ]
+          }
+        ]
+      })
+    )
+  })
+
+  it('reports every violation of every limit rule in the order of the definition', () => {
+    const definition = createDefinitionWithLimitRules([
+      { scope: 'tool', limit: 'cost', value: 1_000, effect: 'end-after-current', mode: 'pause' },
+      {
+        scope: 'session',
+        limit: 'input-token-count',
+        value: 150_000,
+        effect: 'interrupt-current',
+        mode: 'stop'
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          expect.objectContaining({ path: ['limitRules', 0, 'limit'], value: 'cost' }),
+          expect.objectContaining({
+            path: ['limitRules', 0, 'effect'],
+            value: 'end-after-current'
+          }),
+          expect.objectContaining({ path: ['limitRules', 0, 'mode'], value: 'pause' }),
+          expect.objectContaining({ path: ['limitRules', 1, 'effect'], value: 'interrupt-current' })
+        ]
+      })
+    )
+  })
+
+  it('throws the definition error of the package', () => {
+    const definition = createDefinitionWithLimitRules([
+      { scope: 'tool', limit: 'cost', value: 1_000, effect: 'interrupt-current', mode: 'stop' }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(AgentPresetDefinitionError)
+  })
+
+  it('names the preset and the kind of the failure in the error', () => {
+    const definition = createDefinitionWithLimitRules([
+      { scope: 'tool', limit: 'cost', value: 1_000, effect: 'interrupt-current', mode: 'stop' }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        code: 'invalid-agent-preset-definition',
+        presetName: 'backend-developer'
+      })
+    )
   })
 })
