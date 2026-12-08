@@ -8,6 +8,11 @@ export type {
   TAgentHandlerTrigger
 } from './agent/agent-handler/types/agent-handler.types.js'
 export type { TAgentLimit, TAgentLimitUnit } from './agent/agent-limit/types/agent-limit.types.js'
+export { buildAgentPreset } from './agent/agent-preset/builders/build-agent-preset.js'
+export type {
+  TAgentPreset,
+  TAgentPresetDefinition
+} from './agent/agent-preset/types/agent-preset.types.js'
 export { AGENT_ROLE_DESCRIPTIONS } from './agent/agent-role/dictionaries/agent-role-description.js'
 export type { TAgentRole } from './agent/agent-role/types/agent-role.types.js'
 export type { TAgentRoleDescriptions } from './agent/agent-role/types/agent-role-description.types.js'
