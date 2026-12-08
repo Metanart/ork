@@ -22,5 +22,14 @@ export const AGENT_HANDLERS_BY_TRIGGER = {
     'start-next-from-handover',
     'retry',
     'escalate'
+  ],
+  'after-failure': [
+    'reconstruct-handover',
+    'check-consistency',
+    'roll-back-to-checkpoint',
+    'compensate-actions',
+    'start-next-from-handover',
+    'retry',
+    'escalate'
   ]
 } as const satisfies Readonly<Record<TAgentHandlerTrigger, readonly TAgentHandler[]>>

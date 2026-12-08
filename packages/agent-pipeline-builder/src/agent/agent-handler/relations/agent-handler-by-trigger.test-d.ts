@@ -32,6 +32,12 @@ describe('TAgentHandlerByTrigger', () => {
     >()
   })
 
+  it('runs after a failure the handlers of the mode that ends the scope', () => {
+    expectTypeOf<TAgentHandlerByTrigger['after-failure']>().toEqualTypeOf<
+      TAgentHandlerByMode['stop']
+    >()
+  })
+
   it('gives every handler a trigger', () => {
     expectTypeOf<TAgentHandlerByTrigger[TAgentHandlerTrigger]>().toEqualTypeOf<TAgentHandler>()
   })

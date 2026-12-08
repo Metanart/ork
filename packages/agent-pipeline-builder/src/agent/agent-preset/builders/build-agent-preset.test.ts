@@ -23,6 +23,18 @@ function createDefinitionWithLimitRules(
   }
 }
 
+function createDefinitionWithFailureRules(
+  failureRules: NonNullable<TAgentPresetDefinition['failureRules']>
+): TAgentPresetDefinition {
+  return {
+    name: 'backend-developer',
+    role: 'developer',
+    specializations: ['backend'],
+    model: 'anthropic/claude-sonnet-5-5',
+    failureRules
+  }
+}
+
 describe('buildAgentPreset', () => {
   it('keeps the name, the role and the model of the definition', () => {
     const preset = buildAgentPreset({
@@ -425,6 +437,52 @@ describe('buildAgentPreset', () => {
     })
 
     expect(preset.limitRules).toEqual([])
+  })
+
+  it('keeps the failure rules of the definition in their order', () => {
+    const definition = createDefinitionWithFailureRules([
+      {
+        scope: 'tool',
+        afterFailureHandlers: [{ handler: 'retry', maximumRetryCount: 3 }, { handler: 'escalate' }]
+      },
+      {
+        scope: 'session',
+        afterFailureHandlers: [{ handler: 'reconstruct-handover' }, { handler: 'escalate' }]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.failureRules).toEqual([
+      {
+        scope: 'tool',
+        afterFailureHandlers: [{ handler: 'retry', maximumRetryCount: 3 }, { handler: 'escalate' }]
+      },
+      {
+        scope: 'session',
+        afterFailureHandlers: [{ handler: 'reconstruct-handover' }, { handler: 'escalate' }]
+      }
+    ])
+  })
+
+  it('gives a preset without failure rules an empty list', () => {
+    const preset = buildAgentPreset({
+      name: 'code-reviewer',
+      role: 'reviewer',
+      specializations: [],
+      model: 'anthropic/claude-opus-5-5'
+    })
+
+    expect(preset.failureRules).toEqual([])
+  })
+
+  it('gives the preset its own lists of handlers after a failure', () => {
+    const afterFailureHandlers = [{ handler: 'escalate' }] as const
+    const definition = createDefinitionWithFailureRules([{ scope: 'step', afterFailureHandlers }])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.failureRules[0]?.afterFailureHandlers).not.toBe(afterFailureHandlers)
   })
 
   it('lists the document kinds that the role reads and writes', () => {
@@ -1232,6 +1290,123 @@ describe('buildAgentPreset', () => {
         violations: [
           expect.objectContaining({ path: ['specializations', 0], value: 'backend' }),
           expect.objectContaining({ path: ['limitRules', 0, 'limit'], value: 'cost' })
+        ]
+      })
+    )
+  })
+
+  it('rejects a handler after a failure that does not run after a failure', () => {
+    const definition = createDefinitionWithFailureRules([
+      {
+        scope: 'session',
+        afterFailureHandlers: [{ handler: 'escalate' }, { handler: 'resume-current' }]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['failureRules', 0, 'afterFailureHandlers', 1, 'handler'],
+            value: 'resume-current',
+            allowedValues: [
+              'reconstruct-handover',
+              'check-consistency',
+              'roll-back-to-checkpoint',
+              'compensate-actions',
+              'start-next-from-handover',
+              'retry',
+              'escalate'
+            ]
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a handler after a failure that the scope of the rule does not have', () => {
+    const definition = createDefinitionWithFailureRules([
+      { scope: 'tool', afterFailureHandlers: [{ handler: 'reconstruct-handover' }] }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['failureRules', 0, 'afterFailureHandlers', 0, 'handler'],
+            value: 'reconstruct-handover',
+            allowedValues: [
+              'check-consistency',
+              'roll-back-to-checkpoint',
+              'compensate-actions',
+              'retry',
+              'escalate'
+            ]
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a retry after a failure without its maximum retry count', () => {
+    const definition = createDefinitionWithFailureRules([
+      { scope: 'tool', afterFailureHandlers: [{ handler: 'retry' }] }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-missing',
+            path: ['failureRules', 0, 'afterFailureHandlers', 0, 'maximumRetryCount']
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a second failure rule on the same scope', () => {
+    const definition = createDefinitionWithFailureRules([
+      { scope: 'tool', afterFailureHandlers: [{ handler: 'escalate' }] },
+      { scope: 'tool', afterFailureHandlers: [{ handler: 'check-consistency' }] }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['failureRules', 1, 'scope'],
+            value: 'tool',
+            allowedValues: ['session', 'step']
+          }
+        ]
+      })
+    )
+  })
+
+  it('reports the violations of the limit rules and of the failure rules in one error', () => {
+    const definition: TAgentPresetDefinition = {
+      name: 'backend-developer',
+      role: 'developer',
+      specializations: ['backend'],
+      model: 'anthropic/claude-sonnet-5-5',
+      limitRules: [
+        { scope: 'tool', limit: 'cost', value: 1_000, effect: 'interrupt-current', mode: 'stop' }
+      ],
+      failureRules: [{ scope: 'step', afterFailureHandlers: [{ handler: 'resume-current' }] }]
+    }
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          expect.objectContaining({ path: ['limitRules', 0, 'limit'], value: 'cost' }),
+          expect.objectContaining({
+            path: ['failureRules', 0, 'afterFailureHandlers', 0, 'handler'],
+            value: 'resume-current'
+          })
         ]
       })
     )

@@ -5,6 +5,7 @@ import { AgentPresetDefinitionError } from '../errors/agent-preset-definition-er
 import type { TAgentPreset, TAgentPresetDefinition } from '../types/agent-preset.types.js'
 import { listAgentPresetViolations } from '../violations/list-agent-preset-violations.js'
 
+import { buildAgentPresetFailureRule } from './build-agent-preset-failure-rule.js'
 import { buildAgentPresetLimitRule } from './build-agent-preset-limit-rule.js'
 
 export function buildAgentPreset(definition: TAgentPresetDefinition): TAgentPreset {
@@ -26,6 +27,9 @@ export function buildAgentPreset(definition: TAgentPresetDefinition): TAgentPres
     settings: definition.settings ?? {},
     limitRules: (definition.limitRules ?? []).map((limitRule) =>
       buildAgentPresetLimitRule(limitRule)
+    ),
+    failureRules: (definition.failureRules ?? []).map((failureRule) =>
+      buildAgentPresetFailureRule(failureRule)
     ),
     documentKinds: {
       reads: [...documentKinds.reads],
