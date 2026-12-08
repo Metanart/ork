@@ -45,3 +45,11 @@ export type TAgentHandlerTrigger =
   | 'after-stop'
   /** The scope has ended with an error. */
   | 'after-failure'
+
+export type TAgentHandlerRunCondition =
+  /** Runs every time its trigger comes. */
+  | 'always'
+  /** Runs every time its trigger comes, while the retry has repeats left. */
+  | 'retries-remain'
+  /** Runs only once the retry before it in the list has no repeats left. */
+  | 'retries-exhausted'

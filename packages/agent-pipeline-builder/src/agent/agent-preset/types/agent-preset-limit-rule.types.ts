@@ -3,7 +3,10 @@ import type { TAgentScopePhase } from '../../agent-scope/types/agent-scope.types
 import type { TAgentStopMode } from '../../agent-stop/types/agent-stop.types.js'
 import type { TAgentStopEffect } from '../../agent-stop/types/agent-stop-effect.types.js'
 
-import type { TAgentPresetHandler } from './agent-preset-handler.types.js'
+import type {
+  TAgentPresetHandler,
+  TAgentPresetOrderedHandler
+} from './agent-preset-handler.types.js'
 import type { TAgentPresetScope } from './agent-preset-scope.types.js'
 
 export type TAgentPresetLimitRuleDefinition = {
@@ -42,5 +45,5 @@ export type TAgentPresetLimitRule = {
   readonly stopHandlers: readonly (TAgentPresetHandler & {
     readonly phase: TAgentScopePhase
   })[]
-  readonly afterStopHandlers: readonly TAgentPresetHandler[]
+  readonly afterStopHandlers: readonly TAgentPresetOrderedHandler[]
 }

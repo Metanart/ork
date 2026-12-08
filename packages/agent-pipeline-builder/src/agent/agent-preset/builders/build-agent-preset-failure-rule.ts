@@ -1,12 +1,15 @@
-import type { TAgentPresetFailureRule } from '../types/agent-preset-failure-rule.types.js'
+import type {
+  TAgentPresetFailureRule,
+  TAgentPresetFailureRuleDefinition
+} from '../types/agent-preset-failure-rule.types.js'
+
+import { buildAgentPresetOrderedHandlers } from './build-agent-preset-ordered-handlers.js'
 
 export function buildAgentPresetFailureRule(
-  definition: TAgentPresetFailureRule
+  definition: TAgentPresetFailureRuleDefinition
 ): TAgentPresetFailureRule {
   return {
     scope: definition.scope,
-    afterFailureHandlers: definition.afterFailureHandlers.map((afterFailureHandler) => ({
-      ...afterFailureHandler
-    }))
+    afterFailureHandlers: buildAgentPresetOrderedHandlers(definition.afterFailureHandlers)
   }
 }

@@ -236,7 +236,32 @@ describe('buildAgentPreset', () => {
     const preset = buildAgentPreset(definition)
 
     expect(preset.limitRules[0]?.afterStopHandlers).toEqual([
-      { handler: 'retry', maximumRetryCount: 3 }
+      { handler: 'retry', maximumRetryCount: 3, runCondition: 'retries-remain' }
+    ])
+  })
+
+  it('marks the handlers after the stop with the conditions on which they run', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'token-count',
+        value: 200_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        afterStopHandlers: [
+          { handler: 'check-consistency' },
+          { handler: 'retry', maximumRetryCount: 2 },
+          { handler: 'escalate' }
+        ]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.limitRules[0]?.afterStopHandlers).toEqual([
+      { handler: 'check-consistency', runCondition: 'always' },
+      { handler: 'retry', maximumRetryCount: 2, runCondition: 'retries-remain' },
+      { handler: 'escalate', runCondition: 'retries-exhausted' }
     ])
   })
 
@@ -262,8 +287,8 @@ describe('buildAgentPreset', () => {
     })
 
     expect(preset.limitRules[0]?.afterStopHandlers).toEqual([
-      { handler: 'start-next-from-handover' },
-      { handler: 'check-consistency' }
+      { handler: 'start-next-from-handover', runCondition: 'always' },
+      { handler: 'check-consistency', runCondition: 'always' }
     ])
   })
 
@@ -456,12 +481,39 @@ describe('buildAgentPreset', () => {
     expect(preset.failureRules).toEqual([
       {
         scope: 'tool',
-        afterFailureHandlers: [{ handler: 'retry', maximumRetryCount: 3 }, { handler: 'escalate' }]
+        afterFailureHandlers: [
+          { handler: 'retry', maximumRetryCount: 3, runCondition: 'retries-remain' },
+          { handler: 'escalate', runCondition: 'retries-exhausted' }
+        ]
       },
       {
         scope: 'session',
-        afterFailureHandlers: [{ handler: 'reconstruct-handover' }, { handler: 'escalate' }]
+        afterFailureHandlers: [
+          { handler: 'reconstruct-handover', runCondition: 'always' },
+          { handler: 'escalate', runCondition: 'always' }
+        ]
       }
+    ])
+  })
+
+  it('marks the handlers after a failure with the conditions on which they run', () => {
+    const definition = createDefinitionWithFailureRules([
+      {
+        scope: 'step',
+        afterFailureHandlers: [
+          { handler: 'check-consistency' },
+          { handler: 'retry', maximumRetryCount: 3 },
+          { handler: 'escalate' }
+        ]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.failureRules[0]?.afterFailureHandlers).toEqual([
+      { handler: 'check-consistency', runCondition: 'always' },
+      { handler: 'retry', maximumRetryCount: 3, runCondition: 'retries-remain' },
+      { handler: 'escalate', runCondition: 'retries-exhausted' }
     ])
   })
 
@@ -1361,6 +1413,71 @@ describe('buildAgentPreset', () => {
           {
             code: 'value-missing',
             path: ['failureRules', 0, 'afterFailureHandlers', 0, 'maximumRetryCount']
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a second retry after the stop', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'tool',
+        limit: 'duration',
+        value: 120_000,
+        effect: 'interrupt-current',
+        mode: 'stop',
+        afterStopHandlers: [
+          { handler: 'retry', maximumRetryCount: 3 },
+          { handler: 'escalate' },
+          { handler: 'retry', maximumRetryCount: 1 }
+        ]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'afterStopHandlers', 2, 'handler'],
+            value: 'retry',
+            allowedValues: [
+              'check-consistency',
+              'roll-back-to-checkpoint',
+              'compensate-actions',
+              'escalate'
+            ]
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a second retry after a failure', () => {
+    const definition = createDefinitionWithFailureRules([
+      {
+        scope: 'tool',
+        afterFailureHandlers: [
+          { handler: 'retry', maximumRetryCount: 3 },
+          { handler: 'retry', maximumRetryCount: 1 }
+        ]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['failureRules', 0, 'afterFailureHandlers', 1, 'handler'],
+            value: 'retry',
+            allowedValues: [
+              'check-consistency',
+              'roll-back-to-checkpoint',
+              'compensate-actions',
+              'escalate'
+            ]
           }
         ]
       })
