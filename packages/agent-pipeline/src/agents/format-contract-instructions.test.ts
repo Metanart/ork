@@ -1,29 +1,39 @@
 import { describe, expect, it } from 'vitest'
 
-import { CONTRACT_FILES, formatContractTemplate } from '@/contracts'
+import { formatContractTemplate } from '@/contracts'
 
 import { formatContractInstructions } from './format-contract-instructions.js'
+
+import { AGENT_DOCUMENT_KINDS } from './types/base/agent-document-kind.js'
 
 describe('formatContractInstructions', () => {
   it.each(['report', 'handover'] as const)(
     'gives the template and the size limit of the %s under its title',
     (kind) => {
+      const { form } = AGENT_DOCUMENT_KINDS[kind]
+
       const instructions = formatContractInstructions([
         { kind: 'report', title: 'The report' },
         { kind: 'handover', title: 'The handover' }
       ])
 
-      expect(instructions).toContain(formatContractTemplate(kind))
       expect(instructions).toContain(
-        `at most ${String(CONTRACT_FILES[kind].maxCharacterCount)} characters:\n\n${formatContractTemplate(kind)}`
+        `at most ${String(form.maxCharacterCount)} characters:\n\n${formatContractTemplate(form)}`
       )
     }
   )
 
-  it('leaves out the forms it is not asked for', () => {
-    const instructions = formatContractInstructions([{ kind: 'review', title: 'The review' }])
+  it('gives the form of the findings', () => {
+    const instructions = formatContractInstructions([{ kind: 'findings', title: 'The findings' }])
 
-    expect(instructions).toContain('The review, at most')
-    expect(instructions).not.toContain(formatContractTemplate('report'))
+    expect(instructions).toContain(
+      `The findings, at most 8000 characters:\n\n${formatContractTemplate(AGENT_DOCUMENT_KINDS.findings.form)}`
+    )
+  })
+
+  it('leaves out the forms it is not asked for', () => {
+    const instructions = formatContractInstructions([{ kind: 'findings', title: 'The findings' }])
+
+    expect(instructions).not.toContain(formatContractTemplate(AGENT_DOCUMENT_KINDS.report.form))
   })
 })

@@ -1,14 +1,11 @@
-export type TContractKind = 'report' | 'handover' | 'review'
-
 export type TContractSection = {
   readonly heading: string
   readonly guidance: string
 }
 
-export type TContractFile = {
-  readonly fileName: string
-  readonly maxCharacterCount: number
+export type TContractForm = {
   readonly sections: readonly TContractSection[]
+  readonly maxCharacterCount: number
 }
 
 export type TContractFileCheck = {

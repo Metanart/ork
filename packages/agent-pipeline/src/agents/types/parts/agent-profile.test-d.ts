@@ -28,4 +28,25 @@ describe('TAgentProfile', () => {
   it('accepts a role without specializations alone', () => {
     expectTypeOf({ role: 'manager' } as const).toExtend<TAgentProfile>()
   })
+
+  it('accepts a role that narrows the documents it writes to its own', () => {
+    expectTypeOf({
+      role: 'developer',
+      documents: { writes: ['report'] }
+    } as const).toExtend<TAgentProfile>()
+  })
+
+  it('rejects a document that the role does not write', () => {
+    expectTypeOf({
+      role: 'reviewer',
+      documents: { writes: ['design'] }
+    } as const).not.toExtend<TAgentProfile>()
+  })
+
+  it('rejects a document that the role does not read', () => {
+    expectTypeOf({
+      role: 'reviewer',
+      documents: { reads: ['diagnosis'] }
+    } as const).not.toExtend<TAgentProfile>()
+  })
 })

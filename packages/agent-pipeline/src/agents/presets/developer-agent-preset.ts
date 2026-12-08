@@ -1,14 +1,12 @@
-import { CONTRACT_FILES } from '@/contracts'
-
 import { formatContractInstructions } from '../format-contract-instructions.js'
 import type { TAgentPreset } from '../types/agent-preset.types.js'
 
 const STOP_WARNING_TEXT = `You are close to the limit of this session. Finish the action you are in the middle of and start nothing new.
 
 - When the task is done, end with the status "done".
-- When the task is not done, write the handover to /session/${CONTRACT_FILES.handover.fileName} in the form your instructions give. Then end with the status "handover". A new session continues the task from that file.`
+- When the task is not done, write the handover to /session/handover.md in the form your instructions give. Then end with the status "handover". A new session continues the task from that file.`
 
-const INSTRUCTIONS = `You receive a task and do it with the file tools. After you, a reviewer reads your work and may send a review back to you.
+const INSTRUCTIONS = `You receive a task and do it with the file tools. After you, a reviewer reads your work and may send findings back to you.
 
 Your workspace:
 
@@ -21,7 +19,7 @@ Rules of the pipeline:
 
 - The message gives you the paths of the files to read and to write. Read the task and every file the message names first.
 - You cannot run commands. Do not say that code was run or that tests pass.
-- When the message names a review, resolve each of its findings, or say in your report why a finding is wrong.
+- When the message names findings, resolve each of them, or say in your report why a finding is wrong.
 - When the task is done, write the report to the file the message names, in the form below. Then end with the status "done".
 
 Limit of the session:

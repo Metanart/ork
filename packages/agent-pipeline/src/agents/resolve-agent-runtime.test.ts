@@ -275,6 +275,67 @@ describe('resolveAgentRuntime', () => {
     })
   })
 
+  it('rejects a stop handler that requires a document the role does not write', () => {
+    const error = catchPresetError({
+      ...withSessionRules({
+        ...STEP_COUNT_RULE,
+        handlers: { afterStop: ['start-next-from-handover'] }
+      }),
+      profile: { role: 'reviewer' }
+    })
+
+    expect(error.code).toBe('STOP_HANDLER_DOCUMENT_NOT_WRITTEN')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      limit: 'nested-scope-count',
+      handler: 'start-next-from-handover'
+    })
+  })
+
+  it('rejects a stop handler that requires a document the preset narrows away', () => {
+    const error = catchPresetError({
+      ...withSessionRules({
+        ...STEP_COUNT_RULE,
+        handlers: { afterStop: ['start-next-from-handover'] }
+      }),
+      profile: { role: 'developer', documents: { writes: ['report'] } }
+    })
+
+    expect(error.code).toBe('STOP_HANDLER_DOCUMENT_NOT_WRITTEN')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      limit: 'nested-scope-count',
+      handler: 'start-next-from-handover'
+    })
+  })
+
+  it('accepts the documents of a stop handler that the role writes', () => {
+    const error = catchPresetError(
+      withSessionRules({
+        ...STEP_COUNT_RULE,
+        handlers: { afterStop: ['start-next-from-handover'] }
+      })
+    )
+
+    expect(error.code).toBe('UNSUPPORTED_STOP_HANDLER')
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      scope: 'session',
+      limit: 'nested-scope-count',
+      handler: 'start-next-from-handover'
+    })
+  })
+
+  it('accepts a stop handler when the role writes one of the documents it requires', () => {
+    const error = catchPresetError(
+      withSessionRules({ ...STEP_COUNT_RULE, handlers: { afterStop: ['escalate'] } })
+    )
+
+    expect(error.code).toBe('UNSUPPORTED_STOP_HANDLER')
+  })
+
   it('rejects a warning before the stop of a step', () => {
     const error = catchPresetError({
       ...PRESET,
