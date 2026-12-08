@@ -15,3 +15,10 @@ export type TAgentLimit =
   | 'repeated-scope-count'
   /** Repeats of the scope after it failed. */
   | 'retry-count'
+
+export type TAgentLimitUnit = 'millisecond' | 'token' | 'microdollar' | 'count'
+
+export type TAgentLimitDetails = {
+  readonly unit: TAgentLimitUnit
+  readonly description: string
+}

@@ -1,5 +1,12 @@
-import type { TAgentEffort } from '../agent-definition.types.js'
-import type { TAnthropicModelPath } from '../agent-model.types.js'
+import type { ModelForProvider } from '@mastra/core/llm'
+
+export type TAnthropicModelId = ModelForProvider<'anthropic'>
+
+export type TAnthropicModelPath = `anthropic/${TAnthropicModelId}`
+
+export type TAgentModelPath = TAnthropicModelPath
+
+export type TAgentEffort = 'low' | 'medium' | 'high' | 'xhigh' | 'max'
 
 /** What the model returns of its thinking. Thinking happens and is paid the same in every case. */
 export type TAgentThinkingDisplay =
@@ -55,7 +62,7 @@ export type TAgentSettings = {
   /** How fast the model writes its output. */
   readonly speed?: TAgentSpeed
   /** Models that take over the request, in order, when the model refuses it. */
-  readonly refusalFallbackModels?: readonly TAnthropicModelPath[]
+  readonly refusalFallbackModels?: readonly TAgentModelPath[]
   /** Where the model runs. */
   readonly inferenceGeography?: TAgentInferenceGeography
   /** Strings that end the output of the model when it writes one of them. */
