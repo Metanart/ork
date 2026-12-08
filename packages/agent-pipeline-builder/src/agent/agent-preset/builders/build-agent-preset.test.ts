@@ -234,7 +234,87 @@ describe('buildAgentPreset', () => {
       ]
     })
 
-    expect(preset.limitRules).toMatchObject([{ stopHandlers: [], afterStopHandlers: [] }])
+    expect(preset.limitRules).toMatchObject([
+      { thresholdHandlers: [], stopHandlers: [], afterStopHandlers: [] }
+    ])
+  })
+
+  it('adds to a threshold handler the phase in which it runs', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'token-count',
+        value: 200_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        thresholdHandlers: [{ handler: 'warn-before-stop', thresholdPercent: 80 }]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.limitRules[0]?.thresholdHandlers).toMatchObject([
+      { handler: 'warn-before-stop', phase: 'execution' }
+    ])
+  })
+
+  it('adds to a threshold handler its threshold in the unit of the limit', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'token-count',
+        value: 200_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        thresholdHandlers: [{ handler: 'warn-before-stop', thresholdPercent: 80 }]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.limitRules[0]?.thresholdHandlers).toMatchObject([
+      { thresholdPercent: 80, thresholdValue: 160_000 }
+    ])
+  })
+
+  it('rounds the threshold of a handler down to a whole unit of the limit', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'step',
+        limit: 'nested-scope-count',
+        value: 25,
+        effect: 'skip-next',
+        mode: 'stop',
+        thresholdHandlers: [{ handler: 'warn-before-stop', thresholdPercent: 90 }]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.limitRules[0]?.thresholdHandlers).toMatchObject([{ thresholdValue: 22 }])
+  })
+
+  it('keeps the threshold handlers in their order', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'duration',
+        value: 600_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        thresholdHandlers: [
+          { handler: 'warn-before-stop', thresholdPercent: 90 },
+          { handler: 'warn-before-stop', thresholdPercent: 50 }
+        ]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.limitRules[0]?.thresholdHandlers).toMatchObject([
+      { thresholdPercent: 90, thresholdValue: 540_000 },
+      { thresholdPercent: 50, thresholdValue: 300_000 }
+    ])
   })
 
   it('gives a preset without limit rules an empty list', () => {
@@ -444,6 +524,61 @@ describe('buildAgentPreset', () => {
             path: ['limitRules', 0, 'mode'],
             value: 'pause',
             allowedValues: ['stop']
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a threshold handler that does not run at a threshold', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'token-count',
+        value: 200_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        thresholdHandlers: [
+          { handler: 'warn-before-stop', thresholdPercent: 80 },
+          { handler: 'record-stop', thresholdPercent: 90 }
+        ]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'thresholdHandlers', 1, 'handler'],
+            value: 'record-stop',
+            allowedValues: ['warn-before-stop']
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a threshold handler that the scope of the rule does not have', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'tool',
+        limit: 'duration',
+        value: 120_000,
+        effect: 'interrupt-current',
+        mode: 'stop',
+        thresholdHandlers: [{ handler: 'warn-before-stop', thresholdPercent: 80 }]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'thresholdHandlers', 0, 'handler'],
+            value: 'warn-before-stop',
+            allowedValues: []
           }
         ]
       })
