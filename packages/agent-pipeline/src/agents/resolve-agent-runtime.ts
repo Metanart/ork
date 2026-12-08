@@ -1,4 +1,5 @@
 import { AgentPresetError } from './agent-preset-error.js'
+import { listWrittenDocumentKinds } from './list-written-document-kinds.js'
 import type {
   TAgentAnthropicOptions,
   TAgentCacheTimeToLive,
@@ -12,8 +13,9 @@ import type { TAgentLimit } from './types/base/agent-limit.types.js'
 import type { TAgentSettings } from './types/base/agent-settings.types.js'
 import type { TAgentStopEffect } from './types/base/agent-stop-effect.types.js'
 import type { TAgentStopHandler } from './types/base/agent-stop-handler.types.js'
+import { AGENT_PIPELINE_TOOL_NAMES } from './types/base/agent-tool.js'
+import type { TAgentPipelineToolName, TAgentToolName } from './types/base/agent-tool.types.js'
 import type { TAgentLimitRule } from './types/parts/agent-limit-rule.types.js'
-import { AGENT_DOCUMENT_KINDS_BY_ROLE } from './types/relations/agent-document-kind-by-role.js'
 import { AGENT_DOCUMENT_KINDS_BY_STOP_HANDLER } from './types/relations/agent-document-kind-by-stop-handler.js'
 import { AGENT_SETTING_NAMES_BY_SCOPE } from './types/relations/agent-setting-name-by-scope.js'
 
@@ -82,15 +84,21 @@ const CACHE_TIME_TO_LIVE_BY_MINUTES = {
 
 const WARN_BEFORE_STOP: TAgentStopHandler = 'warn-before-stop'
 
-function checkToolNames(preset: TAgentPreset): void {
-  if (preset.toolNames === undefined) {
-    return
+function isPipelineToolName(toolName: TAgentToolName): toolName is TAgentPipelineToolName {
+  return AGENT_PIPELINE_TOOL_NAMES.some((pipelineToolName) => pipelineToolName === toolName)
+}
+
+function resolvePipelineToolNames(preset: TAgentPreset): readonly TAgentPipelineToolName[] {
+  const toolNames = preset.toolNames ?? []
+  const workspaceToolNames = toolNames.filter((toolName) => !isPipelineToolName(toolName))
+  if (workspaceToolNames.length > 0) {
+    throw new AgentPresetError(
+      'UNSUPPORTED_TOOL_NAMES',
+      `The preset ${preset.id} selects workspace tools, but the runtime gives an agent every tool of its workspace: ${workspaceToolNames.join(', ')}`,
+      { presetId: preset.id, toolNames: workspaceToolNames }
+    )
   }
-  throw new AgentPresetError(
-    'UNSUPPORTED_TOOL_NAMES',
-    `The preset ${preset.id} selects tools, but the runtime gives an agent every tool of its workspace`,
-    { presetId: preset.id }
-  )
+  return toolNames.filter(isPipelineToolName)
 }
 
 function checkExternalStopRules(preset: TAgentPreset): void {
@@ -183,10 +191,6 @@ function findLimitMechanism({ scope, rule }: TScopedLimitRule): TLimitMechanism 
   )
 }
 
-function listWrittenDocumentKinds({ profile }: TAgentPreset): readonly TAgentDocumentKind[] {
-  return profile.documents?.writes ?? AGENT_DOCUMENT_KINDS_BY_ROLE[profile.role].writes
-}
-
 function checkStopHandlerDocuments(
   preset: TAgentPreset,
   limitRules: readonly TScopedLimitRule[]
@@ -257,7 +261,7 @@ function isSameLimit(first: TScopedLimitRule, second: TScopedLimitRule): boolean
 }
 
 export function resolveAgentRuntime(preset: TAgentPreset): TAgentRuntime {
-  checkToolNames(preset)
+  const pipelineToolNames = resolvePipelineToolNames(preset)
   checkExternalStopRules(preset)
   checkSettings(preset)
   const limitRules = listLimitRules(preset)
@@ -294,7 +298,8 @@ export function resolveAgentRuntime(preset: TAgentPreset): TAgentRuntime {
   return {
     ...limitValues,
     ...resolveStopWarning(preset, warningValues),
-    anthropicOptions: resolveAnthropicOptions(preset)
+    anthropicOptions: resolveAnthropicOptions(preset),
+    pipelineToolNames
   }
 }
 

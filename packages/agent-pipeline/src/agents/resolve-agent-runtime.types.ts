@@ -1,4 +1,5 @@
 import type { TAgentEffort } from './types/base/agent-settings.types.js'
+import type { TAgentPipelineToolName } from './types/base/agent-tool.types.js'
 
 export type TAgentCacheTimeToLive = '5m' | '1h'
 
@@ -21,4 +22,5 @@ export type TAgentRuntime = {
   readonly maxOutputTokenCount?: number
   readonly stopWarning?: TAgentStopWarning
   readonly anthropicOptions: TAgentAnthropicOptions
+  readonly pipelineToolNames: readonly TAgentPipelineToolName[]
 }

@@ -154,11 +154,29 @@ describe('resolveAgentRuntime', () => {
     }
   )
 
-  it('rejects a selection of tools', () => {
-    const error = catchPresetError({ ...PRESET, toolNames: ['mastra_workspace_read_file'] })
+  it('rejects a selection of workspace tools', () => {
+    const error = catchPresetError({
+      ...PRESET,
+      toolNames: ['finish-document', 'mastra_workspace_read_file']
+    })
 
     expect(error.code).toBe('UNSUPPORTED_TOOL_NAMES')
-    expect(error.details).toEqual({ presetId: 'developer-agent' })
+    expect(error.details).toEqual({
+      presetId: 'developer-agent',
+      toolNames: ['mastra_workspace_read_file']
+    })
+  })
+
+  it('gives the agent the pipeline tools the preset selects', () => {
+    const runtime = resolveAgentRuntime({ ...PRESET, toolNames: ['finish-document'] })
+
+    expect(runtime.pipelineToolNames).toEqual(['finish-document'])
+  })
+
+  it('gives the agent no pipeline tools when the preset selects none', () => {
+    const runtime = resolveAgentRuntime(PRESET)
+
+    expect(runtime.pipelineToolNames).toEqual([])
   })
 
   it('rejects a session setting that the runtime does not apply', () => {
