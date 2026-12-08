@@ -1,5 +1,7 @@
 import type { ModelForProvider } from '@mastra/core/llm'
 
+import type { TAgentToolName } from './agent-tool.types.js'
+
 export type TAnthropicModelId = ModelForProvider<'anthropic'>
 
 export type TAnthropicModelPath = `anthropic/${TAnthropicModelId}`
@@ -44,7 +46,7 @@ export type TAgentSettings = {
   /** What the model returns of its thinking. */
   readonly thinkingDisplay?: TAgentThinkingDisplay
   /** Tools the model may call in the step. */
-  readonly activeToolNames?: readonly string[]
+  readonly activeToolNames?: readonly TAgentToolName[]
   /** Whether the model may call tools in the step. */
   readonly toolChoice?: TAgentToolChoice
   /** Whether one answer of the model may hold several tool calls. */
