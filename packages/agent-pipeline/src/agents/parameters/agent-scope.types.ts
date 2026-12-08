@@ -1,4 +1,3 @@
-/** The level a limit counts and the aftermath of a limit lands on. */
 export type TAgentScope =
   /** The task as a whole: its workflow runs, its journal and the sessions it may still spend. */
   | 'task'
