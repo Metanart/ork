@@ -42,6 +42,15 @@ describe('agents', () => {
     expect(instructions).toContain(formatContractTemplate(AGENT_DOCUMENT_KINDS.findings.form))
   })
 
+  it.each(['developer-agent', 'reviewer-agent'])(
+    'gives the %s the tool that finishes its documents',
+    async (agentId) => {
+      const tools = await agents[agentId]?.listTools()
+
+      expect(Object.keys(tools ?? {})).toContain('finish-document')
+    }
+  )
+
   it('lets the developer write the work', async () => {
     const workspace = await agents['developer-agent']?.getWorkspace({
       requestContext: session.requestContext

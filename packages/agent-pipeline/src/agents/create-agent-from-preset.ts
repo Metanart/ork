@@ -7,10 +7,13 @@ import { withProjectRules } from '@/rules'
 import { resolveSessionWorkspace } from '@/workspaces'
 
 import { buildAgentInstructions } from './build-agent-instructions.js'
+import { createFinishDocumentTool } from './finish-document-tool.js'
+import { listWrittenDocumentKinds } from './list-written-document-kinds.js'
 import { resolveAgentRuntime } from './resolve-agent-runtime.js'
 import type { TAgentRuntime } from './resolve-agent-runtime.types.js'
 
 import type { TAgentPreset } from './types/agent-preset.types.js'
+import type { TAgentPipelineToolName } from './types/base/agent-tool.types.js'
 
 function createInputProcessors({
   stopWarning,
@@ -29,6 +32,15 @@ function createInputProcessors({
         ]),
     ...(maxTokenCount === undefined ? [] : [createTokenLimitProcessor({ maxTokenCount })])
   ]
+}
+
+function createPipelineTools(preset: TAgentPreset, { pipelineToolNames }: TAgentRuntime) {
+  const toolFactories = {
+    'finish-document': () => createFinishDocumentTool(listWrittenDocumentKinds(preset))
+  } as const satisfies Readonly<Record<TAgentPipelineToolName, () => unknown>>
+  return Object.fromEntries(
+    pipelineToolNames.map((toolName) => [toolName, toolFactories[toolName]()] as const)
+  )
 }
 
 function createDefaultOptions({
@@ -61,6 +73,7 @@ export function createAgentFromPreset(
     instructions: withProjectRules(buildAgentInstructions(preset)),
     model,
     workspace: resolveSessionWorkspace(preset.workAccess),
+    tools: createPipelineTools(preset, runtime),
     inputProcessors: [...createInputProcessors(runtime)],
     defaultOptions: createDefaultOptions(runtime)
   })

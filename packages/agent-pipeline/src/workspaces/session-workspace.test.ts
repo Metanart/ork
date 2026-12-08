@@ -7,6 +7,7 @@ import { RequestContext } from '@mastra/core/request-context'
 
 import { createScriptedModel } from '@/test/fixtures/scripted-model.js'
 
+import { finishSessionDocument } from './session-documents.js'
 import { createSessionRequestContext, resolveSessionWorkspace } from './session-workspace.js'
 import type { TSessionDirectories } from './session-workspace.types.js'
 
@@ -164,5 +165,141 @@ describe('resolveSessionWorkspace', () => {
 
     const content = await readFile(join(directories.sessionDirectory, 'notes.md'), 'utf8')
     expect(content).toBe('Final.')
+  })
+})
+
+const FINISHED_REPORT = 'Final report.'
+
+async function openWorkspaceWithFinishedReport() {
+  await writeFile(join(directories.sessionDirectory, 'report.md'), FINISHED_REPORT)
+  const requestContext = createSessionRequestContext(directories)
+  finishSessionDocument(requestContext, '/session/report.md')
+  const { filesystem } = await resolveSessionWorkspace('read-write')({ requestContext })
+  if (!filesystem) {
+    throw new Error('The session workspace has no filesystem')
+  }
+  return filesystem
+}
+
+async function readReport(): Promise<string> {
+  return readFile(join(directories.sessionDirectory, 'report.md'), 'utf8')
+}
+
+const DOCUMENT_FINISHED = { code: 'DOCUMENT_FINISHED', path: '/session/report.md' }
+
+describe('a finished document of the session', () => {
+  it('refuses to be written', async () => {
+    const filesystem = await openWorkspaceWithFinishedReport()
+
+    await expect(filesystem.writeFile('/session/report.md', 'Changed.')).rejects.toMatchObject(
+      DOCUMENT_FINISHED
+    )
+    await expect(readReport()).resolves.toBe(FINISHED_REPORT)
+  })
+
+  it('refuses to be appended to', async () => {
+    const filesystem = await openWorkspaceWithFinishedReport()
+
+    await expect(filesystem.appendFile('/session/report.md', 'More.')).rejects.toMatchObject(
+      DOCUMENT_FINISHED
+    )
+    await expect(readReport()).resolves.toBe(FINISHED_REPORT)
+  })
+
+  it('refuses to be deleted', async () => {
+    const filesystem = await openWorkspaceWithFinishedReport()
+
+    await expect(filesystem.deleteFile('/session/report.md')).rejects.toMatchObject(
+      DOCUMENT_FINISHED
+    )
+    await expect(readReport()).resolves.toBe(FINISHED_REPORT)
+  })
+
+  it('refuses to be copied over', async () => {
+    const filesystem = await openWorkspaceWithFinishedReport()
+    await filesystem.writeFile('/session/draft.md', 'Draft.')
+
+    await expect(
+      filesystem.copyFile('/session/draft.md', '/session/report.md')
+    ).rejects.toMatchObject(DOCUMENT_FINISHED)
+    await expect(readReport()).resolves.toBe(FINISHED_REPORT)
+  })
+
+  it('refuses to be copied over from another folder of the workspace', async () => {
+    const filesystem = await openWorkspaceWithFinishedReport()
+    await filesystem.writeFile('/work/draft.md', 'Draft.')
+
+    await expect(filesystem.copyFile('/work/draft.md', '/session/report.md')).rejects.toMatchObject(
+      DOCUMENT_FINISHED
+    )
+    await expect(readReport()).resolves.toBe(FINISHED_REPORT)
+  })
+
+  it('refuses to be moved over', async () => {
+    const filesystem = await openWorkspaceWithFinishedReport()
+    await filesystem.writeFile('/session/draft.md', 'Draft.')
+
+    await expect(
+      filesystem.moveFile('/session/draft.md', '/session/report.md')
+    ).rejects.toMatchObject(DOCUMENT_FINISHED)
+    await expect(readReport()).resolves.toBe(FINISHED_REPORT)
+  })
+
+  it('refuses to be moved away', async () => {
+    const filesystem = await openWorkspaceWithFinishedReport()
+
+    await expect(
+      filesystem.moveFile('/session/report.md', '/session/old-report.md')
+    ).rejects.toMatchObject(DOCUMENT_FINISHED)
+    await expect(readReport()).resolves.toBe(FINISHED_REPORT)
+  })
+
+  it('refuses to be removed with the folder of the session', async () => {
+    const filesystem = await openWorkspaceWithFinishedReport()
+
+    await expect(filesystem.rmdir('/session', { recursive: true })).rejects.toMatchObject(
+      DOCUMENT_FINISHED
+    )
+    await expect(readReport()).resolves.toBe(FINISHED_REPORT)
+  })
+
+  it('refuses to be written through a path that leads to it in a roundabout way', async () => {
+    const filesystem = await openWorkspaceWithFinishedReport()
+
+    await expect(
+      filesystem.writeFile('/session/notes/../report.md', 'Changed.')
+    ).rejects.toMatchObject(DOCUMENT_FINISHED)
+    await expect(readReport()).resolves.toBe(FINISHED_REPORT)
+  })
+
+  it('refuses to be written through its path in other letter case where the filesystem ignores case', async ({
+    skip
+  }) => {
+    const filesystem = await openWorkspaceWithFinishedReport()
+    const isCaseIgnored = await filesystem.exists('/session/REPORT.md')
+    skip(!isCaseIgnored, 'The filesystem tells letter case apart')
+
+    await expect(filesystem.writeFile('/session/REPORT.md', 'Changed.')).rejects.toMatchObject(
+      DOCUMENT_FINISHED
+    )
+    await expect(readReport()).resolves.toBe(FINISHED_REPORT)
+  })
+
+  it('leaves the other files of the session writable', async () => {
+    const filesystem = await openWorkspaceWithFinishedReport()
+
+    await filesystem.writeFile('/session/handover.md', 'Next: tests.')
+
+    const content = await readFile(join(directories.sessionDirectory, 'handover.md'), 'utf8')
+    expect(content).toBe('Next: tests.')
+  })
+
+  it('leaves an unfinished document writable', async () => {
+    const filesystem = await openWorkspace('read-write')
+    await filesystem.writeFile('/session/report.md', 'Draft.')
+
+    await filesystem.writeFile('/session/report.md', 'Final.')
+
+    await expect(readReport()).resolves.toBe('Final.')
   })
 })

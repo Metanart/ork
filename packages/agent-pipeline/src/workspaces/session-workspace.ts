@@ -6,15 +6,20 @@ import {
   WORKSPACE_TOOLS
 } from '@mastra/core/workspace'
 
+import { addSessionDocuments, readFinishedDocumentPaths } from './session-documents.js'
+import { SessionFilesystem } from './session-filesystem.js'
 import { sessionDirectoriesSchema } from './session-workspace.schemas.js'
 import type { TSessionDirectories, TWorkAccess } from './session-workspace.types.js'
 import { SessionWorkspaceError } from './session-workspace-error.js'
 
 const SESSION_DIRECTORIES_KEY = 'sessionDirectories'
 
+const SESSION_MOUNT_PATH = '/session'
+
 export function createSessionRequestContext(directories: TSessionDirectories): RequestContext {
   const requestContext = new RequestContext()
   requestContext.set(SESSION_DIRECTORIES_KEY, directories)
+  addSessionDocuments(requestContext)
   return requestContext
 }
 
@@ -47,7 +52,11 @@ export function resolveSessionWorkspace(
       name: 'Session workspace',
       mounts: {
         '/task': new LocalFilesystem({ basePath: taskFileDirectory, readOnly: true }),
-        '/session': new LocalFilesystem({ basePath: sessionDirectory }),
+        [SESSION_MOUNT_PATH]: new SessionFilesystem({
+          basePath: sessionDirectory,
+          mountPath: SESSION_MOUNT_PATH,
+          listFinishedDocumentPaths: () => readFinishedDocumentPaths(requestContext)
+        }),
         '/work': new LocalFilesystem({
           basePath: workDirectory,
           readOnly: workAccess === 'read-only'
