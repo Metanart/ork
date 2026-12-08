@@ -15,6 +15,8 @@ import type {
   TFinishDocumentProblem,
   TFinishDocumentResult
 } from './finish-document-tool.types.js'
+import { formatDocumentPath } from './format-document-path.js'
+import { readDocumentText } from './read-document-text.js'
 
 import { AGENT_DOCUMENT_KINDS } from './types/base/agent-document-kind.js'
 import type {
@@ -37,10 +39,6 @@ type TDocumentCheck = {
   readonly filesystem: WorkspaceFilesystem
 }
 
-function formatDocumentPath(kind: TAgentDocumentKind): string {
-  return `/session/${kind}.md`
-}
-
 function normalizeDocumentPath(path: string): string {
   return posix.normalize(`/${path}`)
 }
@@ -57,11 +55,6 @@ function listFormProblems(form: TContractForm, text: string): readonly TFinishDo
       ? [{ code: 'DOCUMENT_TOO_LONG' as const, characterCount, maxCharacterCount }]
       : [])
   ]
-}
-
-async function readDocumentText(filesystem: WorkspaceFilesystem, path: string): Promise<string> {
-  const content = await filesystem.readFile(path, { encoding: 'utf8' })
-  return typeof content === 'string' ? content : content.toString('utf8')
 }
 
 async function findDocumentProblems({

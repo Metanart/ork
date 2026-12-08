@@ -11,6 +11,7 @@ import { createFinishDocumentTool } from './finish-document-tool.js'
 import { listWrittenDocumentKinds } from './list-written-document-kinds.js'
 import { resolveAgentRuntime } from './resolve-agent-runtime.js'
 import type { TAgentRuntime } from './resolve-agent-runtime.types.js'
+import { createSubmitVerdictTool } from './submit-verdict-tool.js'
 
 import type { TAgentPreset } from './types/agent-preset.types.js'
 import type { TAgentPipelineToolName } from './types/base/agent-tool.types.js'
@@ -36,7 +37,8 @@ function createInputProcessors({
 
 function createPipelineTools(preset: TAgentPreset, { pipelineToolNames }: TAgentRuntime) {
   const toolFactories = {
-    'finish-document': () => createFinishDocumentTool(listWrittenDocumentKinds(preset))
+    'finish-document': () => createFinishDocumentTool(listWrittenDocumentKinds(preset)),
+    'submit-verdict': createSubmitVerdictTool
   } as const satisfies Readonly<Record<TAgentPipelineToolName, () => unknown>>
   return Object.fromEntries(
     pipelineToolNames.map((toolName) => [toolName, toolFactories[toolName]()] as const)

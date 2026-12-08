@@ -51,6 +51,18 @@ describe('agents', () => {
     }
   )
 
+  it('gives the reviewer the tool that submits its verdict', async () => {
+    const tools = await agents['reviewer-agent']?.listTools()
+
+    expect(Object.keys(tools ?? {})).toContain('submit-verdict')
+  })
+
+  it('keeps the tool that submits a verdict from the developer', async () => {
+    const tools = await agents['developer-agent']?.listTools()
+
+    expect(Object.keys(tools ?? {})).toEqual(['finish-document'])
+  })
+
   it('lets the developer write the work', async () => {
     const workspace = await agents['developer-agent']?.getWorkspace({
       requestContext: session.requestContext

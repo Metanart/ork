@@ -1,4 +1,6 @@
 export { finishSessionDocument, readFinishedDocumentPaths } from './session-documents.js'
+export { readSessionVerdict, SESSION_VERDICTS, submitSessionVerdict } from './session-verdict.js'
+export type { TSessionVerdict } from './session-verdict.types.js'
 export { createSessionRequestContext, resolveSessionWorkspace } from './session-workspace.js'
 export type {
   TSessionDirectories,

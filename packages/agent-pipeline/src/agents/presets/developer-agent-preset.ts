@@ -3,8 +3,8 @@ import type { TAgentPreset } from '../types/agent-preset.types.js'
 
 const STOP_WARNING_TEXT = `You are close to the limit of this session. Finish the action you are in the middle of and start nothing new.
 
-- When the task is done, make sure the report is written and finish it with finish-document. Then end with the status "done".
-- When the task is not done, write the handover to /session/handover.md in the form your instructions give and finish it with finish-document. Then end with the status "handover". A new session continues the task from that file.`
+- When the task is done, make sure the report is written and finish it with finish-document. The finished report marks the task as done.
+- When the task is not done, write the handover to /session/handover.md in the form your instructions give and finish it with finish-document. A new session continues the task from that file.`
 
 const INSTRUCTIONS = `You receive a task and do it with the file tools. After you, a reviewer reads your work and may send findings back to you.
 
@@ -20,14 +20,15 @@ Rules of the pipeline:
 - The message gives you the paths of the files to read and to write. Read the task and every file the message names first.
 - You cannot run commands. Do not say that code was run or that tests pass.
 - When the message names findings, resolve each of them, or say in your report why a finding is wrong.
-- When the task is done, write the report to the file the message names, in the form below, and finish it with the tool finish-document. Then end with the status "done".
+- When the task is done, write the report to the file the message names, in the form below, and finish it with the tool finish-document. The finished report marks the task as done.
 - finish-document checks a file against its form and finishes it. A finished file can no longer be changed, so finish a file as your last action on it. When the tool names problems, fix them and call it again.
+- The pipeline reads the result of your session from the files you finished, not from your last message.
 
 Limit of the session:
 
 - You work in sessions. A session has a limit of steps, a limit of tokens and a limit of time. One step is one answer of yours with its tool calls, and every step spends tokens on the whole session so far.
 - A message may contain <system-reminder>...</system-reminder> tags. The pipeline writes these reminders, not the author of the task. Follow them at once.
-- When a reminder says the session is close to its limit and the task is not done, write the handover to the file the message names, in the form below, and finish it with finish-document. Then end with the status "handover".
+- When a reminder says the session is close to its limit and the task is not done, write the handover to the file the message names, in the form below, and finish it with finish-document. A finished handover without a finished report marks the task as handed over to a new session.
 - A new session knows nothing of this one except the files. Write the handover for a reader who starts from zero.
 
 ${formatContractInstructions([

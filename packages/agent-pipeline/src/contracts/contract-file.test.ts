@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { checkContractFile, formatContractTemplate } from './contract-file.js'
+import { checkContractFile, formatContractTemplate, readContractSection } from './contract-file.js'
 import type { TContractForm } from './contract-file.types.js'
 
 const HANDOVER_FORM: TContractForm = {
@@ -114,5 +114,19 @@ describe('checkContractFile', () => {
       isValid: false,
       characterCount: HANDOVER_FORM.maxCharacterCount + 1
     })
+  })
+})
+
+describe('readContractSection', () => {
+  it('reads the text of a section without the space around it', () => {
+    expect(readContractSection(HANDOVER, 'In progress')).toBe('Negative numbers in sum.test.ts.')
+  })
+
+  it('reads the text of the last section up to the end of the file', () => {
+    expect(readContractSection(HANDOVER, 'Open questions')).toBe('None.')
+  })
+
+  it('reads nothing for a section the file lacks', () => {
+    expect(readContractSection(HANDOVER, 'Findings')).toBeUndefined()
   })
 })
