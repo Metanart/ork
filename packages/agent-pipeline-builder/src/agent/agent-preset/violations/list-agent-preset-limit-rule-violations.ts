@@ -15,14 +15,22 @@ import type { TAgentPresetViolation } from '../types/agent-preset-violation.type
 
 import { listAgentPresetChoiceViolations } from './list-agent-preset-choice-violations.js'
 import { listAgentPresetHandlerViolations } from './list-agent-preset-handler-violations.js'
+import { listAgentPresetOrderedHandlerChoices } from './list-agent-preset-ordered-handler-choices.js'
 import { listAgentPresetQuantityViolations } from './list-agent-preset-quantity-violations.js'
+
+const AGENT_PRESET_LIMIT_RULE_HANDLER_LISTS = [
+  'thresholdHandlers',
+  'intervalHandlers',
+  'stopHandlers',
+  'afterStopHandlers'
+] as const
 
 export function listAgentPresetLimitRuleViolations(
   definition: TAgentPresetLimitRuleDefinition,
   path: TAgentPresetViolation['path']
 ): readonly TAgentPresetViolation[] {
   const { scope, limit, effect, mode } = definition
-  const handlerLists = [
+  const triggerHandlerLists = [
     {
       name: 'thresholdHandlers',
       allowedHandlers: filterByFunnel([
@@ -42,13 +50,6 @@ export function listAgentPresetLimitRuleViolations(
       allowedHandlers: filterByFunnel([
         AGENT_HANDLERS_BY_SCOPE[scope],
         AGENT_HANDLERS_BY_TRIGGER.stop
-      ])
-    },
-    {
-      name: 'afterStopHandlers',
-      allowedHandlers: filterByFunnel([
-        AGENT_HANDLERS_BY_SCOPE[scope],
-        AGENT_HANDLERS_BY_MODE[mode]
       ])
     }
   ] as const
@@ -82,12 +83,17 @@ export function listAgentPresetLimitRuleViolations(
         AGENT_STOP_MODES_BY_EFFECT[effect]
       ])
     },
-    ...handlerLists.flatMap((handlerList) =>
+    ...triggerHandlerLists.flatMap((handlerList) =>
       (definition[handlerList.name] ?? []).map((entry, index) => ({
         path: [...path, handlerList.name, index, 'handler'],
         value: entry.handler,
         allowedValues: handlerList.allowedHandlers
       }))
+    ),
+    ...listAgentPresetOrderedHandlerChoices(
+      definition.afterStopHandlers ?? [],
+      [...path, 'afterStopHandlers'],
+      filterByFunnel([AGENT_HANDLERS_BY_SCOPE[scope], AGENT_HANDLERS_BY_MODE[mode]])
     )
   ]
   const quantities: readonly TAgentPresetQuantity[] = [
@@ -114,9 +120,9 @@ export function listAgentPresetLimitRuleViolations(
   return [
     ...listAgentPresetChoiceViolations(choices),
     ...listAgentPresetQuantityViolations(quantities),
-    ...handlerLists.flatMap((handlerList) =>
-      (definition[handlerList.name] ?? []).flatMap((entry, index) =>
-        listAgentPresetHandlerViolations(entry, [...path, handlerList.name, index])
+    ...AGENT_PRESET_LIMIT_RULE_HANDLER_LISTS.flatMap((handlerListName) =>
+      (definition[handlerListName] ?? []).flatMap((entry, index) =>
+        listAgentPresetHandlerViolations(entry, [...path, handlerListName, index])
       )
     )
   ]

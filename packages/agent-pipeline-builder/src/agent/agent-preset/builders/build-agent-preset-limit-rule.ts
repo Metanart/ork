@@ -15,6 +15,8 @@ function listAgentHandlerPhases(handler: TAgentHandler): readonly TAgentScopePha
   return AGENT_SCOPE_PHASES.filter((phase) => handlersByPhase[phase].includes(handler))
 }
 
+import { buildAgentPresetOrderedHandlers } from './build-agent-preset-ordered-handlers.js'
+
 export function buildAgentPresetLimitRule(
   definition: TAgentPresetLimitRuleDefinition
 ): TAgentPresetLimitRule {
@@ -47,8 +49,6 @@ export function buildAgentPresetLimitRule(
         phase
       }))
     ),
-    afterStopHandlers: (definition.afterStopHandlers ?? []).map((afterStopHandler) => ({
-      ...afterStopHandler
-    }))
+    afterStopHandlers: buildAgentPresetOrderedHandlers(definition.afterStopHandlers ?? [])
   }
 }
