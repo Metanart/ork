@@ -60,7 +60,7 @@ importers:
         specifier: workspace:*
         version: link:../tsconfig
 
-  packages/agent-pipeline-v1:
+  packages/agent-pipeline:
     dependencies:
       '@mastra/core':
         specifier: ^1.87.0
