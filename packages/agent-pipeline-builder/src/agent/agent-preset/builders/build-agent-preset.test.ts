@@ -235,7 +235,7 @@ describe('buildAgentPreset', () => {
     })
 
     expect(preset.limitRules).toMatchObject([
-      { thresholdHandlers: [], stopHandlers: [], afterStopHandlers: [] }
+      { thresholdHandlers: [], intervalHandlers: [], stopHandlers: [], afterStopHandlers: [] }
     ])
   })
 
@@ -314,6 +314,67 @@ describe('buildAgentPreset', () => {
     expect(preset.limitRules[0]?.thresholdHandlers).toMatchObject([
       { thresholdPercent: 90, thresholdValue: 540_000 },
       { thresholdPercent: 50, thresholdValue: 300_000 }
+    ])
+  })
+
+  it('adds to an interval handler the phase in which it runs', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'nested-scope-count',
+        value: 40,
+        effect: 'end-after-current',
+        mode: 'stop',
+        intervalHandlers: [{ handler: 'update-checkpoint', interval: 5 }]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.limitRules[0]?.intervalHandlers).toMatchObject([
+      { handler: 'update-checkpoint', phase: 'execution' }
+    ])
+  })
+
+  it('adds to an interval handler the unit of its interval', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'duration',
+        value: 3_600_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        intervalHandlers: [{ handler: 'update-checkpoint', interval: 600_000 }]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.limitRules[0]?.intervalHandlers).toMatchObject([
+      { interval: 600_000, intervalUnit: AGENT_LIMIT_UNIT_BY_LIMIT.duration }
+    ])
+  })
+
+  it('keeps the interval handlers in their order', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'nested-scope-count',
+        value: 40,
+        effect: 'end-after-current',
+        mode: 'stop',
+        intervalHandlers: [
+          { handler: 'update-checkpoint', interval: 10 },
+          { handler: 'update-checkpoint', interval: 5 }
+        ]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.limitRules[0]?.intervalHandlers).toMatchObject([
+      { interval: 10 },
+      { interval: 5 }
     ])
   })
 
@@ -578,6 +639,61 @@ describe('buildAgentPreset', () => {
             code: 'value-not-allowed',
             path: ['limitRules', 0, 'thresholdHandlers', 0, 'handler'],
             value: 'warn-before-stop',
+            allowedValues: []
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects an interval handler that does not run at an interval', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'nested-scope-count',
+        value: 40,
+        effect: 'end-after-current',
+        mode: 'stop',
+        intervalHandlers: [
+          { handler: 'update-checkpoint', interval: 5 },
+          { handler: 'warn-before-stop', interval: 10 }
+        ]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'intervalHandlers', 1, 'handler'],
+            value: 'warn-before-stop',
+            allowedValues: ['update-checkpoint']
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects an interval handler that the scope of the rule does not have', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'step',
+        limit: 'duration',
+        value: 300_000,
+        effect: 'interrupt-current',
+        mode: 'stop',
+        intervalHandlers: [{ handler: 'update-checkpoint', interval: 60_000 }]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'intervalHandlers', 0, 'handler'],
+            value: 'update-checkpoint',
             allowedValues: []
           }
         ]

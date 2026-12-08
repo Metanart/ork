@@ -16,6 +16,10 @@ export type TAgentPresetLimitRuleDefinition = {
     readonly handler: TAgentHandler
     readonly thresholdPercent: number
   }[]
+  readonly intervalHandlers?: readonly {
+    readonly handler: TAgentHandler
+    readonly interval: number
+  }[]
   readonly stopHandlers?: readonly {
     readonly handler: TAgentHandler
   }[]
@@ -36,6 +40,12 @@ export type TAgentPresetLimitRule = {
     readonly phase: TAgentScopePhase
     readonly thresholdPercent: number
     readonly thresholdValue: number
+  }[]
+  readonly intervalHandlers: readonly {
+    readonly handler: TAgentHandler
+    readonly phase: TAgentScopePhase
+    readonly interval: number
+    readonly intervalUnit: TAgentLimitUnit
   }[]
   readonly stopHandlers: readonly {
     readonly handler: TAgentHandler
