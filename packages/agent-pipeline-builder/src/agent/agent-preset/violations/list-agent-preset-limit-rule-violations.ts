@@ -19,14 +19,29 @@ export function listAgentPresetLimitRuleViolations(
   path: TAgentPresetViolation['path']
 ): readonly TAgentPresetViolation[] {
   const { scope, limit, effect, mode } = definition
-  const allowedStopHandlers = filterByFunnel([
-    AGENT_HANDLERS_BY_SCOPE[scope],
-    AGENT_HANDLERS_BY_TRIGGER.stop
-  ])
-  const allowedAfterStopHandlers = filterByFunnel([
-    AGENT_HANDLERS_BY_SCOPE[scope],
-    AGENT_HANDLERS_BY_MODE[mode]
-  ])
+  const handlerLists = [
+    {
+      name: 'thresholdHandlers',
+      allowedHandlers: filterByFunnel([
+        AGENT_HANDLERS_BY_SCOPE[scope],
+        AGENT_HANDLERS_BY_TRIGGER.threshold
+      ])
+    },
+    {
+      name: 'stopHandlers',
+      allowedHandlers: filterByFunnel([
+        AGENT_HANDLERS_BY_SCOPE[scope],
+        AGENT_HANDLERS_BY_TRIGGER.stop
+      ])
+    },
+    {
+      name: 'afterStopHandlers',
+      allowedHandlers: filterByFunnel([
+        AGENT_HANDLERS_BY_SCOPE[scope],
+        AGENT_HANDLERS_BY_MODE[mode]
+      ])
+    }
+  ] as const
   const choices: readonly TAgentPresetChoice[] = [
     {
       path: [...path, 'limit'],
@@ -57,16 +72,13 @@ export function listAgentPresetLimitRuleViolations(
         AGENT_STOP_MODES_BY_EFFECT[effect]
       ])
     },
-    ...(definition.stopHandlers ?? []).map((stopHandler, index) => ({
-      path: [...path, 'stopHandlers', index, 'handler'],
-      value: stopHandler.handler,
-      allowedValues: allowedStopHandlers
-    })),
-    ...(definition.afterStopHandlers ?? []).map((afterStopHandler, index) => ({
-      path: [...path, 'afterStopHandlers', index, 'handler'],
-      value: afterStopHandler.handler,
-      allowedValues: allowedAfterStopHandlers
-    }))
+    ...handlerLists.flatMap((handlerList) =>
+      (definition[handlerList.name] ?? []).map((entry, index) => ({
+        path: [...path, handlerList.name, index, 'handler'],
+        value: entry.handler,
+        allowedValues: handlerList.allowedHandlers
+      }))
+    )
   ]
 
   return listAgentPresetChoiceViolations(choices)

@@ -8,12 +8,16 @@ import type {
   TAgentPresetLimitRuleDefinition
 } from '../types/agent-preset-limit-rule.types.js'
 
-export function buildAgentPresetLimitRule(
-  definition: TAgentPresetLimitRuleDefinition
-): TAgentPresetLimitRule {
+function listAgentHandlerPhases(handler: TAgentHandler): readonly TAgentScopePhase[] {
   const handlersByPhase: Readonly<Record<TAgentScopePhase, readonly TAgentHandler[]>> =
     AGENT_HANDLERS_BY_PHASE
 
+  return AGENT_SCOPE_PHASES.filter((phase) => handlersByPhase[phase].includes(handler))
+}
+
+export function buildAgentPresetLimitRule(
+  definition: TAgentPresetLimitRuleDefinition
+): TAgentPresetLimitRule {
   return {
     scope: definition.scope,
     limit: definition.limit,
@@ -21,10 +25,19 @@ export function buildAgentPresetLimitRule(
     unit: AGENT_LIMIT_UNIT_BY_LIMIT[definition.limit],
     effect: definition.effect,
     mode: definition.mode,
+    thresholdHandlers: (definition.thresholdHandlers ?? []).flatMap((thresholdHandler) =>
+      listAgentHandlerPhases(thresholdHandler.handler).map((phase) => ({
+        handler: thresholdHandler.handler,
+        phase,
+        thresholdPercent: thresholdHandler.thresholdPercent,
+        thresholdValue: Math.floor((definition.value * thresholdHandler.thresholdPercent) / 100)
+      }))
+    ),
     stopHandlers: (definition.stopHandlers ?? []).flatMap((stopHandler) =>
-      AGENT_SCOPE_PHASES.filter((phase) =>
-        handlersByPhase[phase].includes(stopHandler.handler)
-      ).map((phase) => ({ handler: stopHandler.handler, phase }))
+      listAgentHandlerPhases(stopHandler.handler).map((phase) => ({
+        handler: stopHandler.handler,
+        phase
+      }))
     ),
     afterStopHandlers: (definition.afterStopHandlers ?? []).map((afterStopHandler) => ({
       handler: afterStopHandler.handler
