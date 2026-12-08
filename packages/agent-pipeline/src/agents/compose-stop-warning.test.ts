@@ -55,7 +55,7 @@ const SITUATION: TStopWarningSituation = {
 }
 
 const HANDOVER_REQUEST =
-  'Write the handover to /session/handover.md and finish it with finish-document.'
+  'Complete the handover at /session/handover.md and finish it with finish-document.'
 
 function readParagraphs(warning: string | undefined): readonly string[] {
   return (warning ?? '').split('\n\n')
@@ -177,7 +177,7 @@ describe('composeStopWarning', () => {
     })
 
     expect(readParagraphs(warning)[1]).toBe(
-      `At the limit, this session ${AGENT_STOP_MODE_WARNINGS.stop} ${AGENT_AFTER_STOP_HANDLER_WARNINGS.escalate} Write the findings to /session/findings.md and finish it with finish-document.`
+      `At the limit, this session ${AGENT_STOP_MODE_WARNINGS.stop} ${AGENT_AFTER_STOP_HANDLER_WARNINGS.escalate} Complete the findings at /session/findings.md and finish it with finish-document.`
     )
   })
 

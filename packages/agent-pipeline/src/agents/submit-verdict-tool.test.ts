@@ -102,11 +102,36 @@ describe('submit-verdict', () => {
     expect(readSessionVerdict(session.requestContext)).toBe('request-changes')
   })
 
-  it('submits request-changes on findings that hold none', async () => {
+  it('refuses request-changes on findings that hold none with REQUEST_CHANGES_WITHOUT_FINDINGS', async () => {
     const result = await submitVerdictOnFinishedFindings(NO_FINDINGS_TEXT, 'request-changes')
 
+    expect(result).toEqual({
+      status: 'not-submitted',
+      verdict: 'request-changes',
+      problems: [{ code: 'REQUEST_CHANGES_WITHOUT_FINDINGS', path: FINDINGS_PATH }]
+    })
+    expect(readSessionVerdict(session.requestContext)).toBeUndefined()
+  })
+
+  it.each(['None', 'none', 'NONE.', '  None.  '])(
+    'refuses request-changes on findings written as "%s" with REQUEST_CHANGES_WITHOUT_FINDINGS',
+    async (noFindings) => {
+      const result = await submitVerdictOnFinishedFindings(
+        `## Findings\n\n${noFindings}\n`,
+        'request-changes'
+      )
+
+      expect(result).toMatchObject({ problems: [{ code: 'REQUEST_CHANGES_WITHOUT_FINDINGS' }] })
+    }
+  )
+
+  it('submits request-changes on findings that only start with "None"', async () => {
+    const result = await submitVerdictOnFinishedFindings(
+      '## Findings\n\nNone. But sum.ts has no test for negatives.\n',
+      'request-changes'
+    )
+
     expect(result).toEqual({ status: 'submitted', verdict: 'request-changes' })
-    expect(readSessionVerdict(session.requestContext)).toBe('request-changes')
   })
 
   it('refuses a verdict on findings not finished with FINDINGS_NOT_FINISHED', async () => {

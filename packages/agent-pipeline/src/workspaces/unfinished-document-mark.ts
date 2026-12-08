@@ -8,6 +8,14 @@ import { resolveSessionFilePath } from './session-workspace.js'
 const UNFINISHED_DOCUMENT_MARK =
   '> **Unfinished.** Its author was stopped before finishing this document. Its "Not covered" section, if it has one, lists what is missing.'
 
+const UNFINISHED_DOCUMENT_MARK_BLOCK = `${UNFINISHED_DOCUMENT_MARK}\n\n`
+
+export function removeUnfinishedDocumentMark(text: string): string {
+  return text.startsWith(UNFINISHED_DOCUMENT_MARK_BLOCK)
+    ? text.slice(UNFINISHED_DOCUMENT_MARK_BLOCK.length)
+    : text
+}
+
 async function readExistingText(filePath: string): Promise<string | undefined> {
   try {
     return await readFile(filePath, 'utf8')
@@ -31,5 +39,5 @@ export async function markUnfinishedDocument(
   if (text === undefined || text.startsWith(UNFINISHED_DOCUMENT_MARK)) {
     return
   }
-  await writeFile(filePath, `${UNFINISHED_DOCUMENT_MARK}\n\n${text}`)
+  await writeFile(filePath, `${UNFINISHED_DOCUMENT_MARK_BLOCK}${text}`)
 }

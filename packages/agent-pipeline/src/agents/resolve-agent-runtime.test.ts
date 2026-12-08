@@ -238,6 +238,34 @@ describe('resolveAgentRuntime', () => {
     expect(runtime.pipelineToolNames).toEqual(['finish-document'])
   })
 
+  it('rejects a pipeline tool that requires a document the role does not write', () => {
+    const error = catchPresetError({ ...PRESET, toolNames: ['finish-document', 'submit-verdict'] })
+
+    expect(error.code).toBe('PIPELINE_TOOL_DOCUMENT_NOT_WRITTEN')
+    expect(error.details).toEqual({ presetId: 'developer-agent', toolNames: ['submit-verdict'] })
+  })
+
+  it('rejects a pipeline tool that requires a document the preset narrows away', () => {
+    const error = catchPresetError({
+      ...PRESET,
+      profile: { role: 'reviewer', documents: { writes: [] } },
+      toolNames: ['submit-verdict']
+    })
+
+    expect(error.code).toBe('PIPELINE_TOOL_DOCUMENT_NOT_WRITTEN')
+    expect(error.details).toEqual({ presetId: 'developer-agent', toolNames: ['submit-verdict'] })
+  })
+
+  it('gives the agent a pipeline tool whose document the role writes', () => {
+    const runtime = resolveAgentRuntime({
+      ...PRESET,
+      profile: { role: 'reviewer' },
+      toolNames: ['finish-document', 'submit-verdict']
+    })
+
+    expect(runtime.pipelineToolNames).toEqual(['finish-document', 'submit-verdict'])
+  })
+
   it('gives the agent no pipeline tools when the preset selects none', () => {
     const runtime = resolveAgentRuntime(PRESET)
 

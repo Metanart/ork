@@ -9,4 +9,4 @@ export type {
   TWorkAccess
 } from './session-workspace.types.js'
 export { SessionWorkspaceError } from './session-workspace-error.js'
-export { markUnfinishedDocument } from './unfinished-document-mark.js'
+export { markUnfinishedDocument, removeUnfinishedDocumentMark } from './unfinished-document-mark.js'
