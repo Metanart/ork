@@ -47,6 +47,39 @@ describe('buildAgentPreset', () => {
     ])
   })
 
+  it('keeps the settings of the definition', () => {
+    const preset = buildAgentPreset({
+      name: 'backend-developer',
+      role: 'developer',
+      specializations: ['backend'],
+      model: 'anthropic/claude-sonnet-5-5',
+      settings: {
+        effort: 'high',
+        thinkingDisplay: 'summarized',
+        canCallToolsInParallel: true,
+        promptCacheLifetimeMinutes: 60
+      }
+    })
+
+    expect(preset.settings).toEqual({
+      effort: 'high',
+      thinkingDisplay: 'summarized',
+      canCallToolsInParallel: true,
+      promptCacheLifetimeMinutes: 60
+    })
+  })
+
+  it('gives a preset without settings an empty set of settings', () => {
+    const preset = buildAgentPreset({
+      name: 'code-reviewer',
+      role: 'reviewer',
+      specializations: [],
+      model: 'anthropic/claude-opus-5-5'
+    })
+
+    expect(preset.settings).toEqual({})
+  })
+
   it('lists the document kinds that the role reads and writes', () => {
     const preset = buildAgentPreset({
       name: 'system-architect',
