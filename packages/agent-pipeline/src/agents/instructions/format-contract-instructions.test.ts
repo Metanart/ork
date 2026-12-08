@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 
 import { formatContractTemplate } from '@/contracts'
 
-import { formatContractInstructions } from './format-contract-instructions.js'
+import { AGENT_DOCUMENT_KINDS } from '../types/base/agent-document-kind.js'
 
-import { AGENT_DOCUMENT_KINDS } from './types/base/agent-document-kind.js'
+import { formatContractInstructions } from './format-contract-instructions.js'
 
 describe('formatContractInstructions', () => {
   it.each(['report', 'handover'] as const)(

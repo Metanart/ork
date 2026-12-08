@@ -1,4 +1,4 @@
-import { formatContractInstructions } from '../format-contract-instructions.js'
+import { formatContractInstructions } from '../instructions/format-contract-instructions.js'
 import type { TAgentPreset } from '../types/agent-preset.types.js'
 
 const INSTRUCTIONS = `You receive a task and do it with the file tools. After you, a reviewer reads your work and may send findings back to you.

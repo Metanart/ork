@@ -1,4 +1,4 @@
-import { formatContractInstructions } from '../format-contract-instructions.js'
+import { formatContractInstructions } from '../instructions/format-contract-instructions.js'
 import type { TAgentPreset } from '../types/agent-preset.types.js'
 
 const INSTRUCTIONS = `You review the work a developer did for a task.

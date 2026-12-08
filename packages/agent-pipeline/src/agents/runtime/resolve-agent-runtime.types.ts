@@ -1,9 +1,9 @@
-import type { TAgentOngoingHandler } from './types/base/agent-ongoing-handler.types.js'
-import type { TAgentEffort } from './types/base/agent-settings.types.js'
-import type { TAgentStopMode } from './types/base/agent-stop.types.js'
-import type { TAgentStopEffect } from './types/base/agent-stop-effect.types.js'
-import type { TAgentPipelineToolName } from './types/base/agent-tool.types.js'
-import type { TAgentAfterStopHandler } from './types/relations/agent-stop-handler-by-mode.types.js'
+import type { TAgentOngoingHandler } from '../types/base/agent-ongoing-handler.types.js'
+import type { TAgentEffort } from '../types/base/agent-settings.types.js'
+import type { TAgentStopMode } from '../types/base/agent-stop.types.js'
+import type { TAgentStopEffect } from '../types/base/agent-stop-effect.types.js'
+import type { TAgentPipelineToolName } from '../types/base/agent-tool.types.js'
+import type { TAgentAfterStopHandler } from '../types/relations/agent-stop-handler-by-mode.types.js'
 
 export type TAgentCacheTimeToLive = '5m' | '1h'
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildAgentInstructions } from './build-agent-instructions.js'
+import type { TAgentPreset } from '../types/agent-preset.types.js'
+import { AGENT_ROLES } from '../types/base/agent-role.js'
+import { AGENT_SPECIALIZATIONS } from '../types/base/agent-specialization.js'
 
-import type { TAgentPreset } from './types/agent-preset.types.js'
-import { AGENT_ROLES } from './types/base/agent-role.js'
-import { AGENT_SPECIALIZATIONS } from './types/base/agent-specialization.js'
+import { buildAgentInstructions } from './build-agent-instructions.js'
 
 const PRESET: TAgentPreset = {
   id: 'developer-agent',

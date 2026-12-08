@@ -2,10 +2,11 @@ import type { InputProcessor } from '@mastra/core/processors'
 
 import { listExistingSessionFiles, readFinishedDocumentPaths } from '@/workspaces'
 
+import { formatDocumentPath } from '../documents/format-document-path.js'
+import { isStopWarningSent, markStopWarningSent } from '../session/session-stop-warning.js'
+
 import { composeStopWarning } from './compose-stop-warning.js'
 import { estimateStepsLeft } from './estimate-steps-left.js'
-import { formatDocumentPath } from './format-document-path.js'
-import { isStopWarningSent, markStopWarningSent } from './session-stop-warning.js'
 import type { TSessionUsage, TStopWarningProcessorOptions } from './stop-warning.types.js'
 
 const LAST_STEP_NOTICE = 'This is your last step. Finish and close your documents now.'

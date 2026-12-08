@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
+import type { TAgentPreset } from '../types/agent-preset.types.js'
+import type { TAgentLimitRule } from '../types/parts/agent-limit-rule.types.js'
+import type { TAgentOngoingRule } from '../types/parts/agent-ongoing-rule.types.js'
+
 import { AgentPresetError } from './agent-preset-error.js'
 import { resolveAgentRuntime } from './resolve-agent-runtime.js'
-
-import type { TAgentPreset } from './types/agent-preset.types.js'
-import type { TAgentLimitRule } from './types/parts/agent-limit-rule.types.js'
-import type { TAgentOngoingRule } from './types/parts/agent-ongoing-rule.types.js'
 
 const PRESET: TAgentPreset = {
   id: 'developer-agent',

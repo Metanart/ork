@@ -21,7 +21,7 @@ import {
 } from '@/test/fixtures/temporary-session.js'
 import { createWaitToolCall, waitTool } from '@/test/fixtures/wait-tool.js'
 
-import { AgentPresetError } from './agent-preset-error.js'
+import { AgentPresetError } from './runtime/agent-preset-error.js'
 import { createAgentFromPreset } from './create-agent-from-preset.js'
 
 import type { TAgentPreset } from './types/agent-preset.types.js'

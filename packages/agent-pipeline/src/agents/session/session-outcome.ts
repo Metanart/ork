@@ -2,7 +2,8 @@ import type { RequestContext } from '@mastra/core/request-context'
 
 import { readFinishedDocumentPaths, readSessionVerdict } from '@/workspaces'
 
-import { formatDocumentPath } from './format-document-path.js'
+import { formatDocumentPath } from '../documents/format-document-path.js'
+
 import type { TSessionOutcome, TSessionStatus } from './session-outcome.types.js'
 
 const HANDOVER_PATH = formatDocumentPath('handover')

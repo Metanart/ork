@@ -1,8 +1,8 @@
 import { formatContractTemplate } from '@/contracts'
 
-import type { TTitledDocumentKind } from './format-contract-instructions.types.js'
+import { AGENT_DOCUMENT_KINDS } from '../types/base/agent-document-kind.js'
 
-import { AGENT_DOCUMENT_KINDS } from './types/base/agent-document-kind.js'
+import type { TTitledDocumentKind } from './format-contract-instructions.types.js'
 
 export function formatContractInstructions(kinds: readonly TTitledDocumentKind[]): string {
   const forms = kinds.map(({ kind, title }) => {

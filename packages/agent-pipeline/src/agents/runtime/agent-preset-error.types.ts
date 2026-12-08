@@ -1,9 +1,9 @@
-import type { TAgentPresetScope } from './types/agent-preset.types.js'
-import type { TAgentLimit } from './types/base/agent-limit.types.js'
-import type { TAgentOngoingHandler } from './types/base/agent-ongoing-handler.types.js'
-import type { TAgentSettings } from './types/base/agent-settings.types.js'
-import type { TAgentStopHandler } from './types/base/agent-stop-handler.types.js'
-import type { TAgentToolName } from './types/base/agent-tool.types.js'
+import type { TAgentPresetScope } from '../types/agent-preset.types.js'
+import type { TAgentLimit } from '../types/base/agent-limit.types.js'
+import type { TAgentOngoingHandler } from '../types/base/agent-ongoing-handler.types.js'
+import type { TAgentSettings } from '../types/base/agent-settings.types.js'
+import type { TAgentStopHandler } from '../types/base/agent-stop-handler.types.js'
+import type { TAgentToolName } from '../types/base/agent-tool.types.js'
 
 export type TAgentPresetErrorCode =
   | 'UNSUPPORTED_TOOL_NAMES'
