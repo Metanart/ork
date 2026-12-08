@@ -1,9 +1,9 @@
-import type { TAgentHandler } from '../../agent-handler/types/agent-handler.types.js'
 import type { TAgentLimit, TAgentLimitUnit } from '../../agent-limit/types/agent-limit.types.js'
 import type { TAgentScopePhase } from '../../agent-scope/types/agent-scope.types.js'
 import type { TAgentStopMode } from '../../agent-stop/types/agent-stop.types.js'
 import type { TAgentStopEffect } from '../../agent-stop/types/agent-stop-effect.types.js'
 
+import type { TAgentPresetHandler } from './agent-preset-handler.types.js'
 import type { TAgentPresetScope } from './agent-preset-scope.types.js'
 
 export type TAgentPresetLimitRuleDefinition = {
@@ -12,20 +12,14 @@ export type TAgentPresetLimitRuleDefinition = {
   readonly value: number
   readonly effect: TAgentStopEffect
   readonly mode: TAgentStopMode
-  readonly thresholdHandlers?: readonly {
-    readonly handler: TAgentHandler
+  readonly thresholdHandlers?: readonly (TAgentPresetHandler & {
     readonly thresholdPercent: number
-  }[]
-  readonly intervalHandlers?: readonly {
-    readonly handler: TAgentHandler
+  })[]
+  readonly intervalHandlers?: readonly (TAgentPresetHandler & {
     readonly interval: number
-  }[]
-  readonly stopHandlers?: readonly {
-    readonly handler: TAgentHandler
-  }[]
-  readonly afterStopHandlers?: readonly {
-    readonly handler: TAgentHandler
-  }[]
+  })[]
+  readonly stopHandlers?: readonly TAgentPresetHandler[]
+  readonly afterStopHandlers?: readonly TAgentPresetHandler[]
 }
 
 export type TAgentPresetLimitRule = {
@@ -35,23 +29,18 @@ export type TAgentPresetLimitRule = {
   readonly unit: TAgentLimitUnit
   readonly effect: TAgentStopEffect
   readonly mode: TAgentStopMode
-  readonly thresholdHandlers: readonly {
-    readonly handler: TAgentHandler
+  readonly thresholdHandlers: readonly (TAgentPresetHandler & {
     readonly phase: TAgentScopePhase
     readonly thresholdPercent: number
     readonly thresholdValue: number
-  }[]
-  readonly intervalHandlers: readonly {
-    readonly handler: TAgentHandler
+  })[]
+  readonly intervalHandlers: readonly (TAgentPresetHandler & {
     readonly phase: TAgentScopePhase
     readonly interval: number
     readonly intervalUnit: TAgentLimitUnit
-  }[]
-  readonly stopHandlers: readonly {
-    readonly handler: TAgentHandler
+  })[]
+  readonly stopHandlers: readonly (TAgentPresetHandler & {
     readonly phase: TAgentScopePhase
-  }[]
-  readonly afterStopHandlers: readonly {
-    readonly handler: TAgentHandler
-  }[]
+  })[]
+  readonly afterStopHandlers: readonly TAgentPresetHandler[]
 }

@@ -177,7 +177,7 @@ describe('buildAgentPreset', () => {
           stopHandlers: [
             { handler: 'record-stop' },
             { handler: 'write-handover' },
-            { handler: 'let-running-action-finish' }
+            { handler: 'drop-incomplete-action' }
           ]
         }
       ]
@@ -186,7 +186,26 @@ describe('buildAgentPreset', () => {
     expect(preset.limitRules[0]?.stopHandlers).toEqual([
       { handler: 'record-stop', phase: 'closing' },
       { handler: 'write-handover', phase: 'completion' },
-      { handler: 'let-running-action-finish', phase: 'execution' }
+      { handler: 'drop-incomplete-action', phase: 'execution' }
+    ])
+  })
+
+  it('keeps the parameter of a handler', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'token-count',
+        value: 200_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        stopHandlers: [{ handler: 'let-running-action-finish', gracePeriodMilliseconds: 30_000 }]
+      }
+    ])
+
+    const preset = buildAgentPreset(definition)
+
+    expect(preset.limitRules[0]?.stopHandlers).toEqual([
+      { handler: 'let-running-action-finish', phase: 'execution', gracePeriodMilliseconds: 30_000 }
     ])
   })
 
@@ -1020,6 +1039,83 @@ describe('buildAgentPreset', () => {
         violations: [
           expect.objectContaining({ code: 'value-not-allowed', path: ['limitRules', 0, 'limit'] }),
           expect.objectContaining({ code: 'number-out-of-range', path: ['limitRules', 0, 'value'] })
+        ]
+      })
+    )
+  })
+
+  it('rejects a handler without the parameter that it needs', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'token-count',
+        value: 200_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        stopHandlers: [{ handler: 'record-stop' }, { handler: 'let-running-action-finish' }]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-missing',
+            path: ['limitRules', 0, 'stopHandlers', 1, 'gracePeriodMilliseconds']
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a parameter that the handler does not have', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'session',
+        limit: 'token-count',
+        value: 200_000,
+        effect: 'end-after-current',
+        mode: 'stop',
+        afterStopHandlers: [{ handler: 'check-consistency', gracePeriodMilliseconds: 30_000 }]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'value-not-allowed',
+            path: ['limitRules', 0, 'afterStopHandlers', 0],
+            value: 'gracePeriodMilliseconds',
+            allowedValues: []
+          }
+        ]
+      })
+    )
+  })
+
+  it('rejects a parameter of a handler that is less than one', () => {
+    const definition = createDefinitionWithLimitRules([
+      {
+        scope: 'tool',
+        limit: 'duration',
+        value: 120_000,
+        effect: 'interrupt-current',
+        mode: 'stop',
+        stopHandlers: [{ handler: 'let-running-action-finish', gracePeriodMilliseconds: 0 }]
+      }
+    ])
+
+    expect(() => buildAgentPreset(definition)).toThrow(
+      expect.objectContaining({
+        violations: [
+          {
+            code: 'number-out-of-range',
+            path: ['limitRules', 0, 'stopHandlers', 0, 'gracePeriodMilliseconds'],
+            value: 0,
+            minimum: 1,
+            maximum: Number.MAX_SAFE_INTEGER
+          }
         ]
       })
     )

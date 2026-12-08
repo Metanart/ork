@@ -14,6 +14,15 @@ describe('describeAgentPresetViolation', () => {
     expect(description).toBe('limitRules.0.mode: "pause" is not among [stop]')
   })
 
+  it('names the place of a value that is missing', () => {
+    const description = describeAgentPresetViolation({
+      code: 'value-missing',
+      path: ['limitRules', 0, 'stopHandlers', 1, 'gracePeriodMilliseconds']
+    })
+
+    expect(description).toBe('limitRules.0.stopHandlers.1.gracePeriodMilliseconds: is missing')
+  })
+
   it('names the place and the value of a number that is not whole', () => {
     const description = describeAgentPresetViolation({
       code: 'number-not-whole',
