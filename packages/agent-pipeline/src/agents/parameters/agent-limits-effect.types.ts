@@ -1,32 +1,28 @@
-/** How hard the effect of a limit acts on the actions of the agent. */
+/** How hard the effect of a limit acts on the work of a unit: a task, a session, a step or a tool call. */
 export type TLimitEffectHardness =
-  /** Interrupts an action in progress. */
+  /** Loses the work in progress. */
   | 'hard'
-  /** Lets the action in progress finish and allows no next action. */
+  /** Keeps the work done and allows no more. */
   | 'firm'
-  /** Changes one action and leaves the others. */
+  /** Takes away one unit and lets the rest go on. */
   | 'soft'
 
-/** Effects that interrupt an action in progress. */
+/** Effects that lose the work in progress. */
 export type THardLimitEffect =
-  /** Aborts the session at once, in the middle of a model call or of a tool call. */
-  | 'immediate-stop'
-  /** Cuts one answer of the model where it reaches the limit. */
-  | 'cut-model-call'
-  /** Fails one model call. */
-  | 'fail-model-call'
+  /** Interrupts the unit in the middle of its work. */
+  'interrupt-current'
 
-/** Effects that let the action in progress finish and allow no next action. */
+/** Effects that keep the work done and allow no more. */
 export type TFirmLimitEffect =
-  /** Lets the running step finish and starts no next step. */
-  'stop-between-steps'
+  /** Lets the running unit finish and starts no next one. */
+  | 'end-after-current'
+  /** Ends the output of the unit where it reaches the limit and keeps what came before. */
+  | 'truncate-current'
 
-/** Effects that change one action and leave the others. */
+/** Effects that take away one unit and let the rest go on. */
 export type TSoftLimitEffect =
-  /** Fails one tool call and gives the model an error as its result. */
-  | 'fail-tool-call'
-  /** Cuts the result of one tool call that the model sees. */
-  | 'cut-tool-output'
+  /** Does not start the next unit and lets the units after it go on. */
+  'skip-next'
 
 export type TLimitEffectByHardness = {
   readonly hard: THardLimitEffect

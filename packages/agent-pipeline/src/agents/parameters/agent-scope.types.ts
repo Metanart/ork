@@ -6,3 +6,5 @@ export type TAgentScope =
   | 'session'
   /** One model call with the tool calls of its answer. */
   | 'step'
+  /** One call of a tool that the model made in its answer. */
+  | 'tool'
