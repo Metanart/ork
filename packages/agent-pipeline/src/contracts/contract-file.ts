@@ -23,6 +23,10 @@ function readSections(text: string): ReadonlyMap<string, string> {
   )
 }
 
+export function readContractSection(text: string, heading: string): string | undefined {
+  return readSections(text).get(heading)
+}
+
 export function checkContractFile(form: TContractForm, text: string): TContractFileCheck {
   const { sections, maxCharacterCount } = form
   const sectionTexts = readSections(text)

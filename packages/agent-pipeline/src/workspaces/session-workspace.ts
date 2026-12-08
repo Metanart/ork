@@ -8,6 +8,7 @@ import {
 
 import { addSessionDocuments, readFinishedDocumentPaths } from './session-documents.js'
 import { SessionFilesystem } from './session-filesystem.js'
+import { addSessionVerdict } from './session-verdict.js'
 import { sessionDirectoriesSchema } from './session-workspace.schemas.js'
 import type { TSessionDirectories, TWorkAccess } from './session-workspace.types.js'
 import { SessionWorkspaceError } from './session-workspace-error.js'
@@ -20,6 +21,7 @@ export function createSessionRequestContext(directories: TSessionDirectories): R
   const requestContext = new RequestContext()
   requestContext.set(SESSION_DIRECTORIES_KEY, directories)
   addSessionDocuments(requestContext)
+  addSessionVerdict(requestContext)
   return requestContext
 }
 
