@@ -96,8 +96,8 @@ describe('resolveAgentRuntime', () => {
   })
 
   it('warns before the stop at the warning thresholds of the rules', () => {
-    const runtime = resolveAgentRuntime({
-      ...withSessionRules(
+    const runtime = resolveAgentRuntime(
+      withSessionRules(
         WARNED_STEP_COUNT_RULE,
         {
           ...WARNED_STEP_COUNT_RULE,
@@ -112,22 +112,86 @@ describe('resolveAgentRuntime', () => {
           warningThreshold: 1_440_000,
           effect: 'interrupt-current'
         }
-      ),
-      stopWarningText: 'Finish your action.'
-    })
+      )
+    )
 
-    expect(runtime.stopWarning).toEqual({
-      stepNumber: 24,
-      tokenCount: 450_000,
-      elapsedMilliseconds: 1_440_000,
-      text: 'Finish your action.'
+    expect(runtime.sessionLimitRules).toEqual([
+      {
+        measure: 'stepNumber',
+        maximum: 30,
+        warning: { threshold: 24 },
+        mode: 'stop',
+        effect: 'end-after-current',
+        afterStop: []
+      },
+      {
+        measure: 'tokenCount',
+        maximum: 600_000,
+        warning: { threshold: 450_000 },
+        mode: 'stop',
+        effect: 'end-after-current',
+        afterStop: []
+      },
+      {
+        measure: 'elapsedMilliseconds',
+        maximum: 1_800_000,
+        warning: { threshold: 1_440_000 },
+        mode: 'stop',
+        effect: 'interrupt-current',
+        afterStop: []
+      }
+    ])
+  })
+
+  it('gives no warning to a rule that does not warn before the stop', () => {
+    const runtime = resolveAgentRuntime(withSessionRules(STEP_COUNT_RULE))
+
+    expect(runtime.sessionLimitRules).toEqual([
+      {
+        measure: 'stepNumber',
+        maximum: 30,
+        mode: 'stop',
+        effect: 'end-after-current',
+        afterStop: []
+      }
+    ])
+  })
+
+  it('carries the text that replaces the composed warning', () => {
+    const runtime = resolveAgentRuntime(
+      withSessionRules({
+        ...WARNED_STEP_COUNT_RULE,
+        handlers: {
+          execution: [{ handler: 'warn-before-stop', text: 'Commit the migration first.' }]
+        }
+      })
+    )
+
+    expect(runtime.sessionLimitRules[0]?.warning).toEqual({
+      threshold: 24,
+      text: 'Commit the migration first.'
     })
   })
 
-  it('gives no stop warning when no rule warns before the stop', () => {
-    const runtime = resolveAgentRuntime(withSessionRules(STEP_COUNT_RULE))
+  it('keeps a limit of a step out of the session limit rules', () => {
+    const runtime = resolveAgentRuntime({
+      ...PRESET,
+      scopes: {
+        step: {
+          limitRules: [
+            {
+              limit: 'output-token-count',
+              maximum: 32_000,
+              mode: 'stop',
+              effect: 'truncate-current',
+              handlers: {}
+            }
+          ]
+        }
+      }
+    })
 
-    expect(runtime.stopWarning).toBeUndefined()
+    expect(runtime.sessionLimitRules).toEqual([])
   })
 
   it('asks the model for the effort of the session', () => {
@@ -279,19 +343,27 @@ describe('resolveAgentRuntime', () => {
     })
   })
 
-  it('rejects a stop handler that the runtime does not run', () => {
-    const error = catchPresetError(
-      withSessionRules({ ...STEP_COUNT_RULE, handlers: { closing: ['record-stop'] } })
-    )
+  it.each([
+    {
+      handlers: { execution: ['let-running-action-finish'] },
+      handler: 'let-running-action-finish'
+    },
+    { handlers: { completion: ['write-handover'] }, handler: 'write-handover' },
+    { handlers: { closing: ['record-stop'] }, handler: 'record-stop' }
+  ] as const)(
+    'rejects the stop handler $handler that the runtime does not run',
+    ({ handlers, handler }) => {
+      const error = catchPresetError(withSessionRules({ ...STEP_COUNT_RULE, handlers }))
 
-    expect(error.code).toBe('UNSUPPORTED_STOP_HANDLER')
-    expect(error.details).toEqual({
-      presetId: 'developer-agent',
-      scope: 'session',
-      limit: 'nested-scope-count',
-      handler: 'record-stop'
-    })
-  })
+      expect(error.code).toBe('UNSUPPORTED_STOP_HANDLER')
+      expect(error.details).toEqual({
+        presetId: 'developer-agent',
+        scope: 'session',
+        limit: 'nested-scope-count',
+        handler
+      })
+    }
+  )
 
   it('rejects a stop handler that requires a document the role does not write', () => {
     const error = catchPresetError({
@@ -329,35 +401,56 @@ describe('resolveAgentRuntime', () => {
     })
   })
 
-  it('accepts the documents of a stop handler that the role writes', () => {
-    const error = catchPresetError(
+  it('carries a handler after the stop whose document the role writes', () => {
+    const runtime = resolveAgentRuntime(
       withSessionRules({
         ...STEP_COUNT_RULE,
         handlers: { afterStop: ['start-next-from-handover'] }
       })
     )
 
+    expect(runtime.sessionLimitRules[0]?.afterStop).toEqual(['start-next-from-handover'])
+  })
+
+  it('carries a handler after the stop when the role writes one of the documents it requires', () => {
+    const runtime = resolveAgentRuntime({
+      ...withSessionRules({ ...STEP_COUNT_RULE, handlers: { afterStop: ['escalate'] } }),
+      profile: { role: 'reviewer' }
+    })
+
+    expect(runtime.sessionLimitRules[0]?.afterStop).toEqual(['escalate'])
+  })
+
+  it('rejects a handler after the stop of a step', () => {
+    const error = catchPresetError({
+      ...PRESET,
+      scopes: {
+        step: {
+          limitRules: [
+            {
+              limit: 'output-token-count',
+              maximum: 32_000,
+              mode: 'stop',
+              effect: 'truncate-current',
+              handlers: { afterStop: ['retry'] }
+            }
+          ]
+        }
+      }
+    })
+
     expect(error.code).toBe('UNSUPPORTED_STOP_HANDLER')
     expect(error.details).toEqual({
       presetId: 'developer-agent',
-      scope: 'session',
-      limit: 'nested-scope-count',
-      handler: 'start-next-from-handover'
+      scope: 'step',
+      limit: 'output-token-count',
+      handler: 'retry'
     })
-  })
-
-  it('accepts a stop handler when the role writes one of the documents it requires', () => {
-    const error = catchPresetError(
-      withSessionRules({ ...STEP_COUNT_RULE, handlers: { afterStop: ['escalate'] } })
-    )
-
-    expect(error.code).toBe('UNSUPPORTED_STOP_HANDLER')
   })
 
   it('rejects a warning before the stop of a step', () => {
     const error = catchPresetError({
       ...PRESET,
-      stopWarningText: 'Finish your action.',
       scopes: {
         step: {
           limitRules: [
@@ -384,10 +477,9 @@ describe('resolveAgentRuntime', () => {
   })
 
   it('rejects a warning before the stop without a warning threshold', () => {
-    const error = catchPresetError({
-      ...withSessionRules({ ...STEP_COUNT_RULE, handlers: { execution: ['warn-before-stop'] } }),
-      stopWarningText: 'Finish your action.'
-    })
+    const error = catchPresetError(
+      withSessionRules({ ...STEP_COUNT_RULE, handlers: { execution: ['warn-before-stop'] } })
+    )
 
     expect(error.code).toBe('WARNING_THRESHOLD_MISSING')
     expect(error.details).toEqual({
@@ -409,10 +501,9 @@ describe('resolveAgentRuntime', () => {
   })
 
   it('rejects a warning threshold at the maximum of the limit', () => {
-    const error = catchPresetError({
-      ...withSessionRules({ ...WARNED_STEP_COUNT_RULE, warningThreshold: 30 }),
-      stopWarningText: 'Finish your action.'
-    })
+    const error = catchPresetError(
+      withSessionRules({ ...WARNED_STEP_COUNT_RULE, warningThreshold: 30 })
+    )
 
     expect(error.code).toBe('WARNING_THRESHOLD_NOT_BELOW_MAXIMUM')
     expect(error.details).toEqual({
@@ -420,12 +511,5 @@ describe('resolveAgentRuntime', () => {
       scope: 'session',
       limit: 'nested-scope-count'
     })
-  })
-
-  it('rejects a warning before the stop without its text', () => {
-    const error = catchPresetError(withSessionRules(WARNED_STEP_COUNT_RULE))
-
-    expect(error.code).toBe('STOP_WARNING_TEXT_MISSING')
-    expect(error.details).toEqual({ presetId: 'developer-agent' })
   })
 })

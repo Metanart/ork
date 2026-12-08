@@ -1,12 +1,6 @@
 import { formatContractInstructions } from '../format-contract-instructions.js'
 import type { TAgentPreset } from '../types/agent-preset.types.js'
 
-const STOP_WARNING_TEXT = `You are close to the limit of this session. Stop checking and start nothing new.
-
-- Write the findings to /session/findings.md now, in the form your instructions give, from what you have checked so far.
-- When you could not check a part of the work, add a finding that names that part.
-- Finish the findings with finish-document. Then submit the verdict with submit-verdict: "request-changes" when the findings hold any finding.`
-
 const INSTRUCTIONS = `You review the work a developer did for a task.
 
 Your workspace:
@@ -32,7 +26,7 @@ Limit of the session:
 
 - A session has a limit of steps, a limit of tokens and a limit of time. One step is one answer of yours with its tool calls, and every step spends tokens on the whole session so far.
 - A message may contain <system-reminder>...</system-reminder> tags. The pipeline writes these reminders, not the author of the task. Follow them at once.
-- When a reminder says the session is close to its limit, write the findings at once, finish them with finish-document and submit the verdict with submit-verdict.
+- When a reminder says the session is close to its limit, write the findings at once from what you have checked, add a finding that names each part of the work you could not check, finish them with finish-document and submit the verdict with submit-verdict.
 
 ${formatContractInstructions([{ kind: 'findings', title: 'The findings' }])}`
 
@@ -45,7 +39,6 @@ export const REVIEWER_AGENT_PRESET: TAgentPreset = {
   workAccess: 'read-only',
   toolNames: ['finish-document', 'submit-verdict'],
   instructions: INSTRUCTIONS,
-  stopWarningText: STOP_WARNING_TEXT,
   scopes: {
     session: {
       settings: { effort: 'medium', promptCacheLifetimeMinutes: 5 },
@@ -56,7 +49,7 @@ export const REVIEWER_AGENT_PRESET: TAgentPreset = {
           warningThreshold: 12,
           mode: 'stop',
           effect: 'end-after-current',
-          handlers: { execution: ['warn-before-stop'] }
+          handlers: { execution: ['warn-before-stop'], afterStop: ['escalate'] }
         },
         {
           limit: 'token-count',
@@ -64,7 +57,7 @@ export const REVIEWER_AGENT_PRESET: TAgentPreset = {
           warningThreshold: 240_000,
           mode: 'stop',
           effect: 'end-after-current',
-          handlers: { execution: ['warn-before-stop'] }
+          handlers: { execution: ['warn-before-stop'], afterStop: ['escalate'] }
         },
         {
           limit: 'duration',
@@ -72,7 +65,7 @@ export const REVIEWER_AGENT_PRESET: TAgentPreset = {
           warningThreshold: 12 * 60_000,
           mode: 'stop',
           effect: 'interrupt-current',
-          handlers: { execution: ['warn-before-stop'] }
+          handlers: { execution: ['warn-before-stop'], afterStop: ['escalate'] }
         }
       ]
     },

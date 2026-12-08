@@ -21,3 +21,10 @@ export const AGENT_SCOPE_PHASES = [
   /** Records the result and the usage of the scope, hands the result to the scope above and releases its resources. Every scope goes through it, however it ends. */
   'closing'
 ] as const
+
+export const AGENT_SCOPE_NAMES: Readonly<Record<(typeof AGENT_SCOPES)[number], string>> = {
+  task: 'this task',
+  session: 'this session',
+  step: 'this step',
+  tool: 'this tool call'
+}

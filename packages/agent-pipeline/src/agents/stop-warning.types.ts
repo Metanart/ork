@@ -1,0 +1,25 @@
+import type { TAgentSessionLimitRule } from './resolve-agent-runtime.types.js'
+
+import type { TAgentDocumentKind } from './types/base/agent-document-kind.types.js'
+
+export type TSessionUsage = {
+  readonly stepNumber: number
+  readonly tokenCount: number
+  readonly lastStepTokenCount: number
+  readonly elapsedMilliseconds: number
+}
+
+export type TSessionLimit = Pick<TAgentSessionLimitRule, 'measure' | 'maximum'>
+
+export type TStopWarningSituation = {
+  readonly limitRules: readonly TAgentSessionLimitRule[]
+  readonly usage: TSessionUsage
+  readonly writtenDocumentKinds: readonly TAgentDocumentKind[]
+  readonly existingDocumentPaths: readonly string[]
+  readonly finishedDocumentPaths: readonly string[]
+}
+
+export type TStopWarningProcessorOptions = Pick<
+  TStopWarningSituation,
+  'limitRules' | 'writtenDocumentKinds'
+>

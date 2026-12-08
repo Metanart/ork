@@ -19,15 +19,18 @@ import {
   createTemporarySession,
   type ITemporarySession
 } from '@/test/fixtures/temporary-session.js'
+import { createWaitToolCall, waitTool } from '@/test/fixtures/wait-tool.js'
 
 import { AgentPresetError } from './agent-preset-error.js'
 import { createAgentFromPreset } from './create-agent-from-preset.js'
 
 import type { TAgentPreset } from './types/agent-preset.types.js'
+import { AGENT_DOCUMENT_KINDS } from './types/base/agent-document-kind.js'
 import { AGENT_ROLES } from './types/base/agent-role.js'
+import { AGENT_STOP_MODE_WARNINGS } from './types/base/agent-stop.js'
+import { AGENT_STOP_EFFECT_WARNINGS } from './types/base/agent-stop-effect.js'
 import type { TAgentLimitRule } from './types/parts/agent-limit-rule.types.js'
-
-const STOP_WARNING_TEXT = 'You are close to the limit of this session.'
+import { AGENT_AFTER_STOP_HANDLER_WARNINGS } from './types/relations/agent-after-stop-handler-warning.js'
 
 const PRESET: TAgentPreset = {
   id: 'developer-agent',
@@ -37,7 +40,6 @@ const PRESET: TAgentPreset = {
   modelPath: 'anthropic/claude-opus-5-5',
   workAccess: 'read-write',
   instructions: 'Write tests first.',
-  stopWarningText: STOP_WARNING_TEXT,
   scopes: {}
 }
 
@@ -68,14 +70,10 @@ async function runSession(preset: TAgentPreset, replies: readonly TScriptedReply
   const prompts: string[] = []
   const agent = createAgentFromPreset(preset, createScriptedModel(replies, prompts))
   const response = await agent.generate('Write a sum function.', {
-    toolsets: { test: { noteTool } },
+    toolsets: { test: { noteTool, waitTool } },
     requestContext: session.requestContext
   })
   return { prompts, tripwire: response.tripwire }
-}
-
-function countStopWarnings(prompt: string | undefined): number {
-  return (prompt ?? '').split(STOP_WARNING_TEXT).length - 1
 }
 
 describe('createAgentFromPreset', () => {
@@ -184,21 +182,6 @@ describe('createAgentFromPreset', () => {
     expect(prompts).toHaveLength(3)
   })
 
-  it('warns the agent before the stop at the warning threshold of a rule', async () => {
-    const { prompts } = await runSession(
-      withSessionRules({
-        ...STEP_COUNT_RULE,
-        maximum: 4,
-        warningThreshold: 2,
-        handlers: { execution: ['warn-before-stop'] }
-      }),
-      [noteToolCall]
-    )
-
-    expect(countStopWarnings(prompts[1])).toBe(0)
-    expect(countStopWarnings(prompts[2])).toBe(1)
-  })
-
   it('ends the session after the step that reaches the token count limit', async () => {
     const { prompts, tripwire } = await runSession(
       withSessionRules({ ...STEP_COUNT_RULE, limit: 'token-count', maximum: 60 }),
@@ -239,6 +222,198 @@ describe('createAgentFromPreset', () => {
     expect(() =>
       createAgentFromPreset({ ...PRESET, toolNames: ['mastra_workspace_read_file'] })
     ).toThrow(AgentPresetError)
+  })
+})
+
+describe('warning before the stop', () => {
+  const LAST_STEP_NOTICE = 'This is your last step. Finish and close your documents now.'
+
+  const WAIT_MILLISECONDS = 120_000
+
+  const STEP_COUNT_RULE_AFTER_STOP: TAgentLimitRule<'session'> = {
+    ...STEP_COUNT_RULE,
+    handlers: { afterStop: ['start-next-from-handover'] }
+  }
+
+  const WARNED_STEP_COUNT_RULE: TAgentLimitRule<'session'> = {
+    ...STEP_COUNT_RULE,
+    warningThreshold: 6,
+    handlers: { execution: ['warn-before-stop'], afterStop: ['start-next-from-handover'] }
+  }
+
+  const AFTER_STOP_PARAGRAPH = `At the limit, this session ${AGENT_STOP_MODE_WARNINGS.stop} ${AGENT_AFTER_STOP_HANDLER_WARNINGS['start-next-from-handover']} Write the handover to /session/handover.md and finish it with finish-document.`
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function countOccurrences(prompt: string | undefined, text: string): number {
+    return (prompt ?? '').split(JSON.stringify(text).slice(1, -1)).length - 1
+  }
+
+  it('warns at the step threshold with the steps left, how the agent is stopped and what follows', async () => {
+    const { prompts } = await runSession(withSessionRules(WARNED_STEP_COUNT_RULE), [noteToolCall])
+
+    const situation = `About 4 steps are left in this session, and it has used 60% of its steps. ${AGENT_STOP_EFFECT_WARNINGS['end-after-current']}`
+    expect(countOccurrences(prompts[5], situation)).toBe(0)
+    expect(countOccurrences(prompts[6], situation)).toBe(1)
+    expect(countOccurrences(prompts[6], AFTER_STOP_PARAGRAPH)).toBe(1)
+  })
+
+  it('sends the warning once', async () => {
+    const { prompts } = await runSession(withSessionRules(WARNED_STEP_COUNT_RULE), [noteToolCall])
+
+    expect(prompts).toHaveLength(10)
+    expect(countOccurrences(prompts[9], AFTER_STOP_PARAGRAPH)).toBe(1)
+  })
+
+  it('warns at the token threshold with the steps the tokens left pay for', async () => {
+    const { prompts } = await runSession(
+      withSessionRules(
+        { ...STEP_COUNT_RULE_AFTER_STOP, maximum: 20 },
+        {
+          ...WARNED_STEP_COUNT_RULE,
+          limit: 'token-count',
+          maximum: 300,
+          warningThreshold: 210
+        }
+      ),
+      [noteToolCall]
+    )
+
+    const situation = `About 3 steps are left in this session, and it has used 70% of its tokens. ${AGENT_STOP_EFFECT_WARNINGS['end-after-current']}`
+    expect(countOccurrences(prompts[6], situation)).toBe(0)
+    expect(countOccurrences(prompts[7], situation)).toBe(1)
+  })
+
+  it('warns at the time threshold with the steps of average length that fit in the time left', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    stubSessionTimeout()
+
+    const { prompts } = await runSession(
+      withSessionRules(
+        { ...STEP_COUNT_RULE_AFTER_STOP, maximum: 20 },
+        {
+          ...WARNED_STEP_COUNT_RULE,
+          limit: 'duration',
+          maximum: 5 * WAIT_MILLISECONDS,
+          warningThreshold: 3 * WAIT_MILLISECONDS,
+          effect: 'interrupt-current'
+        }
+      ),
+      [
+        createWaitToolCall(WAIT_MILLISECONDS),
+        createWaitToolCall(WAIT_MILLISECONDS),
+        createWaitToolCall(WAIT_MILLISECONDS),
+        'Done.'
+      ]
+    )
+
+    const situation = `About 2 steps are left in this session, and it has used 60% of its time. ${AGENT_STOP_EFFECT_WARNINGS['interrupt-current']}`
+    expect(countOccurrences(prompts[2], situation)).toBe(0)
+    expect(countOccurrences(prompts[3], situation)).toBe(1)
+  })
+
+  it('gives the guidance of the unfinished documents only', async () => {
+    await writeFile(join(session.directories.sessionDirectory, 'report.md'), REPORT_TEXT)
+    await writeFile(
+      join(session.directories.sessionDirectory, 'analysis.md'),
+      'The sum is missing.\n'
+    )
+
+    const { prompts } = await runSession(
+      { ...withSessionRules(WARNED_STEP_COUNT_RULE), toolNames: ['finish-document'] },
+      [{ toolName: 'finish-document', toolInput: { path: '/session/report.md' } }, noteToolCall]
+    )
+
+    const unfinishedDocuments = [
+      'Documents you have not finished:',
+      `- /session/analysis.md: ${AGENT_DOCUMENT_KINDS.analysis.unfinishedGuidance}`
+    ].join('\n')
+    expect(countOccurrences(prompts[6], `${AFTER_STOP_PARAGRAPH}\n\n${unfinishedDocuments}`)).toBe(
+      1
+    )
+    expect(countOccurrences(prompts[6], '/session/report.md: ')).toBe(0)
+  })
+
+  it('gives the guidance of the documents the agent has written and no others', async () => {
+    await writeFile(join(session.directories.sessionDirectory, 'report.md'), REPORT_TEXT)
+
+    const { prompts } = await runSession(withSessionRules(WARNED_STEP_COUNT_RULE), [noteToolCall])
+
+    const unfinishedDocuments = [
+      'Documents you have not finished:',
+      `- /session/report.md: ${AGENT_DOCUMENT_KINDS.report.unfinishedGuidance}`
+    ].join('\n')
+    expect(countOccurrences(prompts[6], `${AFTER_STOP_PARAGRAPH}\n\n${unfinishedDocuments}`)).toBe(
+      1
+    )
+    expect(countOccurrences(prompts[6], '/session/diagnosis.md: ')).toBe(0)
+    expect(countOccurrences(prompts[6], '/session/analysis.md: ')).toBe(0)
+  })
+
+  it('gives no list of documents to an agent that has written none', async () => {
+    const { prompts } = await runSession(withSessionRules(WARNED_STEP_COUNT_RULE), [noteToolCall])
+
+    expect(countOccurrences(prompts[6], AFTER_STOP_PARAGRAPH)).toBe(1)
+    expect(countOccurrences(prompts[6], 'Documents you have not finished:')).toBe(0)
+  })
+
+  it('tells the agent before its last step by the step limit', async () => {
+    const { prompts } = await runSession(withSessionRules(WARNED_STEP_COUNT_RULE), [noteToolCall])
+
+    expect(prompts).toHaveLength(10)
+    expect(countOccurrences(prompts[8], LAST_STEP_NOTICE)).toBe(0)
+    expect(countOccurrences(prompts[9], LAST_STEP_NOTICE)).toBe(1)
+  })
+
+  it('tells the agent once before the step that the time left is estimated to allow last', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    stubSessionTimeout()
+
+    const { prompts } = await runSession(
+      withSessionRules(
+        { ...STEP_COUNT_RULE_AFTER_STOP, maximum: 20 },
+        {
+          ...WARNED_STEP_COUNT_RULE,
+          limit: 'duration',
+          maximum: 5 * WAIT_MILLISECONDS,
+          warningThreshold: 3 * WAIT_MILLISECONDS,
+          effect: 'interrupt-current'
+        }
+      ),
+      [createWaitToolCall(WAIT_MILLISECONDS)]
+    )
+
+    expect(prompts).toHaveLength(20)
+    expect(countOccurrences(prompts[3], LAST_STEP_NOTICE)).toBe(0)
+    expect(countOccurrences(prompts[4], LAST_STEP_NOTICE)).toBe(1)
+    expect(countOccurrences(prompts[19], LAST_STEP_NOTICE)).toBe(1)
+  })
+
+  it('sends the text of the rule in place of the composed warning', async () => {
+    const { prompts } = await runSession(
+      withSessionRules({
+        ...WARNED_STEP_COUNT_RULE,
+        handlers: {
+          execution: [{ handler: 'warn-before-stop', text: 'Commit the migration first.' }]
+        }
+      }),
+      [noteToolCall]
+    )
+
+    expect(countOccurrences(prompts[6], 'Commit the migration first.')).toBe(1)
+    expect(countOccurrences(prompts[6], AFTER_STOP_PARAGRAPH)).toBe(0)
+  })
+
+  it('does not warn without a warning before the stop', async () => {
+    const { prompts } = await runSession(withSessionRules(STEP_COUNT_RULE_AFTER_STOP), [
+      noteToolCall
+    ])
+
+    expect(prompts).toHaveLength(10)
+    expect(countOccurrences(prompts[9], AFTER_STOP_PARAGRAPH)).toBe(0)
+    expect(countOccurrences(prompts[9], LAST_STEP_NOTICE)).toBe(0)
   })
 })
 

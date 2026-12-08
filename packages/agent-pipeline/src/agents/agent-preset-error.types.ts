@@ -15,7 +15,6 @@ export type TAgentPresetErrorCode =
   | 'WARNING_THRESHOLD_MISSING'
   | 'WARNING_HANDLER_MISSING'
   | 'WARNING_THRESHOLD_NOT_BELOW_MAXIMUM'
-  | 'STOP_WARNING_TEXT_MISSING'
 
 export type TAgentPresetErrorDetails = {
   readonly presetId: string
