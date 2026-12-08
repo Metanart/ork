@@ -1,9 +1,10 @@
 import type { TAgentScope } from '../../agent-scope/types/agent-scope.types.js'
-import type { TAgentStopHandler } from '../types/agent-stop-handler.types.js'
+import type { TAgentHandler } from '../types/agent-handler.types.js'
 
-export const AGENT_STOP_HANDLERS_BY_SCOPE = {
+export const AGENT_HANDLERS_BY_SCOPE = {
   task: [
     'warn-before-stop',
+    'update-checkpoint',
     'let-running-action-finish',
     'drop-incomplete-action',
     'record-stop',
@@ -22,6 +23,7 @@ export const AGENT_STOP_HANDLERS_BY_SCOPE = {
   ],
   session: [
     'warn-before-stop',
+    'update-checkpoint',
     'let-running-action-finish',
     'drop-incomplete-action',
     'record-stop',
@@ -65,4 +67,4 @@ export const AGENT_STOP_HANDLERS_BY_SCOPE = {
     'retry',
     'escalate'
   ]
-} as const satisfies Readonly<Record<TAgentScope, readonly TAgentStopHandler[]>>
+} as const satisfies Readonly<Record<TAgentScope, readonly TAgentHandler[]>>

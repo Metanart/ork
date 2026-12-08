@@ -1,5 +1,9 @@
 export type { TAgentDocumentKind } from './agent/agent-document/types/agent-document-kind.types.js'
 export type {
+  TAgentHandler,
+  TAgentHandlerTrigger
+} from './agent/agent-handler/types/agent-handler.types.js'
+export type {
   TAgentLimit,
   TAgentLimitDetails,
   TAgentLimitUnit
@@ -34,4 +38,3 @@ export type {
   THardAgentStopEffect,
   TSoftAgentStopEffect
 } from './agent/agent-stop/types/agent-stop-effect.types.js'
-export type { TAgentStopHandler } from './agent/agent-stop/types/agent-stop-handler.types.js'

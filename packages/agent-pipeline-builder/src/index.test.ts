@@ -8,6 +8,8 @@ const approvedValueExports: readonly string[] = ['AGENT_SCOPE_PHASES', 'AGENT_SC
 const approvedTypeExports: readonly string[] = [
   'TAgentDocumentKind',
   'TAgentEffort',
+  'TAgentHandler',
+  'TAgentHandlerTrigger',
   'TAgentInferenceGeography',
   'TAgentLimit',
   'TAgentLimitDetails',
@@ -26,7 +28,6 @@ const approvedTypeExports: readonly string[] = [
   'TAgentStopEffect',
   'TAgentStopEffectByHardness',
   'TAgentStopEffectHardness',
-  'TAgentStopHandler',
   'TAgentStopMode',
   'TAgentThinkingDisplay',
   'TAgentToolChoice',

@@ -1,6 +1,8 @@
-export type TAgentStopHandler =
+export type TAgentHandler =
   /** Tells the scope ahead that it will be stopped, so it finishes its action and reports. */
   | 'warn-before-stop'
+  /** Reminds the scope to update its handover, so that a stop of any kind loses at most one interval of work. */
+  | 'update-checkpoint'
   /** Lets the running action finish within a grace period before the scope stops. */
   | 'let-running-action-finish'
   /** Drops an action that was cut before it was complete, instead of carrying it out. */
@@ -31,3 +33,13 @@ export type TAgentStopHandler =
   | 'retry'
   /** Hands the scope to whoever is above it, a human or an agent, with its report and the cause of the stop. */
   | 'escalate'
+
+export type TAgentHandlerTrigger =
+  /** A limit reaches its warning threshold before the stop. */
+  | 'threshold'
+  /** A limit grows by a set amount, whether a stop comes or not. */
+  | 'interval'
+  /** The scope is stopped, and the phases it has left run. */
+  | 'stop'
+  /** The scope has ended after its stop. */
+  | 'after-stop'
