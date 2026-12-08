@@ -1,18 +1,21 @@
-import { estimateStepsLeft } from './estimate-steps-left.js'
-import { formatDocumentPath } from './format-document-path.js'
-import type { TAgentSessionLimitRule, TAgentSessionMeasure } from './resolve-agent-runtime.types.js'
-import type { TSessionUsage, TStopWarningSituation } from './stop-warning.types.js'
-
-import { AGENT_DOCUMENT_KINDS } from './types/base/agent-document-kind.js'
+import { formatDocumentPath } from '../documents/format-document-path.js'
+import type {
+  TAgentSessionLimitRule,
+  TAgentSessionMeasure
+} from '../runtime/resolve-agent-runtime.types.js'
+import { AGENT_DOCUMENT_KINDS } from '../types/base/agent-document-kind.js'
 import type {
   TAgentDocumentKind,
   TAgentDocumentKindDetails
-} from './types/base/agent-document-kind.types.js'
-import { AGENT_SCOPE_NAMES } from './types/base/agent-scope.js'
-import { AGENT_STOP_MODE_WARNINGS } from './types/base/agent-stop.js'
-import { AGENT_STOP_EFFECT_WARNINGS } from './types/base/agent-stop-effect.js'
-import { AGENT_AFTER_STOP_HANDLER_WARNINGS } from './types/relations/agent-after-stop-handler-warning.js'
-import { AGENT_DOCUMENT_KINDS_BY_STOP_HANDLER } from './types/relations/agent-document-kind-by-stop-handler.js'
+} from '../types/base/agent-document-kind.types.js'
+import { AGENT_SCOPE_NAMES } from '../types/base/agent-scope.js'
+import { AGENT_STOP_MODE_WARNINGS } from '../types/base/agent-stop.js'
+import { AGENT_STOP_EFFECT_WARNINGS } from '../types/base/agent-stop-effect.js'
+import { AGENT_AFTER_STOP_HANDLER_WARNINGS } from '../types/relations/agent-after-stop-handler-warning.js'
+import { AGENT_DOCUMENT_KINDS_BY_STOP_HANDLER } from '../types/relations/agent-document-kind-by-stop-handler.js'
+
+import { estimateStepsLeft } from './estimate-steps-left.js'
+import type { TSessionUsage, TStopWarningSituation } from './stop-warning.types.js'
 
 type TMeasuredRule = {
   readonly rule: TAgentSessionLimitRule

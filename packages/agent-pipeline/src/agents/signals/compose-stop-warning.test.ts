@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { composeStopWarning } from './compose-stop-warning.js'
-import type { TAgentSessionLimitRule } from './resolve-agent-runtime.types.js'
-import type { TStopWarningSituation } from './stop-warning.types.js'
+import type { TAgentSessionLimitRule } from '../runtime/resolve-agent-runtime.types.js'
+import { AGENT_DOCUMENT_KINDS } from '../types/base/agent-document-kind.js'
+import { AGENT_STOP_MODE_WARNINGS } from '../types/base/agent-stop.js'
+import { AGENT_STOP_EFFECT_WARNINGS } from '../types/base/agent-stop-effect.js'
+import { AGENT_AFTER_STOP_HANDLER_WARNINGS } from '../types/relations/agent-after-stop-handler-warning.js'
 
-import { AGENT_DOCUMENT_KINDS } from './types/base/agent-document-kind.js'
-import { AGENT_STOP_MODE_WARNINGS } from './types/base/agent-stop.js'
-import { AGENT_STOP_EFFECT_WARNINGS } from './types/base/agent-stop-effect.js'
-import { AGENT_AFTER_STOP_HANDLER_WARNINGS } from './types/relations/agent-after-stop-handler-warning.js'
+import { composeStopWarning } from './compose-stop-warning.js'
+import type { TStopWarningSituation } from './stop-warning.types.js'
 
 const STEP_RULE: TAgentSessionLimitRule = {
   measure: 'stepNumber',

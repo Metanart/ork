@@ -1,6 +1,5 @@
-import type { TAgentSessionLimitRule } from './resolve-agent-runtime.types.js'
-
-import type { TAgentDocumentKind } from './types/base/agent-document-kind.types.js'
+import type { TAgentSessionLimitRule } from '../runtime/resolve-agent-runtime.types.js'
+import type { TAgentDocumentKind } from '../types/base/agent-document-kind.types.js'
 
 export type TSessionUsage = {
   readonly stepNumber: number

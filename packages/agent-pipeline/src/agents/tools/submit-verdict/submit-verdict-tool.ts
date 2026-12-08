@@ -10,8 +10,9 @@ import {
   type TSessionVerdict
 } from '@/workspaces'
 
-import { formatDocumentPath } from './format-document-path.js'
-import { readDocumentText } from './read-document-text.js'
+import { formatDocumentPath } from '../../documents/format-document-path.js'
+import { readDocumentText } from '../../documents/read-document-text.js'
+
 import {
   submitVerdictInputSchema,
   submitVerdictResultSchema

@@ -1,6 +1,6 @@
-import type { TAgentPreset } from './types/agent-preset.types.js'
-import { AGENT_ROLES } from './types/base/agent-role.js'
-import { AGENT_SPECIALIZATIONS } from './types/base/agent-specialization.js'
+import type { TAgentPreset } from '../types/agent-preset.types.js'
+import { AGENT_ROLES } from '../types/base/agent-role.js'
+import { AGENT_SPECIALIZATIONS } from '../types/base/agent-specialization.js'
 
 function describeProfile({ profile }: TAgentPreset): string {
   const roleLine = `Role: ${profile.role}. ${AGENT_ROLES[profile.role]}`

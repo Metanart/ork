@@ -10,9 +10,8 @@ import {
 } from '@/test/fixtures/temporary-session.js'
 import { readSessionVerdict, type TSessionVerdict } from '@/workspaces'
 
-import { createAgentFromPreset } from './create-agent-from-preset.js'
-
-import type { TAgentPreset } from './types/agent-preset.types.js'
+import { createAgentFromPreset } from '../../create-agent-from-preset.js'
+import type { TAgentPreset } from '../../types/agent-preset.types.js'
 
 const PRESET: TAgentPreset = {
   id: 'reviewer-agent',

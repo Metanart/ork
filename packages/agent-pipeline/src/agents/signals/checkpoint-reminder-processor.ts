@@ -2,9 +2,9 @@ import type { InputProcessor } from '@mastra/core/processors'
 
 import { readFinishedDocumentPaths } from '@/workspaces'
 
-import { formatDocumentPath } from './format-document-path.js'
-import type { TAgentSessionOngoingRule } from './resolve-agent-runtime.types.js'
-import { isStopWarningSent } from './session-stop-warning.js'
+import { formatDocumentPath } from '../documents/format-document-path.js'
+import type { TAgentSessionOngoingRule } from '../runtime/resolve-agent-runtime.types.js'
+import { isStopWarningSent } from '../session/session-stop-warning.js'
 
 const CHECKPOINT_REMINDER =
   'Update your handover at /session/handover.md now: what is done, what is in progress, the next steps and the open questions. Do not finish it with finish-document: a finished document can no longer be changed, and the session goes on.'

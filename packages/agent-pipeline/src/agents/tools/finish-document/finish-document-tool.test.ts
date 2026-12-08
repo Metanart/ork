@@ -11,10 +11,9 @@ import {
 } from '@/test/fixtures/temporary-session.js'
 import { readFinishedDocumentPaths } from '@/workspaces'
 
-import { createAgentFromPreset } from './create-agent-from-preset.js'
-
-import type { TAgentPreset } from './types/agent-preset.types.js'
-import { AGENT_DOCUMENT_KINDS } from './types/base/agent-document-kind.js'
+import { createAgentFromPreset } from '../../create-agent-from-preset.js'
+import type { TAgentPreset } from '../../types/agent-preset.types.js'
+import { AGENT_DOCUMENT_KINDS } from '../../types/base/agent-document-kind.js'
 
 const PRESET: TAgentPreset = {
   id: 'developer-agent',

@@ -10,6 +10,14 @@ import {
   removeUnfinishedDocumentMark
 } from '@/workspaces'
 
+import { formatDocumentPath } from '../../documents/format-document-path.js'
+import { readDocumentText } from '../../documents/read-document-text.js'
+import { AGENT_DOCUMENT_KINDS } from '../../types/base/agent-document-kind.js'
+import type {
+  TAgentDocumentKind,
+  TAgentDocumentKindDetails
+} from '../../types/base/agent-document-kind.types.js'
+
 import {
   finishDocumentInputSchema,
   finishDocumentResultSchema
@@ -19,14 +27,6 @@ import type {
   TFinishDocumentProblem,
   TFinishDocumentResult
 } from './finish-document-tool.types.js'
-import { formatDocumentPath } from './format-document-path.js'
-import { readDocumentText } from './read-document-text.js'
-
-import { AGENT_DOCUMENT_KINDS } from './types/base/agent-document-kind.js'
-import type {
-  TAgentDocumentKind,
-  TAgentDocumentKindDetails
-} from './types/base/agent-document-kind.types.js'
 
 const FINISH_DOCUMENT_DESCRIPTION = `Finishes a document you wrote in this session, such as /session/report.md, after checking it. The file must exist and have text. When its kind has a form, it must have every section of the form, each filled with more than its guidance, and stay within the size limit. It must have no section headed "Not covered": a document with that section is not finished.
 
