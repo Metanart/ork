@@ -1,5 +1,3 @@
-import type { TContractForm } from '@/contracts'
-
 export type TAgentDocumentKind =
   /** What is to be done and how to tell that it is done. */
   | 'task'
@@ -19,12 +17,3 @@ export type TAgentDocumentKind =
   | 'findings'
   /** A document given from outside, to read as it is. It has no form. */
   | 'reference'
-
-export type TAgentDocumentKindDetails = {
-  readonly [GKind in TAgentDocumentKind]: {
-    readonly kind: GKind
-    readonly description: string
-    readonly form?: TContractForm
-    readonly unfinishedGuidance?: string
-  }
-}[TAgentDocumentKind]

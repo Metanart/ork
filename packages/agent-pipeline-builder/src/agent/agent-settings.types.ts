@@ -1,6 +1,5 @@
-import type { TAgentToolName } from '../agent-tool/agent-tool.types.js'
-
-export type TAnthropicModelId = 'Opus5.5' | 'Fable5.2'
+export type TAnthropicModelId =
+  'claude-opus-5-5' | 'claude-fable-5-2' | 'claude-sonnet-5-5' | 'claude-haiku-5-5'
 
 export type TAnthropicModelPath = `anthropic/${TAnthropicModelId}`
 
@@ -44,7 +43,7 @@ export type TAgentSettings = {
   /** What the model returns of its thinking. */
   readonly thinkingDisplay?: TAgentThinkingDisplay
   /** Tools the model may call in the step. */
-  readonly activeToolNames?: readonly TAgentToolName[]
+  readonly activeToolNames?: readonly string[]
   /** Whether the model may call tools in the step. */
   readonly toolChoice?: TAgentToolChoice
   /** Whether one answer of the model may hold several tool calls. */
