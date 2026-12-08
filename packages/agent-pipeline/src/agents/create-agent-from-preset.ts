@@ -9,6 +9,7 @@ import { withProjectRules } from '@/rules'
 import { resolveSessionWorkspace } from '@/workspaces'
 
 import { buildAgentInstructions } from './build-agent-instructions.js'
+import { createCheckpointReminderProcessor } from './checkpoint-reminder-processor.js'
 import { closeSession } from './close-session.js'
 import { createFinishDocumentTool } from './finish-document-tool.js'
 import { formatDocumentPath } from './format-document-path.js'
@@ -23,9 +24,10 @@ import type { TAgentPipelineToolName } from './types/base/agent-tool.types.js'
 
 function createInputProcessors(
   preset: TAgentPreset,
-  { sessionLimitRules, maxTokenCount }: TAgentRuntime
+  { sessionLimitRules, sessionOngoingRules, maxTokenCount }: TAgentRuntime
 ): readonly InputProcessor[] {
   const isWarned = sessionLimitRules.some((rule) => rule.warning !== undefined)
+  const checkpointRule = sessionOngoingRules.find((rule) => rule.handler === 'update-checkpoint')
   return [
     ...(isWarned
       ? [
@@ -35,6 +37,7 @@ function createInputProcessors(
           })
         ]
       : []),
+    ...(checkpointRule === undefined ? [] : [createCheckpointReminderProcessor(checkpointRule)]),
     ...(maxTokenCount === undefined ? [] : [createTokenLimitProcessor({ maxTokenCount })])
   ]
 }

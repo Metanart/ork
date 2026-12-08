@@ -6,7 +6,7 @@ import { RequestContext } from '@mastra/core/request-context'
 import { createTool } from '@mastra/core/tools'
 
 import { setProjectRules } from '@/rules'
-import { REPORT_TEXT } from '@/test/fixtures/contract-file-texts.js'
+import { HANDOVER_TEXT, REPORT_TEXT } from '@/test/fixtures/contract-file-texts.js'
 import { noteTool, noteToolCall } from '@/test/fixtures/note-tool.js'
 import {
   createScriptedModel,
@@ -30,6 +30,7 @@ import { AGENT_ROLES } from './types/base/agent-role.js'
 import { AGENT_STOP_MODE_WARNINGS } from './types/base/agent-stop.js'
 import { AGENT_STOP_EFFECT_WARNINGS } from './types/base/agent-stop-effect.js'
 import type { TAgentLimitRule } from './types/parts/agent-limit-rule.types.js'
+import type { TAgentOngoingRule } from './types/parts/agent-ongoing-rule.types.js'
 import { AGENT_AFTER_STOP_HANDLER_WARNINGS } from './types/relations/agent-after-stop-handler-warning.js'
 
 const PRESET: TAgentPreset = {
@@ -584,5 +585,83 @@ describe('closing a session', () => {
       path: '/session/report.md',
       error: expect.objectContaining({ code: 'EISDIR' })
     })
+  })
+})
+
+describe('reminder to update the handover', () => {
+  const CHECKPOINT_REMINDER =
+    'Update your handover at /session/handover.md now: what is done, what is in progress, the next steps and the open questions. Do not finish it with finish-document: a finished document can no longer be changed, and the session goes on.'
+
+  const CHECKPOINT_RULE: TAgentOngoingRule<'session'> = {
+    handler: 'update-checkpoint',
+    every: { limit: 'nested-scope-count', amount: 3 }
+  }
+
+  function withCheckpointRule(...limitRules: readonly TAgentLimitRule<'session'>[]): TAgentPreset {
+    return {
+      ...PRESET,
+      toolNames: ['finish-document'],
+      scopes: { session: { limitRules, ongoingRules: [CHECKPOINT_RULE] } }
+    }
+  }
+
+  function countReminders(prompt: string | undefined): number {
+    return (prompt ?? '').split(CHECKPOINT_REMINDER).length - 1
+  }
+
+  it('reminds the agent after every interval of steps and not between', async () => {
+    const { prompts } = await runSession(withCheckpointRule(STEP_COUNT_RULE), [noteToolCall])
+
+    expect(prompts.map(countReminders)).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2, 3])
+  })
+
+  it('stops reminding once the handover is finished', async () => {
+    await writeFile(join(session.directories.sessionDirectory, 'handover.md'), HANDOVER_TEXT)
+
+    const { prompts } = await runSession(withCheckpointRule(STEP_COUNT_RULE), [
+      noteToolCall,
+      noteToolCall,
+      noteToolCall,
+      { toolName: 'finish-document', toolInput: { path: '/session/handover.md' } },
+      noteToolCall
+    ])
+
+    expect(countReminders(prompts[3])).toBe(1)
+    expect(countReminders(prompts[9])).toBe(1)
+  })
+
+  it('stops reminding once the stop warning is sent', async () => {
+    const { prompts } = await runSession(
+      withCheckpointRule({
+        ...STEP_COUNT_RULE,
+        warningThreshold: 5,
+        handlers: { execution: ['warn-before-stop'], afterStop: ['start-next-from-handover'] }
+      }),
+      [noteToolCall]
+    )
+
+    expect(countReminders(prompts[3])).toBe(1)
+    expect(countReminders(prompts[9])).toBe(1)
+  })
+
+  it('stops reminding from the step that the stop warning is sent in', async () => {
+    const { prompts } = await runSession(
+      withCheckpointRule({
+        ...STEP_COUNT_RULE,
+        warningThreshold: 6,
+        handlers: { execution: ['warn-before-stop'], afterStop: ['start-next-from-handover'] }
+      }),
+      [noteToolCall]
+    )
+
+    expect(countReminders(prompts[5])).toBe(1)
+    expect(countReminders(prompts[6])).toBe(1)
+  })
+
+  it('does not remind the agent without a rule to update the checkpoint', async () => {
+    const { prompts } = await runSession(withSessionRules(STEP_COUNT_RULE), [noteToolCall])
+
+    expect(prompts).toHaveLength(10)
+    expect(countReminders(prompts[9])).toBe(0)
   })
 })

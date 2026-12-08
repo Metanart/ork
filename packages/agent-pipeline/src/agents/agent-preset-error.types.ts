@@ -1,5 +1,6 @@
 import type { TAgentPresetScope } from './types/agent-preset.types.js'
 import type { TAgentLimit } from './types/base/agent-limit.types.js'
+import type { TAgentOngoingHandler } from './types/base/agent-ongoing-handler.types.js'
 import type { TAgentSettings } from './types/base/agent-settings.types.js'
 import type { TAgentStopHandler } from './types/base/agent-stop-handler.types.js'
 import type { TAgentWorkspaceToolName } from './types/base/agent-tool.types.js'
@@ -15,12 +16,15 @@ export type TAgentPresetErrorCode =
   | 'WARNING_THRESHOLD_MISSING'
   | 'WARNING_HANDLER_MISSING'
   | 'WARNING_THRESHOLD_NOT_BELOW_MAXIMUM'
+  | 'UNSUPPORTED_ONGOING_RULE'
+  | 'DUPLICATE_ONGOING_RULE'
+  | 'ONGOING_HANDLER_DOCUMENT_NOT_WRITTEN'
 
 export type TAgentPresetErrorDetails = {
   readonly presetId: string
   readonly scope?: TAgentPresetScope
   readonly limit?: TAgentLimit
   readonly settingName?: keyof TAgentSettings
-  readonly handler?: TAgentStopHandler
+  readonly handler?: TAgentStopHandler | TAgentOngoingHandler
   readonly toolNames?: readonly TAgentWorkspaceToolName[]
 }

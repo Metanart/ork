@@ -6,6 +6,7 @@ import type {
   TAgentRuntime,
   TAgentSessionLimitRule,
   TAgentSessionMeasure,
+  TAgentSessionOngoingRule,
   TAgentStopWarning
 } from './resolve-agent-runtime.types.js'
 
@@ -18,10 +19,12 @@ import type { TAgentStopHandler } from './types/base/agent-stop-handler.types.js
 import { AGENT_PIPELINE_TOOL_NAMES } from './types/base/agent-tool.js'
 import type { TAgentPipelineToolName, TAgentToolName } from './types/base/agent-tool.types.js'
 import type { TAgentLimitRule } from './types/parts/agent-limit-rule.types.js'
+import type { TAgentOngoingRule } from './types/parts/agent-ongoing-rule.types.js'
 import type {
   TAgentStopHandlerEntry,
   TAgentStopWarningOverride
 } from './types/parts/agent-stop-rule.types.js'
+import { AGENT_DOCUMENT_KINDS_BY_ONGOING_HANDLER } from './types/relations/agent-document-kind-by-ongoing-handler.js'
 import { AGENT_DOCUMENT_KINDS_BY_STOP_HANDLER } from './types/relations/agent-document-kind-by-stop-handler.js'
 import { AGENT_SETTING_NAMES_BY_SCOPE } from './types/relations/agent-setting-name-by-scope.js'
 import type { TAgentAfterStopHandler } from './types/relations/agent-stop-handler-by-mode.types.js'
@@ -43,6 +46,11 @@ type TScopedLimitRule = {
   readonly phaseHandlers: readonly TAgentStopHandler[]
   readonly afterStop: readonly TAgentAfterStopHandler[]
   readonly warningText?: string
+}
+
+type TScopedOngoingRule = {
+  readonly scope: TAgentPresetScope
+  readonly rule: TAgentOngoingRule<TAgentPresetScope>
 }
 
 type TPromptCacheLifetimeMinutes = NonNullable<TAgentSettings['promptCacheLifetimeMinutes']>
@@ -309,6 +317,71 @@ function toSessionLimitRule(
   }
 }
 
+function listOngoingRules(preset: TAgentPreset): readonly TScopedOngoingRule[] {
+  return PRESET_SCOPES.flatMap((scope) =>
+    (preset.scopes[scope]?.ongoingRules ?? []).map((rule) => ({ scope, rule }))
+  )
+}
+
+function checkOngoingHandlerDocuments(
+  preset: TAgentPreset,
+  ongoingRules: readonly TScopedOngoingRule[]
+): void {
+  const writtenKinds = listWrittenDocumentKinds(preset)
+  for (const { scope, rule } of ongoingRules) {
+    const requiredKinds: readonly TAgentDocumentKind[] =
+      AGENT_DOCUMENT_KINDS_BY_ONGOING_HANDLER[rule.handler]
+    if (requiredKinds.length > 0 && !requiredKinds.some((kind) => writtenKinds.includes(kind))) {
+      throw new AgentPresetError(
+        'ONGOING_HANDLER_DOCUMENT_NOT_WRITTEN',
+        `The preset ${preset.id} runs the ongoing handler ${rule.handler} in the ${scope} scope, but its agent writes none of the documents the handler requires: ${requiredKinds.join(', ')}`,
+        { presetId: preset.id, scope, limit: rule.every.limit, handler: rule.handler }
+      )
+    }
+  }
+}
+
+function isSupportedOngoingRule({ scope, rule }: TScopedOngoingRule): boolean {
+  return (
+    scope === 'session' &&
+    rule.every.limit === 'nested-scope-count' &&
+    Number.isInteger(rule.every.amount) &&
+    rule.every.amount > 0
+  )
+}
+
+function resolveSessionOngoingRules(preset: TAgentPreset): readonly TAgentSessionOngoingRule[] {
+  const ongoingRules = listOngoingRules(preset)
+  checkOngoingHandlerDocuments(preset, ongoingRules)
+  const resolvedRules: TScopedOngoingRule[] = []
+  for (const scopedRule of ongoingRules) {
+    const { scope, rule } = scopedRule
+    if (
+      resolvedRules.some(
+        (resolvedRule) => resolvedRule.scope === scope && resolvedRule.rule.handler === rule.handler
+      )
+    ) {
+      throw new AgentPresetError(
+        'DUPLICATE_ONGOING_RULE',
+        `The preset ${preset.id} sets two rules for the ongoing handler ${rule.handler} of the ${scope} scope`,
+        { presetId: preset.id, scope, handler: rule.handler }
+      )
+    }
+    if (!isSupportedOngoingRule(scopedRule)) {
+      throw new AgentPresetError(
+        'UNSUPPORTED_ONGOING_RULE',
+        `The preset ${preset.id} runs the ongoing handler ${rule.handler} every ${String(rule.every.amount)} of the ${rule.every.limit} limit of the ${scope} scope, but the runtime runs it only every whole number of steps of a session`,
+        { presetId: preset.id, scope, limit: rule.every.limit, handler: rule.handler }
+      )
+    }
+    resolvedRules.push(scopedRule)
+  }
+  return resolvedRules.map(({ rule }) => ({
+    handler: rule.handler,
+    stepInterval: rule.every.amount
+  }))
+}
+
 export function resolveAgentRuntime(preset: TAgentPreset): TAgentRuntime {
   const pipelineToolNames = resolvePipelineToolNames(preset)
   checkExternalStopRules(preset)
@@ -347,6 +420,7 @@ export function resolveAgentRuntime(preset: TAgentPreset): TAgentRuntime {
   return {
     ...limitValues,
     sessionLimitRules,
+    sessionOngoingRules: resolveSessionOngoingRules(preset),
     anthropicOptions: resolveAnthropicOptions(preset),
     pipelineToolNames
   }

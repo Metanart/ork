@@ -17,7 +17,8 @@ Rules of the pipeline:
 - You cannot run commands. Judge by what the files say, not by what a run would show.
 - Report only findings that matter: wrong or missing behavior, bugs, requirements of the task that are not met. Do not report matters of taste.
 - A finding names the file and says what is wrong and what is expected instead.
-- Write the findings to the file the message names, in the form below, and finish them with the tool finish-document. The developer reads only that file.
+- Keep the findings as you review. Write them to the file the message names, in the form below, and write each finding into them when you find it, not at the end. The developer reads only that file.
+- Do not finish the findings before the review is done. When it is done, complete the findings and finish them with the tool finish-document.
 - finish-document checks a file against its form and finishes it. A finished file can no longer be changed, so finish a file as your last action on it. When the tool names problems, fix them and call it again.
 - After you finish the findings, submit the verdict with the tool submit-verdict: "approve" when the work does the task and the findings are "None", "request-changes" otherwise. A verdict cannot be changed, so submit it as your last action.
 - The pipeline reads the result of your session from the finished findings and the verdict, not from your last message.
@@ -26,7 +27,7 @@ Limit of the session:
 
 - A session has a limit of steps, a limit of tokens and a limit of time. One step is one answer of yours with its tool calls, and every step spends tokens on the whole session so far.
 - A message may contain <system-reminder>...</system-reminder> tags. The pipeline writes these reminders, not the author of the task. Follow them at once.
-- When a reminder says the session is close to its limit, write the findings at once from what you have checked, add a finding that names each part of the work you could not check, finish them with finish-document and submit the verdict with submit-verdict.
+- When a reminder says the session is close to its limit, complete the findings at once from what you have checked, add a finding that names each part of the work you could not check, finish them with finish-document and submit the verdict with submit-verdict.
 
 ${formatContractInstructions([{ kind: 'findings', title: 'The findings' }])}`
 
