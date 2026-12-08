@@ -1,5 +1,4 @@
-/** What may follow from the effect of a limit. */
-export type TLimitAftermath =
+export type TAgentStopAftermath =
   /** The result of the last action is never seen. */
   | 'last-result-unseen'
   /** An action cut before it was complete is not carried out. */
@@ -8,9 +7,9 @@ export type TLimitAftermath =
   | 'action-half-done'
   /** No report and no handover is written, so whoever continues does not know what is done. */
   | 'handover-missing'
-  /** The unit ends without its result. */
+  /** The scope ends without its result. */
   | 'result-missing'
-  /** The unit ends with an error instead of a result. */
+  /** The scope ends with an error instead of a result. */
   | 'ends-with-error'
   /** The work goes on with an error instead of a result: the model tries another way, repeats the action or loops. */
   | 'continues-after-error'
@@ -18,7 +17,7 @@ export type TLimitAftermath =
   | 'continues-on-partial-data'
   /** The files of the work stay inconsistent: code without tests, a broken import, one of several related files changed. */
   | 'work-left-inconsistent'
-  /** The stopped unit counts towards the budget of the unit above it, so less is left for later. */
+  /** The stopped scope counts towards the budget of the scope above it, so less is left for later. */
   | 'budget-spent'
   /** The tokens of lost work are paid. A later start after the prompt cache expired pays its input in full. */
   | 'tokens-wasted'
