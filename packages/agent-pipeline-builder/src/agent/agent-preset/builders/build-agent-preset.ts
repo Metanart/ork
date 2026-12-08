@@ -15,6 +15,7 @@ export function buildAgentPreset(definition: TAgentPresetDefinition): TAgentPres
       description: AGENT_SPECIALIZATION_DESCRIPTIONS[specialization]
     })),
     model: definition.model,
+    settings: definition.settings ?? {},
     documentKinds: {
       reads: [...documentKinds.reads],
       writes: [...documentKinds.writes]
