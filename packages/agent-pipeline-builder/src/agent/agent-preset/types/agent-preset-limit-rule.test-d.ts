@@ -43,6 +43,46 @@ describe('TAgentPresetLimitRuleDefinition', () => {
     }>().not.toExtend<TAgentPresetLimitRuleDefinition>()
   })
 
+  it('accepts a pause where the running scope is left to finish', () => {
+    expectTypeOf<{
+      readonly scope: 'session'
+      readonly limit: 'token-count'
+      readonly value: number
+      readonly effect: 'end-after-current'
+      readonly mode: 'pause'
+    }>().toExtend<TAgentPresetLimitRuleDefinition>()
+  })
+
+  it('rejects an effect that the limit does not allow', () => {
+    expectTypeOf<{
+      readonly scope: 'session'
+      readonly limit: 'nested-scope-count'
+      readonly value: number
+      readonly effect: 'interrupt-current'
+      readonly mode: 'stop'
+    }>().not.toExtend<TAgentPresetLimitRuleDefinition>()
+  })
+
+  it('rejects a mode that the effect does not allow', () => {
+    expectTypeOf<{
+      readonly scope: 'session'
+      readonly limit: 'duration'
+      readonly value: number
+      readonly effect: 'interrupt-current'
+      readonly mode: 'pause'
+    }>().not.toExtend<TAgentPresetLimitRuleDefinition>()
+  })
+
+  it('rejects a rule on the retry count', () => {
+    expectTypeOf<{
+      readonly scope: 'tool'
+      readonly limit: 'retry-count'
+      readonly value: number
+      readonly effect: 'interrupt-current'
+      readonly mode: 'stop'
+    }>().not.toExtend<TAgentPresetLimitRuleDefinition>()
+  })
+
   it('rejects a rule on a task', () => {
     expectTypeOf<{
       readonly scope: 'task'
