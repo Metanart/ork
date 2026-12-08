@@ -4,6 +4,7 @@ import type { TAgentSettingsByScope } from '../../agent-settings/relations/agent
 import type { TAgentModelPath } from '../../agent-settings/types/agent-settings.types.js'
 import type { TAgentSpecialization } from '../../agent-specialization/types/agent-specialization.types.js'
 
+import type { TAgentPresetFailureRule } from './agent-preset-failure-rule.types.js'
 import type {
   TAgentPresetLimitRule,
   TAgentPresetLimitRuleDefinition
@@ -16,6 +17,7 @@ export type TAgentPresetDefinition = {
   readonly model: TAgentModelPath
   readonly settings?: TAgentSettingsByScope['session']
   readonly limitRules?: readonly TAgentPresetLimitRuleDefinition[]
+  readonly failureRules?: readonly TAgentPresetFailureRule[]
 }
 
 export type TAgentPreset = {
@@ -29,6 +31,7 @@ export type TAgentPreset = {
   readonly model: TAgentModelPath
   readonly settings: TAgentSettingsByScope['session']
   readonly limitRules: readonly TAgentPresetLimitRule[]
+  readonly failureRules: readonly TAgentPresetFailureRule[]
   readonly documentKinds: {
     readonly reads: readonly TAgentDocumentKind[]
     readonly writes: readonly TAgentDocumentKind[]

@@ -43,3 +43,5 @@ export type TAgentHandlerTrigger =
   | 'stop'
   /** The scope has ended after its stop. */
   | 'after-stop'
+  /** The scope has ended with an error. */
+  | 'after-failure'

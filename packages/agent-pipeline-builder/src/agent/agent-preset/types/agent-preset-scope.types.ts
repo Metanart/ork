@@ -1,3 +1,3 @@
-import type { TAgentScope } from '../../agent-scope/types/agent-scope.types.js'
+import type { AGENT_PRESET_SCOPES } from '../const/agent-preset-scope.js'
 
-export type TAgentPresetScope = Exclude<TAgentScope, 'task'>
+export type TAgentPresetScope = (typeof AGENT_PRESET_SCOPES)[number]
