@@ -7,11 +7,14 @@ import type {
 } from './resolve-agent-runtime.types.js'
 
 import type { TAgentPreset, TAgentPresetScope } from './types/agent-preset.types.js'
+import type { TAgentDocumentKind } from './types/base/agent-document-kind.types.js'
 import type { TAgentLimit } from './types/base/agent-limit.types.js'
 import type { TAgentSettings } from './types/base/agent-settings.types.js'
 import type { TAgentStopEffect } from './types/base/agent-stop-effect.types.js'
 import type { TAgentStopHandler } from './types/base/agent-stop-handler.types.js'
 import type { TAgentLimitRule } from './types/parts/agent-limit-rule.types.js'
+import { AGENT_DOCUMENT_KINDS_BY_ROLE } from './types/relations/agent-document-kind-by-role.js'
+import { AGENT_DOCUMENT_KINDS_BY_STOP_HANDLER } from './types/relations/agent-document-kind-by-stop-handler.js'
 import { AGENT_SETTING_NAMES_BY_SCOPE } from './types/relations/agent-setting-name-by-scope.js'
 
 type TRuntimeLimitField =
@@ -180,6 +183,30 @@ function findLimitMechanism({ scope, rule }: TScopedLimitRule): TLimitMechanism 
   )
 }
 
+function listWrittenDocumentKinds({ profile }: TAgentPreset): readonly TAgentDocumentKind[] {
+  return profile.documents?.writes ?? AGENT_DOCUMENT_KINDS_BY_ROLE[profile.role].writes
+}
+
+function checkStopHandlerDocuments(
+  preset: TAgentPreset,
+  limitRules: readonly TScopedLimitRule[]
+): void {
+  const writtenKinds = listWrittenDocumentKinds(preset)
+  for (const { scope, rule, handlers } of limitRules) {
+    for (const handler of handlers) {
+      const requiredKinds: readonly TAgentDocumentKind[] =
+        AGENT_DOCUMENT_KINDS_BY_STOP_HANDLER[handler]
+      if (requiredKinds.length > 0 && !requiredKinds.some((kind) => writtenKinds.includes(kind))) {
+        throw new AgentPresetError(
+          'STOP_HANDLER_DOCUMENT_NOT_WRITTEN',
+          `The preset ${preset.id} runs the stop handler ${handler} for the ${rule.limit} limit of the ${scope} scope, but its agent writes none of the documents the handler requires: ${requiredKinds.join(', ')}`,
+          { presetId: preset.id, scope, limit: rule.limit, handler }
+        )
+      }
+    }
+  }
+}
+
 function checkStopHandlers(
   presetId: string,
   { scope, rule, handlers }: TScopedLimitRule,
@@ -233,10 +260,12 @@ export function resolveAgentRuntime(preset: TAgentPreset): TAgentRuntime {
   checkToolNames(preset)
   checkExternalStopRules(preset)
   checkSettings(preset)
+  const limitRules = listLimitRules(preset)
+  checkStopHandlerDocuments(preset, limitRules)
   const limitValues: Partial<Record<TRuntimeLimitField, number>> = {}
   const warningValues: Partial<Record<TStopWarningField, number>> = {}
   const resolvedRules: TScopedLimitRule[] = []
-  for (const scopedRule of listLimitRules(preset)) {
+  for (const scopedRule of limitRules) {
     const { scope, rule } = scopedRule
     const details = { presetId: preset.id, scope, limit: rule.limit }
     if (resolvedRules.some((resolvedRule) => isSameLimit(resolvedRule, scopedRule))) {

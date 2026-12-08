@@ -1,7 +1,2 @@
-export { checkContractFile, CONTRACT_FILES, formatContractTemplate } from './contract-file.js'
-export type {
-  TContractFile,
-  TContractFileCheck,
-  TContractKind,
-  TContractSection
-} from './contract-file.types.js'
+export { checkContractFile, formatContractTemplate } from './contract-file.js'
+export type { TContractFileCheck, TContractForm, TContractSection } from './contract-file.types.js'

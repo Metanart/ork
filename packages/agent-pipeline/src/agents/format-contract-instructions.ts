@@ -1,12 +1,14 @@
-import { CONTRACT_FILES, formatContractTemplate, type TContractKind } from '@/contracts'
+import { formatContractTemplate } from '@/contracts'
 
-export function formatContractInstructions(
-  kinds: readonly { readonly kind: TContractKind; readonly title: string }[]
-): string {
-  const forms = kinds.map(
-    ({ kind, title }) =>
-      `${title}, at most ${String(CONTRACT_FILES[kind].maxCharacterCount)} characters:\n\n${formatContractTemplate(kind)}`
-  )
+import type { TTitledDocumentKind } from './format-contract-instructions.types.js'
+
+import { AGENT_DOCUMENT_KINDS } from './types/base/agent-document-kind.js'
+
+export function formatContractInstructions(kinds: readonly TTitledDocumentKind[]): string {
+  const forms = kinds.map(({ kind, title }) => {
+    const { form } = AGENT_DOCUMENT_KINDS[kind]
+    return `${title}, at most ${String(form.maxCharacterCount)} characters:\n\n${formatContractTemplate(form)}`
+  })
   return [
     'Forms of your files:',
     '',

@@ -10,6 +10,8 @@ import {
 
 import { agents } from './agents.js'
 
+import { AGENT_DOCUMENT_KINDS } from './types/base/agent-document-kind.js'
+
 let session: ITemporarySession
 
 beforeEach(async () => {
@@ -30,14 +32,14 @@ describe('agents', () => {
   it('gives the developer the forms of the report and the handover', async () => {
     const instructions = await agents['developer-agent']?.getInstructions()
 
-    expect(instructions).toContain(formatContractTemplate('report'))
-    expect(instructions).toContain(formatContractTemplate('handover'))
+    expect(instructions).toContain(formatContractTemplate(AGENT_DOCUMENT_KINDS.report.form))
+    expect(instructions).toContain(formatContractTemplate(AGENT_DOCUMENT_KINDS.handover.form))
   })
 
-  it('gives the reviewer the form of the review', async () => {
+  it('gives the reviewer the form of the findings', async () => {
     const instructions = await agents['reviewer-agent']?.getInstructions()
 
-    expect(instructions).toContain(formatContractTemplate('review'))
+    expect(instructions).toContain(formatContractTemplate(AGENT_DOCUMENT_KINDS.findings.form))
   })
 
   it('lets the developer write the work', async () => {

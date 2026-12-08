@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { checkContractFile, CONTRACT_FILES, formatContractTemplate } from './contract-file.js'
+import { checkContractFile, formatContractTemplate } from './contract-file.js'
+import type { TContractForm } from './contract-file.types.js'
+
+const HANDOVER_FORM: TContractForm = {
+  maxCharacterCount: 8_000,
+  sections: [
+    { heading: 'Done', guidance: 'What is finished, file by file.' },
+    { heading: 'In progress', guidance: 'What is started and where it stopped.' },
+    { heading: 'Next steps', guidance: 'The next steps in order.' },
+    { heading: 'Open questions', guidance: 'What is unclear. Write "None" when nothing is.' }
+  ]
+}
 
 const HANDOVER = [
   '## Done',
@@ -23,7 +34,7 @@ const HANDOVER = [
 
 describe('formatContractTemplate', () => {
   it('writes every section of the file as a heading with its guidance in order', () => {
-    expect(formatContractTemplate('handover')).toBe(
+    expect(formatContractTemplate(HANDOVER_FORM)).toBe(
       [
         '## Done',
         '',
@@ -48,19 +59,19 @@ describe('formatContractTemplate', () => {
 
 describe('checkContractFile', () => {
   it('accepts a file with every section filled', () => {
-    expect(checkContractFile('handover', HANDOVER)).toEqual({
+    expect(checkContractFile(HANDOVER_FORM, HANDOVER)).toEqual({
       isValid: true,
       missingSections: [],
       emptySections: [],
       characterCount: HANDOVER.length,
-      maxCharacterCount: CONTRACT_FILES.handover.maxCharacterCount
+      maxCharacterCount: HANDOVER_FORM.maxCharacterCount
     })
   })
 
   it('names the sections the file lacks', () => {
     const text = HANDOVER.replace('## In progress', 'In progress:')
 
-    expect(checkContractFile('handover', text)).toMatchObject({
+    expect(checkContractFile(HANDOVER_FORM, text)).toMatchObject({
       isValid: false,
       missingSections: ['In progress']
     })
@@ -69,14 +80,14 @@ describe('checkContractFile', () => {
   it('names the sections without text', () => {
     const text = HANDOVER.replace('Negative numbers in sum.test.ts.', '   ')
 
-    expect(checkContractFile('handover', text)).toMatchObject({
+    expect(checkContractFile(HANDOVER_FORM, text)).toMatchObject({
       isValid: false,
       emptySections: ['In progress']
     })
   })
 
   it('counts a section that only repeats its guidance as empty', () => {
-    const check = checkContractFile('handover', formatContractTemplate('handover'))
+    const check = checkContractFile(HANDOVER_FORM, formatContractTemplate(HANDOVER_FORM))
 
     expect(check).toMatchObject({
       isValid: false,
@@ -87,32 +98,21 @@ describe('checkContractFile', () => {
   it('accepts a heading with spaces after it', () => {
     const text = HANDOVER.replace('## Next steps', '## Next steps   ')
 
-    expect(checkContractFile('handover', text)).toMatchObject({ isValid: true })
+    expect(checkContractFile(HANDOVER_FORM, text)).toMatchObject({ isValid: true })
   })
 
   it('accepts a file of exactly the size limit', () => {
-    const text = HANDOVER.padEnd(CONTRACT_FILES.handover.maxCharacterCount, '.')
+    const text = HANDOVER.padEnd(HANDOVER_FORM.maxCharacterCount, '.')
 
-    expect(checkContractFile('handover', text)).toMatchObject({ isValid: true })
+    expect(checkContractFile(HANDOVER_FORM, text)).toMatchObject({ isValid: true })
   })
 
   it('rejects a file longer than the size limit', () => {
-    const text = HANDOVER.padEnd(CONTRACT_FILES.handover.maxCharacterCount + 1, '.')
+    const text = HANDOVER.padEnd(HANDOVER_FORM.maxCharacterCount + 1, '.')
 
-    expect(checkContractFile('handover', text)).toMatchObject({
+    expect(checkContractFile(HANDOVER_FORM, text)).toMatchObject({
       isValid: false,
-      characterCount: CONTRACT_FILES.handover.maxCharacterCount + 1
+      characterCount: HANDOVER_FORM.maxCharacterCount + 1
     })
-  })
-
-  it.each([
-    { kind: 'report', headings: ['Changes', 'Decisions', 'Open questions'] },
-    { kind: 'handover', headings: ['Done', 'In progress', 'Next steps', 'Open questions'] },
-    { kind: 'review', headings: ['Findings'] }
-  ] as const)('expects the sections $headings in the $kind', ({ kind, headings }) => {
-    const text = headings.map((heading) => `## ${heading}\n\nNone.\n`).join('\n')
-
-    expect(checkContractFile(kind, text)).toMatchObject({ isValid: true })
-    expect(checkContractFile(kind, '')).toMatchObject({ missingSections: headings })
   })
 })
