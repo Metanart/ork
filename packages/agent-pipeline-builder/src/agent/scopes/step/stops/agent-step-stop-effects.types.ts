@@ -6,7 +6,7 @@ export type TAgentSessionStepStopEffect =
   | 'end-after-tool-call'
   /** Does not start the next tool call of the step and lets the tool calls after it go on. */
   | 'skip-tool-call'
-  /** Ends the answer of the model where it reaches the stop and keeps what came before. */
+  /** Ends the answer of the model where it reaches the stop and keeps what came before. A tool call that was cut before it was complete is not carried out. */
   | 'truncate-answer'
 
 export type TAgentSessionStepStopEffectInstructions = Readonly<
