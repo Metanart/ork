@@ -10,6 +10,12 @@ import type {
   TAgentSessionLimitStopEffects
 } from '../scopes/session/limits/agent-session-limits.types.js'
 import type {
+  TAgentSessionNoticeDefinitions,
+  TAgentSessionNoticeInstructions,
+  TAgentSessionNoticeSettings
+} from '../scopes/session/notices/agent-session-notices.types.js'
+import type { TAgentSessionStopEffectInstructions } from '../scopes/session/stops/agent-session-stop-effects.types.js'
+import type {
   TAgentSessionStepLimitInstructions,
   TAgentSessionStepLimitMaximums,
   TAgentSessionStepLimitSettings,
@@ -30,10 +36,12 @@ import type { TAgentTool } from '../tools/agent-tools.types.js'
 export type TAgentSessionPresetDefinition = {
   limits?: Partial<TAgentSessionLimitMaximums>
   limitStopEffects?: Partial<TAgentSessionLimitStopEffects>
+  notices?: TAgentSessionNoticeDefinitions
 }
 
 export type TAgentSessionPreset = {
   limits: TAgentSessionLimitSettings
+  notices: TAgentSessionNoticeSettings
 }
 
 export type TAgentStepPresetDefinition = {
@@ -71,6 +79,8 @@ export type TAgentPresetBuildOptions = {
   sessionLimitInstructions?: Partial<TAgentSessionLimitInstructions>
   stepLimitInstructions?: Partial<TAgentSessionStepLimitInstructions>
   toolCallLimitInstructions?: Partial<TAgentToolCallLimitInstructions>
+  sessionStopEffectInstructions?: Partial<TAgentSessionStopEffectInstructions>
+  sessionNoticeInstructions?: Partial<TAgentSessionNoticeInstructions>
 }
 
 export type TAgentPreset = {

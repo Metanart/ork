@@ -1,3 +1,5 @@
+import type { TAgentSessionLimit } from '../limits/agent-session-limits.types.js'
+
 export type TAgentSessionNotice =
   /** Tells the agent ahead that it will be stopped, so that it finishes what it is doing and reports. */
   | 'warn-before-stop'
@@ -17,3 +19,54 @@ export type TAgentSessionNoticeTrigger =
 export type TAgentSessionNoticeTriggerByNotice = Readonly<
   Record<TAgentSessionNotice, TAgentSessionNoticeTrigger>
 >
+
+export type TAgentSessionWarnBeforeStopNoticeDefinition = {
+  thresholdRatio?: number
+}
+
+export type TAgentSessionWarnBeforeStopNoticeSetting = {
+  trigger: TAgentSessionNoticeTrigger
+  thresholdRatio: number
+  instructionsByLimit: Readonly<Record<TAgentSessionLimit, string | null>>
+}
+
+export type TAgentSessionUpdateCheckpointNoticeDefinition = {
+  intervalByLimit: Partial<Record<TAgentSessionLimit, number>>
+}
+
+export type TAgentSessionUpdateCheckpointNoticeSetting = {
+  trigger: TAgentSessionNoticeTrigger
+  intervalByLimit: Readonly<Record<TAgentSessionLimit, number | null>>
+  instructions: string | null
+}
+
+export type TAgentSessionWriteHandoverNoticeDefinition = {
+  reservedAgentStepCount?: number
+}
+
+export type TAgentSessionWriteHandoverNoticeSetting = {
+  trigger: TAgentSessionNoticeTrigger
+  reservedAgentStepCount: number
+  instructions: string | null
+}
+
+export type TAgentSessionNoticeWithOwnInstructions = Exclude<
+  TAgentSessionNotice,
+  'warn-before-stop'
+>
+
+export type TAgentSessionNoticeInstructions = Readonly<
+  Record<TAgentSessionNoticeWithOwnInstructions, string | null>
+>
+
+export type TAgentSessionNoticeDefinitions = {
+  'warn-before-stop'?: TAgentSessionWarnBeforeStopNoticeDefinition | null
+  'update-checkpoint'?: TAgentSessionUpdateCheckpointNoticeDefinition | null
+  'write-handover'?: TAgentSessionWriteHandoverNoticeDefinition | null
+}
+
+export type TAgentSessionNoticeSettings = {
+  'warn-before-stop': TAgentSessionWarnBeforeStopNoticeSetting | null
+  'update-checkpoint': TAgentSessionUpdateCheckpointNoticeSetting | null
+  'write-handover': TAgentSessionWriteHandoverNoticeSetting | null
+}
