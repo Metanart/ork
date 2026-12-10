@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Agent } from '@mastra/core/agent'
@@ -6,6 +6,7 @@ import type { Agent } from '@mastra/core/agent'
 import {
   buildAgentPreset,
   buildDocumentKindPresets,
+  type TAgentCapability,
   type TAgentPreset
 } from '@metanart/agent-pipeline-builder'
 
@@ -39,6 +40,26 @@ const FINISH_REPORT: TScriptedAnswer = {
   toolCalls: [{ toolName: 'finish-document', input: { documentKind: 'report' } }]
 }
 const SAY_DONE: TScriptedAnswer = { text: 'The work is done.' }
+const NOTES_TEXT = 'The notes of the work folder.'
+const PRINT_MARKER_SCRIPT = "console.log('printed-' + 'by-the-command')\n"
+const PRINT_LATE_SCRIPT = "setTimeout(() => console.log('printed-' + 'too-late'), 20000)\n"
+const COMMAND_TOOL_NAME = 'mastra_workspace_execute_command'
+const READ_NOTES: TScriptedAnswer = {
+  toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/work/notes.txt' } }]
+}
+const CHANGE_NOTES: TScriptedAnswer = {
+  toolCalls: [
+    {
+      toolName: 'mastra_workspace_write_file',
+      input: { path: '/work/notes.txt', content: 'The changed notes.' }
+    }
+  ]
+}
+const WORK_FOLDER_INSTRUCTIONS = 'The work folder is at /work for the file tools.'
+const READ_ONLY_INSTRUCTIONS = 'You can read its files, but you cannot change them.'
+const COMMAND_INSTRUCTIONS =
+  'A command runs inside the work folder and names its files without /work: ' +
+  'the file /work/src/main.ts is src/main.ts for a command.'
 
 const createTemporaryDirectory = useTemporaryDirectories()
 
@@ -49,10 +70,13 @@ function buildDeveloperPreset(modelName: string | null = MODEL_NAME): TAgentPres
   )
 }
 
-function createDeveloperAgent(scriptedModel: TScriptedModel): Agent {
+function createDeveloperAgent(
+  scriptedModel: TScriptedModel,
+  agentPreset: TAgentPreset = buildDeveloperPreset()
+): Agent {
   return createAgentFromPreset({
     agentPresetName: 'developer',
-    agentPreset: buildDeveloperPreset(),
+    agentPreset,
     documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
     resolveModel: () => scriptedModel.model
   })
@@ -74,7 +98,7 @@ async function runDeveloperSession(
   const sessionDirectory = await openDeveloperSession()
   const scriptedModel = createScriptedModel(answers)
   await createDeveloperAgent(scriptedModel).generate('Write your report.', {
-    requestContext: createSessionRequestContext(sessionDirectory),
+    requestContext: createSessionRequestContext({ sessionDirectory }),
     maxSteps: answers.length
   })
   return { sessionDirectory, scriptedModel }
@@ -82,6 +106,61 @@ async function runDeveloperSession(
 
 function readReport(sessionDirectory: string): Promise<string> {
   return readFile(resolveDocumentFilePath(sessionDirectory, 'report'), 'utf8')
+}
+
+type TWorkSessionOptions = {
+  readonly answers: readonly TScriptedAnswer[]
+  readonly capabilities?: readonly TAgentCapability[]
+  readonly toolCallDurationLimit?: number
+  readonly hasWorkDirectory?: boolean
+}
+
+type TWorkSession = {
+  readonly sessionDirectory: string
+  readonly workDirectory: string
+  readonly scriptedModel: TScriptedModel
+}
+
+async function runWorkSession({
+  answers,
+  capabilities = ['read-files', 'write-files', 'run-commands'],
+  toolCallDurationLimit,
+  hasWorkDirectory = true
+}: TWorkSessionOptions): Promise<TWorkSession> {
+  const sessionDirectory = await openDeveloperSession()
+  const workDirectory = join(await createTemporaryDirectory(), 'work')
+  await mkdir(workDirectory)
+  await writeFile(join(workDirectory, 'notes.txt'), NOTES_TEXT)
+  await writeFile(join(workDirectory, 'print-marker.mjs'), PRINT_MARKER_SCRIPT)
+  await writeFile(join(workDirectory, 'print-late.mjs'), PRINT_LATE_SCRIPT)
+  const scriptedModel = createScriptedModel(answers)
+  const agentPreset = buildAgentPreset(
+    {
+      role: 'developer',
+      capabilities,
+      ...(toolCallDurationLimit === undefined
+        ? {}
+        : { toolCall: { limits: { duration: toolCallDurationLimit } } })
+    },
+    { modelNameByTier: { balanced: MODEL_NAME } }
+  )
+  await createDeveloperAgent(scriptedModel, agentPreset).generate('Do the work.', {
+    requestContext: createSessionRequestContext(
+      hasWorkDirectory ? { sessionDirectory, workDirectory } : { sessionDirectory }
+    ),
+    maxSteps: answers.length
+  })
+  return { sessionDirectory, workDirectory, scriptedModel }
+}
+
+function readSystemText(scriptedModel: TScriptedModel): string {
+  return JSON.stringify(
+    scriptedModel.prompts[0]?.filter((message) =>
+      typeof message === 'object' && message !== null && 'role' in message
+        ? message.role === 'system'
+        : false
+    )
+  )
 }
 
 function matchToolResult(toolName: string, toolOutput: unknown): unknown {
@@ -327,5 +406,165 @@ describe('an agent in a session', () => {
     await createDeveloperAgent(scriptedModel).generate(MESSAGE)
 
     expect(scriptedModel.toolNamesByCall[0]).toEqual(['finish-document'])
+  })
+})
+
+describe('an agent in a session with a work folder', () => {
+  it('reads a file of the work folder', async () => {
+    const { scriptedModel } = await runWorkSession({ answers: [READ_NOTES, SAY_DONE] })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(NOTES_TEXT)
+  })
+
+  it('changes a file of the work folder', async () => {
+    const { workDirectory } = await runWorkSession({ answers: [CHANGE_NOTES, SAY_DONE] })
+
+    expect(await readFile(join(workDirectory, 'notes.txt'), 'utf8')).toBe('The changed notes.')
+  })
+
+  it('runs a command in the work folder and gets its output', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [
+        {
+          toolCalls: [{ toolName: COMMAND_TOOL_NAME, input: { command: 'node print-marker.mjs' } }]
+        },
+        SAY_DONE
+      ]
+    })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain('printed-by-the-command')
+  })
+
+  it('stops a command that runs longer than the limit of the preset', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [
+        { toolCalls: [{ toolName: COMMAND_TOOL_NAME, input: { command: 'node print-late.mjs' } }] },
+        SAY_DONE
+      ],
+      toolCallDurationLimit: 500
+    })
+
+    expect(scriptedModel.prompts).toHaveLength(2)
+    expect(JSON.stringify(scriptedModel.prompts[1])).not.toContain('printed-too-late')
+  }, 15000)
+
+  it('cannot change a file of the work folder without the right to write files', async () => {
+    const { workDirectory } = await runWorkSession({
+      answers: [CHANGE_NOTES, SAY_DONE],
+      capabilities: ['read-files', 'run-commands']
+    })
+
+    expect(await readFile(join(workDirectory, 'notes.txt'), 'utf8')).toBe(NOTES_TEXT)
+  })
+
+  it('reads a file of the work folder without the right to write files', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [READ_NOTES, SAY_DONE],
+      capabilities: ['read-files']
+    })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(NOTES_TEXT)
+  })
+
+  it('writes its document without the right to write files', async () => {
+    const { sessionDirectory } = await runWorkSession({
+      answers: [WRITE_REPORT, SAY_DONE],
+      capabilities: ['read-files']
+    })
+
+    expect(await readReport(sessionDirectory)).toBe(FILLED_REPORT_TEXT)
+  })
+
+  it('does not see the work folder without the right to read files', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [READ_NOTES, SAY_DONE],
+      capabilities: []
+    })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).not.toContain(NOTES_TEXT)
+  })
+
+  it('has the command tool with the right to run commands', async () => {
+    const { scriptedModel } = await runWorkSession({ answers: [SAY_DONE] })
+
+    expect(scriptedModel.toolNamesByCall[0]).toContain(COMMAND_TOOL_NAME)
+  })
+
+  it('has no command tool without the right to run commands', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [SAY_DONE],
+      capabilities: ['read-files', 'write-files']
+    })
+
+    expect(scriptedModel.toolNamesByCall[0]).not.toContain(COMMAND_TOOL_NAME)
+  })
+
+  it('has no command tool in a session without a work folder', async () => {
+    const { scriptedModel } = await runWorkSession({ answers: [SAY_DONE], hasWorkDirectory: false })
+
+    expect(scriptedModel.toolNamesByCall[0]).not.toContain(COMMAND_TOOL_NAME)
+  })
+
+  it('leaves no link to the documents in the work folder', async () => {
+    const { workDirectory } = await runWorkSession({
+      answers: [
+        {
+          toolCalls: [{ toolName: COMMAND_TOOL_NAME, input: { command: 'node print-marker.mjs' } }]
+        },
+        SAY_DONE
+      ]
+    })
+
+    expect((await readdir(workDirectory)).sort()).toEqual([
+      'notes.txt',
+      'print-late.mjs',
+      'print-marker.mjs'
+    ])
+  })
+
+  it('is told where the work folder is and where a command runs', async () => {
+    const { scriptedModel } = await runWorkSession({ answers: [SAY_DONE] })
+
+    expect(readSystemText(scriptedModel)).toContain(
+      JSON.stringify('\n\n' + WORK_FOLDER_INSTRUCTIONS + ' ' + COMMAND_INSTRUCTIONS).slice(1, -1)
+    )
+  })
+
+  it('is told that it cannot change the files without the right to write files', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [SAY_DONE],
+      capabilities: ['read-files']
+    })
+
+    expect(readSystemText(scriptedModel)).toContain(
+      JSON.stringify('\n\n' + WORK_FOLDER_INSTRUCTIONS + ' ' + READ_ONLY_INSTRUCTIONS).slice(1, -1)
+    )
+  })
+
+  it('is told nothing about commands without the right to run commands', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [SAY_DONE],
+      capabilities: ['read-files', 'write-files']
+    })
+
+    expect(readSystemText(scriptedModel)).not.toContain('A command runs')
+  })
+
+  it('is told only where a command runs with the right to run commands alone', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [SAY_DONE],
+      capabilities: ['run-commands']
+    })
+
+    expect(readSystemText(scriptedModel)).toContain(
+      JSON.stringify('\n\nA command runs inside the work folder.').slice(1, -1)
+    )
+    expect(readSystemText(scriptedModel)).not.toContain('/work')
+  })
+
+  it('is told nothing about a work folder in a session without one', async () => {
+    const { scriptedModel } = await runWorkSession({ answers: [SAY_DONE], hasWorkDirectory: false })
+
+    expect(readSystemText(scriptedModel)).not.toContain('work folder')
   })
 })
