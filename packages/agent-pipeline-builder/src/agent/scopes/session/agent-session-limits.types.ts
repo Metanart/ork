@@ -1,4 +1,4 @@
-import type { TCommonLimit } from '../../shared/limits/limits.types.js'
+import type { TCommonLimit } from '../../../shared/limits/limits.types.js'
 
 export type TAgentSessionLimit =
   | TCommonLimit
@@ -8,3 +8,5 @@ export type TAgentSessionLimit =
   | 'repeated-agent-step-count'
   /** Levels of subagents below the session: a tool call of the session starts a session, and so on down. */
   | 'subagent-depth'
+
+export type TAgentSessionLimitInstructions = Readonly<Record<TAgentSessionLimit, string>>

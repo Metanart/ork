@@ -1,4 +1,4 @@
-import type { TCommonLimit } from '../../shared/limits/limits.types.js'
+import type { TCommonLimit } from '../../../shared/limits/limits.types.js'
 
 export type TAgentSessionStepLimit =
   | TCommonLimit
@@ -8,3 +8,5 @@ export type TAgentSessionStepLimit =
   | 'input-token-count'
   /** Output tokens of the model call of the step, thinking and tool inputs included. */
   | 'output-token-count'
+
+export type TAgentSessionStepLimitInstructions = Readonly<Record<TAgentSessionStepLimit, string>>
