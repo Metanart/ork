@@ -1,5 +1,6 @@
 import type { TWrittenDocumentKind } from '../../document/kinds/document-kinds.types.js'
 import { buildLimitSettings } from '../../shared/limits/build-limit-settings.js'
+import { multiplyAndRoundDown } from '../../shared/numbers/multiply-and-round-down.js'
 import { buildRecordFromKeys } from '../../shared/records/build-record-from-keys.js'
 import type { TAgentSessionCompactionSetting } from '../scopes/session/compaction/agent-session-compaction.types.js'
 import { DEFAULT_AGENT_SESSION_COMPACTION_INSTRUCTIONS } from '../scopes/session/compaction/agent-session-compaction-instructions.js'
@@ -107,12 +108,23 @@ function resolveStepLimitWarningThreshold(
     return null
   }
 
-  const warnedEventThreshold =
-    compactionSetting === null
-      ? limitSetting.maximum
-      : limitSetting.maximum * compactionSetting.thresholdRatio
+  const warnedEventThreshold = compactionSetting?.threshold ?? limitSetting.maximum
 
-  return Math.round(warnedEventThreshold * warningThresholdRatio)
+  return multiplyAndRoundDown(warnedEventThreshold, warningThresholdRatio)
+}
+
+function resolveSessionLimitWarningThreshold(
+  limit: TAgentSessionLimit,
+  sessionLimitSettings: TAgentSessionLimitSettings,
+  warningThresholdRatio: number
+): number | null {
+  const limitSetting = sessionLimitSettings[limit]
+
+  if (limitSetting === null) {
+    return null
+  }
+
+  return multiplyAndRoundDown(limitSetting.maximum, warningThresholdRatio)
 }
 
 function buildAgentSessionWarnBeforeStopNoticeSetting(
@@ -132,7 +144,20 @@ function buildAgentSessionWarnBeforeStopNoticeSetting(
 
   return {
     trigger: AGENT_SESSION_NOTICE_TRIGGER_BY_NOTICE['warn-before-stop'],
-    thresholdRatio,
+    thresholdBySessionLimit: buildRecordFromKeys<TAgentSessionLimit, number | null>(
+      AGENT_SESSION_LIMITS,
+      (limit) => resolveSessionLimitWarningThreshold(limit, sessionLimitSettings, thresholdRatio)
+    ),
+    thresholdByStepLimit: buildRecordFromKeys<TAgentSessionStepLimitWithWarning, number | null>(
+      AGENT_SESSION_STEP_LIMITS_WITH_WARNING,
+      (limit) =>
+        resolveStepLimitWarningThreshold(
+          limit,
+          parameters.stepLimitSettings,
+          compactionSetting,
+          thresholdRatio
+        )
+    ),
     instructionsBySessionLimit: buildRecordFromKeys<TAgentSessionLimit, string | null>(
       AGENT_SESSION_LIMITS,
       (limit) => resolveSessionLimitWarningInstructions(limit, sessionLimitSettings, options)
@@ -145,16 +170,6 @@ function buildAgentSessionWarnBeforeStopNoticeSetting(
           parameters.stepLimitSettings,
           compactionSetting,
           options
-        )
-    ),
-    thresholdByStepLimit: buildRecordFromKeys<TAgentSessionStepLimitWithWarning, number | null>(
-      AGENT_SESSION_STEP_LIMITS_WITH_WARNING,
-      (limit) =>
-        resolveStepLimitWarningThreshold(
-          limit,
-          parameters.stepLimitSettings,
-          compactionSetting,
-          thresholdRatio
         )
     )
   }
@@ -235,13 +250,17 @@ function buildAgentSessionCompactionSetting(
     return null
   }
 
-  if (parameters.stepLimitSettings['input-token-count'] === null) {
+  const conversationSizeLimitSetting = parameters.stepLimitSettings['input-token-count']
+
+  if (conversationSizeLimitSetting === null) {
     return null
   }
 
   return {
-    thresholdRatio:
-      compactionDefinition?.thresholdRatio ?? DEFAULT_AGENT_SESSION_COMPACTION_THRESHOLD_RATIO,
+    threshold: multiplyAndRoundDown(
+      conversationSizeLimitSetting.maximum,
+      compactionDefinition?.thresholdRatio ?? DEFAULT_AGENT_SESSION_COMPACTION_THRESHOLD_RATIO
+    ),
     instructions: resolveSessionCompactionInstructions(options)
   }
 }

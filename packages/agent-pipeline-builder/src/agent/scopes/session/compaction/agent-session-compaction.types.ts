@@ -3,6 +3,6 @@ export type TAgentSessionCompactionDefinition = {
 }
 
 export type TAgentSessionCompactionSetting = {
-  thresholdRatio: number
+  threshold: number
   instructions: string | null
 }
