@@ -2,6 +2,7 @@ import type {
   TDocumentKindUnfinishedInstructions,
   TWrittenDocumentKind
 } from '../../document/kinds/document-kinds.types.js'
+import type { TAgentModelEffort } from '../models/agent-models.types.js'
 import type { TAgentRole, TAgentRoleInstructions } from '../roles/agent-roles.types.js'
 import type {
   TAgentSessionLimitInstructions,
@@ -33,6 +34,20 @@ import type {
 } from '../specializations/agent-specializations.types.js'
 import type { TAgentTool } from '../tools/agent-tools.types.js'
 
+export type TAgentModelPresetDefinition<GModelName extends string = string> = {
+  name?: GModelName
+  fallbackNames?: readonly GModelName[]
+  effort?: TAgentModelEffort
+  temperature?: number
+}
+
+export type TAgentModelPreset<GModelName extends string = string> = {
+  name: GModelName | null
+  fallbackNames: readonly GModelName[]
+  effort: TAgentModelEffort | null
+  temperature: number | null
+}
+
 export type TAgentSessionPresetDefinition = {
   limits?: Partial<TAgentSessionLimitMaximums>
   limitStopEffects?: Partial<TAgentSessionLimitStopEffects>
@@ -62,9 +77,10 @@ export type TAgentToolCallPreset = {
   limits: TAgentToolCallLimitSettings
 }
 
-export type TAgentPresetDefinition = {
+export type TAgentPresetDefinition<GModelName extends string = string> = {
   role: TAgentRole
   specialization?: TAgentSpecialization
+  model?: TAgentModelPresetDefinition<GModelName>
   tools?: readonly TAgentTool[]
   writtenDocumentKinds?: readonly TWrittenDocumentKind[]
   session?: TAgentSessionPresetDefinition
@@ -83,9 +99,10 @@ export type TAgentPresetBuildOptions = {
   sessionNoticeInstructions?: Partial<TAgentSessionNoticeInstructions>
 }
 
-export type TAgentPreset = {
+export type TAgentPreset<GModelName extends string = string> = {
   role: TAgentRole
   specialization: TAgentSpecialization | null
+  model: TAgentModelPreset<GModelName>
   tools: readonly TAgentTool[]
   writtenDocumentKinds: readonly TWrittenDocumentKind[]
   session: TAgentSessionPreset
