@@ -1,6 +1,5 @@
-import { DEFAULT_AGENT_WRITTEN_DOCUMENT_KINDS_BY_ROLE } from '../documents/agent-written-document-kinds-by-role.js'
-import { DEFAULT_AGENT_TOOLS_BY_ROLE } from '../tools/agent-tools-by-role.js'
-
+import { DEFAULT_AGENT_PRESET_DEFINITION_BY_ROLE } from './roles/agent-preset-definition-by-role.js'
+import type { TDefaultAgentRoleModelName } from './roles/agent-preset-definition-by-role.types.js'
 import type {
   TAgentPreset,
   TAgentPresetBuildOptions,
@@ -11,20 +10,23 @@ import { buildAgentModelPreset } from './build-agent-model-preset.js'
 import { buildAgentSessionPreset } from './build-agent-session-preset.js'
 import { buildAgentStepPreset } from './build-agent-step-preset.js'
 import { buildAgentToolCallPreset } from './build-agent-tool-call-preset.js'
+import { mergeAgentPresetDefinitions } from './merge-agent-preset-definitions.js'
 
 export function buildAgentPreset<GModelName extends string = string>(
-  definition: TAgentPresetDefinition<GModelName>,
+  authorDefinition: TAgentPresetDefinition<GModelName>,
   options: TAgentPresetBuildOptions = {}
-): TAgentPreset<GModelName> {
-  const { role } = definition
-  const writtenDocumentKinds =
-    definition.writtenDocumentKinds ?? DEFAULT_AGENT_WRITTEN_DOCUMENT_KINDS_BY_ROLE[role]
+): TAgentPreset<GModelName | TDefaultAgentRoleModelName> {
+  const definition = mergeAgentPresetDefinitions<TDefaultAgentRoleModelName, GModelName>(
+    DEFAULT_AGENT_PRESET_DEFINITION_BY_ROLE[authorDefinition.role],
+    authorDefinition
+  )
+  const writtenDocumentKinds = definition.writtenDocumentKinds ?? []
 
   const agentPresetWithoutInstructions = {
-    role,
+    role: definition.role,
     specialization: definition.specialization ?? null,
     model: buildAgentModelPreset(definition.model ?? {}),
-    tools: definition.tools ?? DEFAULT_AGENT_TOOLS_BY_ROLE[role],
+    tools: definition.tools ?? [],
     writtenDocumentKinds,
     session: buildAgentSessionPreset(definition.session ?? {}, writtenDocumentKinds, options),
     step: buildAgentStepPreset(definition.step ?? {}),

@@ -37,7 +37,7 @@ import type { TAgentTool } from '../tools/agent-tools.types.js'
 export type TAgentModelPresetDefinition<GModelName extends string = string> = {
   name?: GModelName
   fallbackNames?: readonly GModelName[]
-  effort?: TAgentModelEffort
+  effort?: TAgentModelEffort | null
   temperature?: number
 }
 
@@ -86,6 +86,24 @@ export type TAgentPresetDefinition<GModelName extends string = string> = {
   session?: TAgentSessionPresetDefinition
   step?: TAgentStepPresetDefinition
   toolCall?: TAgentToolCallPresetDefinition
+}
+
+type TAgentModelPresetDefinitionModelName<GModelDefinition> =
+  | (GModelDefinition extends { name?: infer GModelName } ? Extract<GModelName, string> : never)
+  | (GModelDefinition extends { fallbackNames?: infer GFallbackNames }
+      ? GFallbackNames extends readonly (infer GModelName)[]
+        ? Extract<GModelName, string>
+        : never
+      : never)
+
+export type TAgentPresetDefinitionModelName<GDefinition> = GDefinition extends {
+  model?: infer GModelDefinition
+}
+  ? TAgentModelPresetDefinitionModelName<NonNullable<GModelDefinition>>
+  : never
+
+export type TAgentPresetDefinitionByRole = {
+  readonly [GRole in TAgentRole]: TAgentPresetDefinition & { role: GRole }
 }
 
 export type TAgentPresetBuildOptions = {
