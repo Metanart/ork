@@ -1,0 +1,203 @@
+# Adapter guide
+
+An adapter is the code that runs the presets of this package in an agent framework. The package gives data and pure functions. The adapter owns everything that happens at run time: it starts the model, counts, stops, and reads and writes files.
+
+This guide says what each part of a built preset means and what the adapter has to do with it. The types of the package carry the same meaning in their comments; this guide is for a reader who has only the JSON files.
+
+## Get the presets
+
+There are two ways, and they give the same data.
+
+Build in memory, when the adapter is written in TypeScript and can import the package:
+
+```ts
+import {
+  buildAgentPresetsFromConfig,
+  buildDocumentKindPresets,
+  loadAgentPipelineBuilderConfig
+} from '@metanart/agent-pipeline-builder'
+
+const { config } = await loadAgentPipelineBuilderConfig()
+const agentPresetByName = buildAgentPresetsFromConfig(config)
+const documentKindPresetByKind = buildDocumentKindPresets(config.documentKindForms)
+```
+
+Read the files that the command `agent-pipeline-builder build` writes:
+
+```
+<output directory>/
+  agents/<agent preset name>.json
+  documents/<document kind>.json
+```
+
+The output directory is `static` unless the config or the option `--output-directory` names another one.
+
+Take every value from the presets. A config can change the forms of the documents, the texts and the limits, so a value that the adapter writes in its own code goes out of date.
+
+## Terms
+
+- A **session** is one run of one agent on one task.
+- A **step** is one call of the model with its answer. The answer can hold several tool calls.
+- A **tool call** is one call of one tool, with its result.
+
+These are the three scopes of the limits.
+
+## The agent preset
+
+| Field                         | What the adapter does with it                                                                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`, `specialization`      | Nothing. They say what the preset was built from.                                                                                            |
+| `model.name`                  | Runs this model. `null` means that the config gives no model name for the tier of the agent: the adapter cannot start the agent and says so. |
+| `model.tier`                  | Nothing. The name is already chosen by it.                                                                                                   |
+| `model.fallbackNames`         | Tries these models in their order when the main one does not answer.                                                                         |
+| `model.effort`                | Sets the reasoning effort of the provider: `low`, `medium` or `high`. `null` leaves the default of the provider.                             |
+| `model.temperature`           | Sets the temperature. `null` leaves the default of the provider.                                                                             |
+| `instructions`                | Gives the text to the model as the instructions of the agent, as it is.                                                                      |
+| `tools`                       | Declares each tool and carries it out. See "Tools of the package".                                                                           |
+| `capabilities`                | Gives the agent the tools of the framework that these capabilities allow. See "Capabilities".                                                |
+| `writtenDocumentKinds`        | Creates one document of each kind for the session. See "Documents".                                                                          |
+| `session`, `step`, `toolCall` | Counts, warns, compacts and stops. See "Limits", "Notices" and "Compaction".                                                                 |
+
+## Documents
+
+A session has one document of each kind that the agent writes. The input of the tool `finish-document` names a document by its kind alone, so two documents of one kind in a session cannot be told apart.
+
+A document kind preset holds:
+
+| Field      | Meaning                                                                                                                            |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `kind`     | The document kind.                                                                                                                 |
+| `format`   | The format of the text. It is `markdown`.                                                                                          |
+| `purpose`  | What a document of this kind is for.                                                                                               |
+| `sections` | The sections in their order: the `heading`, whether the section `isRequired`, and the `instructions` that say what to write in it. |
+| `template` | The text of a new document: the headings of the required sections. It is empty when the form has no required sections.             |
+
+The adapter:
+
+1. Creates each document of the agent from its `template` before the first step of the session.
+2. Gives the agent a way to change its own documents. This does not depend on `capabilities`: an agent without `write-files` still writes its documents.
+3. Tells the agent where its documents are. The instructions of the agent describe the form of each document and do not say where it is.
+
+The reference, a document given from outside, has no form and no preset.
+
+## Tools of the package
+
+Each entry of `tools` is a whole contract: the `name`, the `description` for the model, and the `inputSchema` and the `outputSchema` in JSON Schema. The package does not carry the tools out. The adapter does.
+
+### finish-document
+
+The input is `documentKind`, one of the kinds that the agent writes. The adapter:
+
+1. Reads the text of the document of this kind.
+2. Checks the text against the form:
+
+   ```ts
+   import { checkDocumentText } from '@metanart/agent-pipeline-builder'
+
+   const documentProblems = checkDocumentText(documentKindPresetByKind[documentKind], documentText)
+   ```
+
+3. When the list is empty, closes the document, so that it can no longer be changed, and returns `{ isFinished: true, problems: [] }`.
+4. When the list is not empty, leaves the document open and returns `isFinished: false` with the `message` of every problem in `problems`.
+
+`checkDocumentText` reports a required section that is missing, a section that has no text, and a section that is in the text more than once. It takes a line that starts with `## ` for the heading of a section, and it does not take lines inside a fenced code block for headings. It allows sections that the form does not have, and it does not check the order of the sections.
+
+### submit-verdict
+
+The input is `verdict`: `approved` when the work can go on as it is, `changes-required` when it has to be changed first. The verdict is about the findings of the agent, and the description of the tool tells the agent to finish its findings first. So the adapter submits the verdict only when the `findings` document of the session is finished, and returns `{ isSubmitted: true, problems: [] }`. Otherwise it returns `isSubmitted: false` and says in `problems` what stops it. A submitted verdict can no longer be changed.
+
+## Capabilities
+
+The capabilities say what the agent may do in the working directory. The adapter chooses the tools of the framework that fit them.
+
+| Capability     | The agent may                                                |
+| -------------- | ------------------------------------------------------------ |
+| `read-files`   | read the files of the working directory and search in them   |
+| `write-files`  | create, change and delete the files of the working directory |
+| `run-commands` | run commands in the working directory                        |
+
+An agent that has `run-commands` and does not have `write-files` runs commands that must leave the files of the working directory as they are. A command can still change a file, so the adapter protects the working directory as well as the framework allows. The preset cannot guarantee it.
+
+An empty list means that the agent works on its documents alone.
+
+## Limits
+
+`session.limits`, `step.limits` and `toolCall.limits` hold one entry for each limit of the scope. `null` means that the limit is off. A limit that is on holds its `maximum`, its `unit` and its `stopEffect`.
+
+A count reaches a maximum when it is equal to it or greater. The same holds for every threshold in this guide.
+
+The units are `millisecond`, `token`, `microdollar` and `count`.
+
+### What the limits count
+
+| Limit                       | Scopes        | What it counts                                                                                   |
+| --------------------------- | ------------- | ------------------------------------------------------------------------------------------------ |
+| `duration`                  | all           | Time from the start of the scope.                                                                |
+| `token-count`               | all           | Tokens of the scope, input and output together, cache reads and writes included.                 |
+| `cost`                      | all           | Money that the scope spends, counted from its tokens at the price of the model and of the cache. |
+| `agent-step-count`          | session       | Steps of the session.                                                                            |
+| `tool-call-count`           | session, step | Tool calls of the session in all its steps together, or tool calls in the answer of the step.    |
+| `repeated-agent-step-count` | session       | Identical steps in a row.                                                                        |
+| `subagent-depth`            | session       | Levels of subagents below the session.                                                           |
+| `input-token-count`         | step          | Input tokens that the model call of the step receives: the size of its context.                  |
+| `output-token-count`        | step          | Output tokens of the model call of the step, thinking and tool inputs included.                  |
+| `tool-result-token-count`   | tool call     | Tokens of the result that the tool returns to the model.                                         |
+
+Two steps are identical when they make the same tool calls: the same tools with the same inputs in the same order. The text of the answers is not compared, and a step without tool calls is not counted. The count is the length of the run, and the first step that differs starts it again.
+
+### What the stop effects do
+
+| Stop effect            | Scopes    | What the adapter does                                                                                                                                  |
+| ---------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `interrupt`            | all       | Interrupts the scope in the middle of its work.                                                                                                        |
+| `end-after-agent-step` | session   | Lets the running step finish and starts no next one.                                                                                                   |
+| `end-after-tool-call`  | step      | Lets the running tool calls of the step finish and starts no next one.                                                                                 |
+| `skip-tool-call`       | step      | Does not start the next tool call of the step and lets the tool calls after it go on.                                                                  |
+| `truncate-answer`      | step      | Ends the answer of the model where it reaches the stop and keeps what came before. A tool call that was cut before it was complete is not carried out. |
+| `truncate-tool-result` | tool call | Ends the result of the tool where it reaches the stop and keeps what came before.                                                                      |
+
+## Notices
+
+A notice is a text that the adapter sends to the agent at a set moment. It reaches the agent as a message that is added to its conversation before its next step. An entry of `session.notices` that is `null` is off. An entry that is on names its `trigger`: `threshold`, `interval` or `stop`.
+
+### warn-before-stop
+
+It tells the agent ahead that a limit is close.
+
+- `thresholdBySessionLimit` holds the count of each session limit at which the notice is sent, and `instructionsBySessionLimit` holds the text for that limit. The text depends on the stop effect of the limit.
+- `thresholdByStepLimit` and `instructionsByStepLimit` hold the same for the step limit `input-token-count`. When the compaction is on, this threshold is counted from the threshold of the compaction, and the text warns about the compaction. When it is off, both speak about the limit itself.
+- A `null` threshold means no notice for that limit.
+
+The notice is sent once for a limit, when its count first reaches the threshold. For a count that starts again, such as the identical steps in a row, it is sent every time the count reaches the threshold again.
+
+### update-checkpoint
+
+It reminds the agent to update its handover. `intervalByLimit` holds an interval for each session limit, or `null`. Every time the count of a limit grows by its interval, the adapter sends `instructions`, whether a stop comes or not. No role has this notice by default.
+
+### write-handover
+
+It lets the stopped agent write its report and its handover. When a limit stops the session, the adapter sends `instructions` and lets the agent make at most `reservedAgentStepCount` more steps, whichever limit of the session stopped it.
+
+The reserved steps come over the limit of the steps: with a limit of 100 steps and 3 reserved steps the session makes at most 103.
+
+The notice is `null` for an agent that does not write a `handover`, unless its definition switches the notice on.
+
+## Compaction
+
+`session.compaction` is `null` when the compaction is off: the definition of the agent switched it off, or the step limit `input-token-count` is off.
+
+When it is on, the adapter looks at the input of each step before the step starts. When the input would reach `threshold` tokens, the adapter replaces the conversation with a summary of it. `instructions` is what the model is told when it writes the summary. The instructions of the agent and its tools stay as they are.
+
+The step limit `input-token-count` stays in force above the threshold: it stops a step whose input is too large after the compaction as well.
+
+## What the package does not define
+
+The adapter or the pipeline above it decides these:
+
+- the task that the agent gets, and how it is given;
+- the working directory of the session;
+- where the documents of the session are stored and how their files are named;
+- how a finished document and a submitted verdict are kept from change, and who reads them;
+- which documents the agent reads, and where they come from;
+- how tokens are counted and at what prices the cost is counted;
+- what happens after the session is stopped.
