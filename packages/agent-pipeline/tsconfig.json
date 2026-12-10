@@ -6,16 +6,11 @@
     "composite": false,
     "noEmit": true,
     "paths": {
-      "@/agents": ["./src/agents/public-api.ts"],
-      "@/contracts": ["./src/contracts/public-api.ts"],
       "@/config": ["./src/config/public-api.ts"],
       "@/github": ["./src/github/public-api.ts"],
-      "@/processors": ["./src/processors/public-api.ts"],
       "@/rules": ["./src/rules/public-api.ts"],
-      "@/tasks": ["./src/tasks/public-api.ts"],
-      "@/workspaces": ["./src/workspaces/public-api.ts"],
-      "@/test/*": ["./test/*"]
+      "@/tasks": ["./src/tasks/public-api.ts"]
     }
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts"]
 }
