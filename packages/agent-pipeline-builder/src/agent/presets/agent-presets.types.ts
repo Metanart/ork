@@ -4,9 +4,16 @@ import type {
 } from '../../document/kinds/document-kinds.types.js'
 import type { TAgentRole, TAgentRoleInstructions } from '../roles/agent-roles.types.js'
 import type {
+  TAgentSessionLimitInstructions,
   TAgentSessionLimitMaximums,
-  TAgentSessionLimitSettings
+  TAgentSessionLimitSettings,
+  TAgentSessionLimitStopEffects
 } from '../scopes/session/limits/agent-session-limits.types.js'
+import type {
+  TAgentSessionStepLimitMaximums,
+  TAgentSessionStepLimitSettings,
+  TAgentSessionStepLimitStopEffects
+} from '../scopes/step/limits/agent-step-limits.types.js'
 import type {
   TAgentSpecialization,
   TAgentSpecializationInstructions
@@ -15,10 +22,20 @@ import type { TAgentTool } from '../tools/agent-tools.types.js'
 
 export type TAgentSessionPresetDefinition = {
   limits?: Partial<TAgentSessionLimitMaximums>
+  limitStopEffects?: Partial<TAgentSessionLimitStopEffects>
 }
 
 export type TAgentSessionPreset = {
   limits: TAgentSessionLimitSettings
+}
+
+export type TAgentStepPresetDefinition = {
+  limits?: Partial<TAgentSessionStepLimitMaximums>
+  limitStopEffects?: Partial<TAgentSessionStepLimitStopEffects>
+}
+
+export type TAgentStepPreset = {
+  limits: TAgentSessionStepLimitSettings
 }
 
 export type TAgentPresetDefinition = {
@@ -27,12 +44,14 @@ export type TAgentPresetDefinition = {
   tools?: readonly TAgentTool[]
   writtenDocumentKinds?: readonly TWrittenDocumentKind[]
   session?: TAgentSessionPresetDefinition
+  step?: TAgentStepPresetDefinition
 }
 
 export type TAgentPresetBuildOptions = {
   roleInstructions?: Partial<TAgentRoleInstructions>
   specializationInstructions?: Partial<TAgentSpecializationInstructions>
   documentKindUnfinishedInstructions?: Partial<TDocumentKindUnfinishedInstructions>
+  sessionLimitInstructions?: Partial<TAgentSessionLimitInstructions>
 }
 
 export type TAgentPreset = {
@@ -41,5 +60,6 @@ export type TAgentPreset = {
   tools: readonly TAgentTool[]
   writtenDocumentKinds: readonly TWrittenDocumentKind[]
   session: TAgentSessionPreset
+  step: TAgentStepPreset
   instructions: string
 }

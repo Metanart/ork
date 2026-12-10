@@ -3,6 +3,7 @@ import type {
   TLimitSetting,
   TLimitUnit
 } from '../../../../shared/limits/limits.types.js'
+import type { TAgentSessionStopEffect } from '../stops/agent-session-stop-effects.types.js'
 
 export type TAgentSessionLimit =
   | TCommonLimit
@@ -15,10 +16,18 @@ export type TAgentSessionLimit =
   /** Levels of subagents below the session: a tool call of the session starts a session, and so on down. */
   | 'subagent-depth'
 
-export type TAgentSessionLimitInstructions = Readonly<Record<TAgentSessionLimit, string>>
+export type TAgentSessionLimitInstructions = Readonly<Record<TAgentSessionLimit, string | null>>
 
 export type TAgentSessionLimitUnitByLimit = Readonly<Record<TAgentSessionLimit, TLimitUnit>>
 
 export type TAgentSessionLimitMaximums = Readonly<Record<TAgentSessionLimit, number | null>>
 
-export type TAgentSessionLimitSettings = Readonly<Record<TAgentSessionLimit, TLimitSetting | null>>
+export type TAgentSessionLimitStopEffects = Readonly<
+  Record<TAgentSessionLimit, TAgentSessionStopEffect>
+>
+
+export type TAgentSessionLimitSetting = TLimitSetting<TAgentSessionStopEffect>
+
+export type TAgentSessionLimitSettings = Readonly<
+  Record<TAgentSessionLimit, TAgentSessionLimitSetting | null>
+>

@@ -8,7 +8,21 @@ export type TCommonLimit =
 
 export type TLimitUnit = 'millisecond' | 'token' | 'microdollar' | 'count'
 
-export type TLimitSetting = {
+export type TLimitSetting<GStopEffect extends string> = {
   maximum: number
   unit: TLimitUnit
+  stopEffect: GStopEffect
+}
+
+export type TLimitSettings<GLimit extends string, GStopEffect extends string> = Readonly<
+  Record<GLimit, TLimitSetting<GStopEffect> | null>
+>
+
+export type TLimitSettingsBuildParameters<GLimit extends string, GStopEffect extends string> = {
+  limits: readonly GLimit[]
+  unitByLimit: Readonly<Record<GLimit, TLimitUnit>>
+  defaultMaximums: Readonly<Record<GLimit, number | null>>
+  defaultStopEffects: Readonly<Record<GLimit, GStopEffect>>
+  customMaximums: Partial<Record<GLimit, number | null>>
+  customStopEffects: Partial<Record<GLimit, GStopEffect>>
 }
