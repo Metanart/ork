@@ -19,5 +19,3 @@ export type TDocumentKind =
   | 'reference'
 
 export type TWrittenDocumentKind = Exclude<TDocumentKind, 'reference'>
-
-export type TDocumentKindUnfinishedInstructions = Readonly<Record<TDocumentKind, string | null>>

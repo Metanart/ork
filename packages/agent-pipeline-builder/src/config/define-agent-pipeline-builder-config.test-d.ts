@@ -50,6 +50,31 @@ describe('defineAgentPipelineBuilderConfig', () => {
       }
     })
   })
+
+  it('rejects the document kind forms in the build options, where they would be given twice', () => {
+    defineAgentPipelineBuilderConfig({
+      // @ts-expect-error
+      buildOptions: { documentKindForms: { report: { purpose: 'A custom purpose.' } } }
+    })
+  })
+
+  it('rejects a form of the reference, which has no form', () => {
+    defineAgentPipelineBuilderConfig({
+      documentKindForms: {
+        // @ts-expect-error
+        reference: { purpose: 'A custom purpose.' }
+      }
+    })
+  })
+
+  it('rejects a form of an unknown document kind', () => {
+    defineAgentPipelineBuilderConfig({
+      documentKindForms: {
+        // @ts-expect-error
+        memo: { purpose: 'A custom purpose.' }
+      }
+    })
+  })
 })
 
 describe('buildAgentPresetsFromConfig', () => {

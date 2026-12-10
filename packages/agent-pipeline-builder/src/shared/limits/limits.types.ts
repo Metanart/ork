@@ -9,6 +9,7 @@ export type TCommonLimit =
 export type TLimitUnit = 'millisecond' | 'token' | 'microdollar' | 'count'
 
 export type TLimitSetting<GStopEffect extends string> = {
+  /** A count reaches the maximum when it is equal to it or greater. The same holds for every threshold. */
   maximum: number
   unit: TLimitUnit
   stopEffect: GStopEffect

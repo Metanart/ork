@@ -1,5 +1,5 @@
 export type TAgentPipelineBuilderCliCommand =
-  /** Builds the agent presets of the config file and writes them into the output directory. */
+  /** Builds the presets of the agents and of the document kinds and writes them into the output directory. */
   'build'
 
 export type TAgentPipelineBuilderCliTextWriter = (text: string) => void
@@ -14,4 +14,11 @@ export type TAgentPipelineBuilderCliRunParameters = {
 export type TAgentPipelineBuilderCliBuildOptions = {
   configFilePath?: string
   outputDirectory?: string
+}
+
+export type TAgentPipelineBuilderCliWrittenFilesParameters = {
+  title: string
+  filePaths: readonly string[]
+  outputDirectory: string
+  writeOutput: TAgentPipelineBuilderCliTextWriter
 }

@@ -45,14 +45,35 @@ describe('runAgentPipelineBuilderCli', () => {
     await rm(workingDirectory, { recursive: true, force: true })
   })
 
-  it('builds the agent presets of the config file into its output directory', async () => {
+  it('builds the agent presets of the config file into the agents directory of its output directory', async () => {
     await writeFile(path.join(workingDirectory, DEFAULT_CONFIG_FILE_NAME), CONFIG_FILE_TEXT)
 
     await runCli(['build'])
 
-    const fileNames = await readdir(path.join(workingDirectory, 'from-config'))
+    const fileNames = await readdir(path.join(workingDirectory, 'from-config', 'agents'))
 
     expect(fileNames).toStrictEqual(['reviewer.json'])
+  })
+
+  it('builds the document kind presets into the documents directory of the output directory', async () => {
+    await writeFile(path.join(workingDirectory, DEFAULT_CONFIG_FILE_NAME), CONFIG_FILE_TEXT)
+
+    await runCli(['build'])
+
+    const fileNames = await readdir(path.join(workingDirectory, 'from-config', 'documents'))
+
+    expect(new Set(fileNames)).toStrictEqual(
+      new Set([
+        'task.json',
+        'plan.json',
+        'analysis.json',
+        'design.json',
+        'diagnosis.json',
+        'report.json',
+        'handover.json',
+        'findings.json'
+      ])
+    )
   })
 
   it('returns the exit code 0 after a build', async () => {
@@ -79,19 +100,34 @@ describe('runAgentPipelineBuilderCli', () => {
 
     await runCli(['build', '--config', 'configs/custom.config.ts'])
 
-    const fileNames = await readdir(path.join(workingDirectory, 'from-config'))
+    const fileNames = await readdir(path.join(workingDirectory, 'from-config', 'agents'))
 
     expect(fileNames).toStrictEqual(['reviewer.json'])
   })
 
-  it('prints the config file, the output directory and the written files after a build', async () => {
+  it('prints the config file and the output directory after a build', async () => {
     await writeFile(path.join(workingDirectory, DEFAULT_CONFIG_FILE_NAME), CONFIG_FILE_TEXT)
 
     const { output } = await runCli(['build'])
 
     expect(output).toContain(path.join(workingDirectory, DEFAULT_CONFIG_FILE_NAME))
     expect(output).toContain(path.join(workingDirectory, 'from-config'))
-    expect(output).toContain('reviewer.json')
+  })
+
+  it('prints the written files of the agent presets with their directory after a build', async () => {
+    await writeFile(path.join(workingDirectory, DEFAULT_CONFIG_FILE_NAME), CONFIG_FILE_TEXT)
+
+    const { output } = await runCli(['build'])
+
+    expect(output).toContain(path.join('agents', 'reviewer.json'))
+  })
+
+  it('prints the written files of the document kind presets with their directory after a build', async () => {
+    await writeFile(path.join(workingDirectory, DEFAULT_CONFIG_FILE_NAME), CONFIG_FILE_TEXT)
+
+    const { output } = await runCli(['build'])
+
+    expect(output).toContain(path.join('documents', 'report.json'))
   })
 
   it('prints nothing as an error after a build', async () => {

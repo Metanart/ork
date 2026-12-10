@@ -1,5 +1,6 @@
-import { DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS } from '../../document/kinds/document-kind-unfinished-instructions.js'
 import type { TWrittenDocumentKind } from '../../document/kinds/document-kinds.types.js'
+import { buildDocumentKindInstructions } from '../../document/presets/build-document-kind-instructions.js'
+import { buildDocumentKindPreset } from '../../document/presets/build-document-kind-preset.js'
 import { resolveLimitInstructions } from '../../shared/limits/resolve-limit-instructions.js'
 import { DEFAULT_AGENT_ROLE_INSTRUCTIONS } from '../roles/agent-role-instructions.js'
 import { DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS } from '../scopes/session/limits/agent-session-limit-instructions.js'
@@ -32,17 +33,13 @@ function resolveSpecializationInstructions(
   )
 }
 
-function resolveDocumentKindUnfinishedInstructions(
+function buildWrittenDocumentKindInstructions(
   documentKind: TWrittenDocumentKind,
   options: TAgentPresetBuildOptions
-): string | null {
-  const customInstructions = options.documentKindUnfinishedInstructions?.[documentKind]
-
-  if (customInstructions !== undefined) {
-    return customInstructions
-  }
-
-  return DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS[documentKind]
+): string {
+  return buildDocumentKindInstructions(
+    buildDocumentKindPreset(documentKind, options.documentKindForms?.[documentKind])
+  )
 }
 
 export function buildAgentInstructions(
@@ -56,7 +53,7 @@ export function buildAgentInstructions(
     options.roleInstructions?.[role] ?? DEFAULT_AGENT_ROLE_INSTRUCTIONS[role],
     resolveSpecializationInstructions(specialization, options),
     ...writtenDocumentKinds.map((documentKind) =>
-      resolveDocumentKindUnfinishedInstructions(documentKind, options)
+      buildWrittenDocumentKindInstructions(documentKind, options)
     ),
     ...resolveLimitInstructions<TAgentSessionLimit>({
       limits: AGENT_SESSION_LIMITS,

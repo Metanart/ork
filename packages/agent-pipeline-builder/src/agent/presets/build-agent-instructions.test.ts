@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS } from '../../document/kinds/document-kind-unfinished-instructions.js'
+import { buildDocumentKindInstructions } from '../../document/presets/build-document-kind-instructions.js'
+import { buildDocumentKindPreset } from '../../document/presets/build-document-kind-preset.js'
 import { DEFAULT_AGENT_ROLE_INSTRUCTIONS } from '../roles/agent-role-instructions.js'
 import { DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS } from '../scopes/session/limits/agent-session-limit-instructions.js'
 import { DEFAULT_AGENT_SESSION_STEP_LIMIT_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-instructions.js'
@@ -21,11 +22,17 @@ const TOOL_CALL_WITHOUT_LIMITS = {
   limits: { duration: null, 'tool-result-token-count': null }
 } as const
 
+const CUSTOM_REPORT_FORM = {
+  purpose: 'A custom purpose.',
+  sections: [{ heading: 'Summary', isRequired: true, instructions: 'The short version.' }]
+} as const
+
 describe('buildAgentPreset', () => {
   it('puts the default specialization instructions after the role instructions, separated by an empty line', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
       specialization: 'backend',
+      tools: [],
       writtenDocumentKinds: [],
       step: STEP_WITHOUT_LIMITS,
       session: SESSION_WITHOUT_LIMITS,
@@ -41,6 +48,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
+        tools: [],
         writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
@@ -56,6 +64,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'architect',
+        tools: [],
         writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
@@ -72,6 +81,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         specialization: 'frontend',
+        tools: [],
         writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
@@ -90,6 +100,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         specialization: 'database',
+        tools: [],
         writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
@@ -103,7 +114,7 @@ describe('buildAgentPreset', () => {
     )
   })
 
-  it('puts the unfinished instructions of the written document kinds after the specialization instructions, in the order of the list', () => {
+  it('puts the instructions of the written document kinds after the specialization instructions, in the order of the list', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
       specialization: 'backend',
@@ -117,13 +128,13 @@ describe('buildAgentPreset', () => {
       [
         DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
         DEFAULT_AGENT_SPECIALIZATION_INSTRUCTIONS.backend,
-        DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.report,
-        DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.plan
+        buildDocumentKindInstructions(buildDocumentKindPreset('report')),
+        buildDocumentKindInstructions(buildDocumentKindPreset('plan'))
       ].join('\n\n')
     )
   })
 
-  it('puts the unfinished instructions of the default document kinds of the role after the role instructions', () => {
+  it('puts the instructions of the default document kinds of the role after the role instructions', () => {
     const agentPreset = buildAgentPreset({
       role: 'architect',
       step: STEP_WITHOUT_LIMITS,
@@ -134,25 +145,13 @@ describe('buildAgentPreset', () => {
     expect(agentPreset.instructions).toBe(
       [
         DEFAULT_AGENT_ROLE_INSTRUCTIONS.architect,
-        DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.design,
-        DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.findings
+        buildDocumentKindInstructions(buildDocumentKindPreset('design')),
+        buildDocumentKindInstructions(buildDocumentKindPreset('findings'))
       ].join('\n\n')
     )
   })
 
-  it('adds nothing for a written document kind that has no unfinished instructions', () => {
-    const agentPreset = buildAgentPreset({
-      role: 'developer',
-      writtenDocumentKinds: ['handover'],
-      step: STEP_WITHOUT_LIMITS,
-      session: SESSION_WITHOUT_LIMITS,
-      toolCall: TOOL_CALL_WITHOUT_LIMITS
-    })
-
-    expect(agentPreset.instructions).toBe(DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer)
-  })
-
-  it('uses the custom unfinished instructions of a document kind instead of the default ones', () => {
+  it('describes a written document kind by the form that the options give for the kind', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
@@ -161,32 +160,18 @@ describe('buildAgentPreset', () => {
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
-      { documentKindUnfinishedInstructions: { report: 'Custom report instructions.' } }
+      { documentKindForms: { report: CUSTOM_REPORT_FORM } }
     )
 
     expect(agentPreset.instructions).toBe(
-      `${DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer}\n\nCustom report instructions.`
+      [
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
+        'Document "report". A custom purpose. Sections:\n- "Summary": The short version.'
+      ].join('\n\n')
     )
   })
 
-  it('keeps the default unfinished instructions of a document kind that has no custom ones', () => {
-    const agentPreset = buildAgentPreset(
-      {
-        role: 'developer',
-        writtenDocumentKinds: ['report'],
-        step: STEP_WITHOUT_LIMITS,
-        session: SESSION_WITHOUT_LIMITS,
-        toolCall: TOOL_CALL_WITHOUT_LIMITS
-      },
-      { documentKindUnfinishedInstructions: { plan: 'Custom plan instructions.' } }
-    )
-
-    expect(agentPreset.instructions).toBe(
-      `${DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer}\n\n${DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.report}`
-    )
-  })
-
-  it('adds the custom unfinished instructions of a document kind that has no default ones', () => {
+  it('keeps the default form of a written document kind that the options give no form', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
@@ -195,30 +180,34 @@ describe('buildAgentPreset', () => {
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
-      { documentKindUnfinishedInstructions: { handover: 'Custom handover instructions.' } }
+      { documentKindForms: { report: CUSTOM_REPORT_FORM } }
     )
 
     expect(agentPreset.instructions).toBe(
-      `${DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer}\n\nCustom handover instructions.`
+      [
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
+        buildDocumentKindInstructions(buildDocumentKindPreset('handover'))
+      ].join('\n\n')
     )
   })
 
-  it('adds nothing for a document kind whose unfinished instructions are switched off with null', () => {
+  it('adds nothing for a document kind that the agent does not write and the options give a form', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
-        writtenDocumentKinds: ['report'],
+        tools: [],
+        writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
-      { documentKindUnfinishedInstructions: { report: null } }
+      { documentKindForms: { report: CUSTOM_REPORT_FORM } }
     )
 
     expect(agentPreset.instructions).toBe(DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer)
   })
 
-  it('puts the instructions of every switched on session limit after the unfinished instructions of the documents, in the order of the limits', () => {
+  it('puts the instructions of every switched on session limit after the instructions of the documents, in the order of the limits', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
       writtenDocumentKinds: ['report'],
@@ -240,7 +229,7 @@ describe('buildAgentPreset', () => {
     expect(agentPreset.instructions).toBe(
       [
         DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
-        DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.report,
+        buildDocumentKindInstructions(buildDocumentKindPreset('report')),
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS.duration,
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['token-count'],
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS.cost,
@@ -255,6 +244,7 @@ describe('buildAgentPreset', () => {
   it('puts the instructions of the default session limits after the role instructions', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
+      tools: [],
       writtenDocumentKinds: [],
       step: STEP_WITHOUT_LIMITS,
       toolCall: TOOL_CALL_WITHOUT_LIMITS
@@ -273,6 +263,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
+        tools: [],
         writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: { limits: { 'repeated-agent-step-count': null } },
@@ -290,6 +281,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
+        tools: [],
         writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: { limits: { 'repeated-agent-step-count': null } },
@@ -307,6 +299,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
+        tools: [],
         writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: { limits: { 'repeated-agent-step-count': null } },
@@ -322,6 +315,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
+        tools: [],
         writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
@@ -336,6 +330,7 @@ describe('buildAgentPreset', () => {
   it('puts the instructions of every switched on step limit after the instructions of the session limits, in the order of the limits', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
+      tools: [],
       writtenDocumentKinds: [],
       toolCall: TOOL_CALL_WITHOUT_LIMITS,
       step: {
@@ -369,6 +364,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
+        tools: [],
         writtenDocumentKinds: [],
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS,
@@ -386,6 +382,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
+        tools: [],
         writtenDocumentKinds: [],
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS,
@@ -403,6 +400,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
+        tools: [],
         writtenDocumentKinds: [],
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS,
@@ -417,6 +415,7 @@ describe('buildAgentPreset', () => {
   it('puts the instructions of every switched on tool call limit after the instructions of the step limits, in the order of the limits', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
+      tools: [],
       writtenDocumentKinds: [],
       session: SESSION_WITHOUT_LIMITS,
       step: { limits: { 'input-token-count': null, 'output-token-count': 16_000 } },
@@ -445,6 +444,7 @@ describe('buildAgentPreset', () => {
   it('puts the instructions of the default tool call limits after the role instructions', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
+      tools: [],
       writtenDocumentKinds: [],
       step: STEP_WITHOUT_LIMITS,
       session: SESSION_WITHOUT_LIMITS
@@ -463,6 +463,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
+        tools: [],
         writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
@@ -480,6 +481,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
+        tools: [],
         writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
@@ -497,6 +499,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
+        tools: [],
         writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
@@ -512,6 +515,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
+        tools: [],
         writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
@@ -527,6 +531,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset(
       {
         role: 'developer',
+        tools: [],
         writtenDocumentKinds: [],
         step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
