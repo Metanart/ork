@@ -4,6 +4,7 @@ import type {
 } from '../../step/limits/agent-step-limits.types.js'
 import type { TAgentSessionLimit } from '../limits/agent-session-limits.types.js'
 
+/** A notice reaches the agent as a message that is added to its conversation before its next step. */
 export type TAgentSessionNotice =
   /** Tells the agent ahead that it will be stopped, so that it finishes what it is doing and reports. */
   | 'warn-before-stop'
@@ -13,7 +14,11 @@ export type TAgentSessionNotice =
   | 'write-handover'
 
 export type TAgentSessionNoticeTrigger =
-  /** A limit of the session or of a scope above it reaches its warning threshold before the stop. */
+  /**
+   * A limit of the session or of a scope above it reaches its warning threshold before the stop.
+   * The notice is sent once for a limit, when its count first reaches the threshold.
+   * For a count that starts again, such as the identical steps in a row, it is sent every time the count reaches the threshold again.
+   */
   | 'threshold'
   /** A limit of the session or of a scope above it grows by a set amount, whether a stop comes or not. */
   | 'interval'
@@ -52,6 +57,10 @@ export type TAgentSessionWriteHandoverNoticeDefinition = {
 
 export type TAgentSessionWriteHandoverNoticeSetting = {
   trigger: TAgentSessionNoticeTrigger
+  /**
+   * Steps that the stopped agent may still make after the stop, whichever limit of the session stopped it.
+   * They come over the limit of the steps: with a limit of 100 steps and 3 reserved steps the session makes at most 103.
+   */
   reservedAgentStepCount: number
   instructions: string | null
 }

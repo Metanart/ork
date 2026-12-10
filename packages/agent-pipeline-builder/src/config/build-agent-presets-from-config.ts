@@ -1,4 +1,8 @@
-import type { TAgentPreset, TAgentPresetDefinition } from '../agent/presets/agent-presets.types.js'
+import type {
+  TAgentPreset,
+  TAgentPresetBuildOptions,
+  TAgentPresetDefinition
+} from '../agent/presets/agent-presets.types.js'
 import { buildAgentPreset } from '../agent/presets/build-agent-preset.js'
 import { mergeAgentPresetDefinitions } from '../agent/presets/merge-agent-preset-definitions.js'
 import type { TDefaultAgentRoleModelName } from '../agent/presets/roles/agent-preset-definition-by-role.types.js'
@@ -25,6 +29,16 @@ function resolveAgentPresetDefinitionByName<GModelName extends string>(
   )
 }
 
+function resolveAgentPresetBuildOptions<GModelName extends string>(
+  config: TAgentPipelineBuilderConfig<GModelName>
+): TAgentPresetBuildOptions<GModelName> {
+  if (config.documentKindForms === undefined) {
+    return config.buildOptions ?? {}
+  }
+
+  return { ...config.buildOptions, documentKindForms: config.documentKindForms }
+}
+
 function buildAgentPresetFromConfig<GModelName extends string>(
   agentPresetDefinition: TAgentPresetDefinition<GModelName>,
   config: TAgentPipelineBuilderConfig<GModelName>
@@ -36,7 +50,7 @@ function buildAgentPresetFromConfig<GModelName extends string>(
 
   return buildAgentPreset(
     mergeAgentPresetDefinitions(rolePresetDefinition, agentPresetDefinition),
-    config.buildOptions
+    resolveAgentPresetBuildOptions(config)
   )
 }
 

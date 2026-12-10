@@ -10,6 +10,7 @@ import { buildAgentModelPreset } from './build-agent-model-preset.js'
 import { buildAgentSessionPreset } from './build-agent-session-preset.js'
 import { buildAgentStepPreset } from './build-agent-step-preset.js'
 import { buildAgentToolCallPreset } from './build-agent-tool-call-preset.js'
+import { buildAgentToolPresets } from './build-agent-tool-presets.js'
 import { mergeAgentPresetDefinitions } from './merge-agent-preset-definitions.js'
 
 export function buildAgentPreset<GModelName extends string = string>(
@@ -30,7 +31,11 @@ export function buildAgentPreset<GModelName extends string = string>(
       definition.model ?? {},
       options.modelNameByTier ?? {}
     ),
-    tools: definition.tools ?? [],
+    tools: buildAgentToolPresets(
+      { role: definition.role, tools: definition.tools ?? [], writtenDocumentKinds },
+      options
+    ),
+    capabilities: definition.capabilities ?? [],
     writtenDocumentKinds,
     session: buildAgentSessionPreset(
       {

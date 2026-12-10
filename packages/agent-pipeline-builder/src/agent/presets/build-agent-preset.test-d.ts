@@ -11,6 +11,11 @@ describe('buildAgentPreset', () => {
     buildAgentPreset({ role: 'developer', writtenDocumentKinds: ['reference'] })
   })
 
+  it('rejects an unknown capability', () => {
+    // @ts-expect-error
+    buildAgentPreset({ role: 'developer', capabilities: ['use-network'] })
+  })
+
   it('rejects a model name outside the list of the author', () => {
     buildAgentPreset<TTestModelName>({
       role: 'developer',

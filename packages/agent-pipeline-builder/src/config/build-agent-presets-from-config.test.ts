@@ -34,6 +34,16 @@ describe('buildAgentPresetsFromConfig', () => {
     expect(agentPresetByName['reviewer']).toStrictEqual(buildAgentPreset({ role: 'reviewer' }))
   })
 
+  it('uses the capabilities of the role preset of the config instead of the default ones of the role', () => {
+    const agentPresetByName = buildAgentPresetsFromConfig({
+      rolePresets: { reviewer: { capabilities: ['read-files'] } }
+    })
+
+    expect(agentPresetByName['reviewer']).toStrictEqual(
+      buildAgentPreset({ role: 'reviewer', capabilities: ['read-files'] })
+    )
+  })
+
   it('builds only the listed agent presets under their names', () => {
     const agentPresetByName = buildAgentPresetsFromConfig({
       agentPresets: {
@@ -106,5 +116,33 @@ describe('buildAgentPresetsFromConfig', () => {
       developer: buildAgentPreset({ role: 'developer' }, buildOptions),
       architect: buildAgentPreset({ role: 'architect' }, buildOptions)
     })
+  })
+
+  it('describes the documents of every agent preset by the document kind forms of the config', () => {
+    const documentKindForms = { report: { purpose: 'A custom purpose.' } } as const
+
+    const agentPresetByName = buildAgentPresetsFromConfig({
+      documentKindForms,
+      agentPresets: { developer: { role: 'developer' } }
+    })
+
+    expect(agentPresetByName['developer']).toStrictEqual(
+      buildAgentPreset({ role: 'developer' }, { documentKindForms })
+    )
+  })
+
+  it('applies the build options of the config together with its document kind forms', () => {
+    const documentKindForms = { report: { purpose: 'A custom purpose.' } } as const
+    const buildOptions = { roleInstructions: { developer: 'Custom developer instructions.' } }
+
+    const agentPresetByName = buildAgentPresetsFromConfig({
+      buildOptions,
+      documentKindForms,
+      agentPresets: { developer: { role: 'developer' } }
+    })
+
+    expect(agentPresetByName['developer']).toStrictEqual(
+      buildAgentPreset({ role: 'developer' }, { ...buildOptions, documentKindForms })
+    )
   })
 })

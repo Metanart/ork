@@ -1,7 +1,6 @@
-import type {
-  TDocumentKindUnfinishedInstructions,
-  TWrittenDocumentKind
-} from '../../document/kinds/document-kinds.types.js'
+import type { TWrittenDocumentKind } from '../../document/kinds/document-kinds.types.js'
+import type { TDocumentKindFormDefinitionByKind } from '../../document/presets/document-kind-presets.types.js'
+import type { TAgentCapability } from '../capabilities/agent-capabilities.types.js'
 import type {
   TAgentModelEffort,
   TAgentModelNameByTier,
@@ -41,7 +40,11 @@ import type {
   TAgentSpecialization,
   TAgentSpecializationInstructions
 } from '../specializations/agent-specializations.types.js'
-import type { TAgentTool } from '../tools/agent-tools.types.js'
+import type {
+  TAgentTool,
+  TAgentToolDescriptions,
+  TAgentToolPreset
+} from '../tools/agent-tools.types.js'
 
 export type TAgentModelPresetDefinition<GModelName extends string = string> = {
   name?: GModelName
@@ -96,11 +99,20 @@ export type TAgentToolCallPreset = {
   limits: TAgentToolCallLimitSettings
 }
 
+export type TAgentToolPresetBuildParameters = {
+  role: TAgentRole
+  tools: readonly TAgentTool[]
+  writtenDocumentKinds: readonly TWrittenDocumentKind[]
+}
+
+export type TAgentToolSchemas = Pick<TAgentToolPreset, 'inputSchema' | 'outputSchema'>
+
 export type TAgentPresetDefinition<GModelName extends string = string> = {
   role: TAgentRole
   specialization?: TAgentSpecialization
   model?: TAgentModelPresetDefinition<GModelName>
   tools?: readonly TAgentTool[]
+  capabilities?: readonly TAgentCapability[]
   writtenDocumentKinds?: readonly TWrittenDocumentKind[]
   session?: TAgentSessionPresetDefinition
   step?: TAgentStepPresetDefinition
@@ -129,7 +141,8 @@ export type TAgentPresetBuildOptions<GModelName extends string = string> = {
   modelNameByTier?: TAgentModelNameByTier<GModelName>
   roleInstructions?: Partial<TAgentRoleInstructions>
   specializationInstructions?: Partial<TAgentSpecializationInstructions>
-  documentKindUnfinishedInstructions?: Partial<TDocumentKindUnfinishedInstructions>
+  documentKindForms?: TDocumentKindFormDefinitionByKind
+  toolDescriptions?: Partial<TAgentToolDescriptions>
   sessionLimitInstructions?: Partial<TAgentSessionLimitInstructions>
   stepLimitInstructions?: Partial<TAgentSessionStepLimitInstructions>
   toolCallLimitInstructions?: Partial<TAgentToolCallLimitInstructions>
@@ -143,7 +156,8 @@ export type TAgentPreset<GModelName extends string = string> = {
   role: TAgentRole
   specialization: TAgentSpecialization | null
   model: TAgentModelPreset<GModelName>
-  tools: readonly TAgentTool[]
+  tools: readonly TAgentToolPreset[]
+  capabilities: readonly TAgentCapability[]
   writtenDocumentKinds: readonly TWrittenDocumentKind[]
   session: TAgentSessionPreset
   step: TAgentStepPreset

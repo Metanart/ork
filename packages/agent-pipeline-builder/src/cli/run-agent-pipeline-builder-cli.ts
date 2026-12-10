@@ -3,12 +3,13 @@ import { parseArgs } from 'node:util'
 
 import { loadAgentPipelineBuilderConfig } from '../config/load-agent-pipeline-builder-config.js'
 import { AgentPipelineBuilderError } from '../errors/agent-pipeline-builder-error.js'
-import { exportAgentPresets } from '../export/export-agent-presets.js'
+import { exportPresets } from '../export/export-presets.js'
 
 import type {
   TAgentPipelineBuilderCliBuildOptions,
   TAgentPipelineBuilderCliCommand,
-  TAgentPipelineBuilderCliRunParameters
+  TAgentPipelineBuilderCliRunParameters,
+  TAgentPipelineBuilderCliWrittenFilesParameters
 } from './agent-pipeline-builder-cli.types.js'
 import { AGENT_PIPELINE_BUILDER_CLI_USAGE } from './agent-pipeline-builder-cli-usage.js'
 
@@ -53,6 +54,16 @@ function assertBuildCommand(
   })
 }
 
+function writeWrittenFiles(parameters: TAgentPipelineBuilderCliWrittenFilesParameters): void {
+  const { title, filePaths, outputDirectory, writeOutput } = parameters
+
+  writeOutput(title + ': ' + String(filePaths.length))
+
+  for (const filePath of filePaths) {
+    writeOutput('  ' + path.relative(outputDirectory, filePath))
+  }
+}
+
 async function runBuildCommand(
   buildOptions: TAgentPipelineBuilderCliBuildOptions,
   parameters: TAgentPipelineBuilderCliRunParameters
@@ -66,20 +77,30 @@ async function runBuildCommand(
       : { configFilePath: buildOptions.configFilePath })
   })
 
-  const { outputDirectory, filePaths } = await exportAgentPresets(config, {
-    workingDirectory,
-    ...(buildOptions.outputDirectory === undefined
-      ? {}
-      : { outputDirectory: buildOptions.outputDirectory })
-  })
+  const { outputDirectory, agentPresetFilePaths, documentKindPresetFilePaths } =
+    await exportPresets(config, {
+      workingDirectory,
+      ...(buildOptions.outputDirectory === undefined
+        ? {}
+        : { outputDirectory: buildOptions.outputDirectory })
+    })
 
   writeOutput('Config file: ' + configFilePath)
   writeOutput('Output directory: ' + outputDirectory)
-  writeOutput('Agent preset files: ' + String(filePaths.length))
 
-  for (const filePath of filePaths) {
-    writeOutput('  ' + path.basename(filePath))
-  }
+  writeWrittenFiles({
+    title: 'Agent preset files',
+    filePaths: agentPresetFilePaths,
+    outputDirectory,
+    writeOutput
+  })
+
+  writeWrittenFiles({
+    title: 'Document kind preset files',
+    filePaths: documentKindPresetFilePaths,
+    outputDirectory,
+    writeOutput
+  })
 }
 
 function writeAgentPipelineBuilderError(

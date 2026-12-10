@@ -1,3 +1,4 @@
+export type { TAgentCapability } from './agent/capabilities/agent-capabilities.types.js'
 export type {
   TAgentPreset,
   TAgentPresetBuildOptions,
@@ -5,6 +6,13 @@ export type {
 } from './agent/presets/agent-presets.types.js'
 export { buildAgentPreset } from './agent/presets/build-agent-preset.js'
 export { DEFAULT_AGENT_PRESET_DEFINITION_BY_ROLE } from './agent/presets/roles/agent-preset-definition-by-role.js'
+export type {
+  TAgentTool,
+  TAgentToolPreset,
+  TAgentToolSchema,
+  TAgentToolSchemaProperty
+} from './agent/tools/agent-tools.types.js'
+export type { TAgentVerdict } from './agent/verdicts/agent-verdicts.types.js'
 export type {
   TAgentPipelineBuilderConfig,
   TAgentPipelineBuilderConfigLoadOptions,
@@ -14,13 +22,27 @@ export type {
 export { buildAgentPresetsFromConfig } from './config/build-agent-presets-from-config.js'
 export { defineAgentPipelineBuilderConfig } from './config/define-agent-pipeline-builder-config.js'
 export { loadAgentPipelineBuilderConfig } from './config/load-agent-pipeline-builder-config.js'
+export { checkDocumentText } from './document/checks/check-document-text.js'
+export type {
+  TDocumentProblem,
+  TDocumentProblemCode
+} from './document/checks/document-checks.types.js'
+export type { TWrittenDocumentKind } from './document/kinds/document-kinds.types.js'
+export { buildDocumentKindPreset } from './document/presets/build-document-kind-preset.js'
+export { buildDocumentKindPresets } from './document/presets/build-document-kind-presets.js'
+export type {
+  TDocumentFormat,
+  TDocumentKindForm,
+  TDocumentKindFormDefinition,
+  TDocumentKindFormDefinitionByKind,
+  TDocumentKindPreset,
+  TDocumentKindPresetByKind,
+  TDocumentSection
+} from './document/presets/document-kind-presets.types.js'
 export { AgentPipelineBuilderError } from './errors/agent-pipeline-builder-error.js'
 export type {
   TAgentPipelineBuilderErrorCode,
   TAgentPipelineBuilderErrorDetails
 } from './errors/agent-pipeline-builder-error.types.js'
-export type {
-  TAgentPresetExportOptions,
-  TAgentPresetExportResult
-} from './export/agent-preset-export.types.js'
-export { exportAgentPresets } from './export/export-agent-presets.js'
+export { exportPresets } from './export/export-presets.js'
+export type { TPresetExportOptions, TPresetExportResult } from './export/preset-export.types.js'

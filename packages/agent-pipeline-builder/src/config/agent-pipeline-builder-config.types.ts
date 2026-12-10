@@ -4,6 +4,7 @@ import type {
   TAgentPresetDefinition
 } from '../agent/presets/agent-presets.types.js'
 import type { TAgentRole } from '../agent/roles/agent-roles.types.js'
+import type { TDocumentKindFormDefinitionByKind } from '../document/presets/document-kind-presets.types.js'
 
 export type TAgentRolePresetDefinition<GModelName extends string = string> = Omit<
   TAgentPresetDefinition<GModelName>,
@@ -18,11 +19,17 @@ export type TAgentPresetDefinitionByName<GModelName extends string = string> = R
   Record<string, TAgentPresetDefinition<GModelName>>
 >
 
+export type TAgentPipelineBuilderConfigBuildOptions<GModelName extends string = string> = Omit<
+  TAgentPresetBuildOptions<GModelName>,
+  'documentKindForms'
+>
+
 export type TAgentPipelineBuilderConfig<GModelName extends string = string> = {
   outputDirectory?: string
-  buildOptions?: TAgentPresetBuildOptions<GModelName>
+  buildOptions?: TAgentPipelineBuilderConfigBuildOptions<GModelName>
   rolePresets?: TAgentRolePresetDefinitionByRole<GModelName>
   agentPresets?: TAgentPresetDefinitionByName<GModelName>
+  documentKindForms?: TDocumentKindFormDefinitionByKind
 }
 
 export type TAgentPipelineBuilderConfigLoadOptions = {
