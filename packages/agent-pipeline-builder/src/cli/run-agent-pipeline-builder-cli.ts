@@ -16,6 +16,7 @@ import { AGENT_PIPELINE_BUILDER_CLI_USAGE } from './agent-pipeline-builder-cli-u
 const BUILD_COMMAND: TAgentPipelineBuilderCliCommand = 'build'
 const SUCCESS_EXIT_CODE = 0
 const FAILURE_EXIT_CODE = 1
+const WHOLE_VALUE_PROBLEM_PATH = '(the whole value)'
 
 function parseCommandArguments(commandArguments: readonly string[]) {
   try {
@@ -77,13 +78,17 @@ async function runBuildCommand(
       : { configFilePath: buildOptions.configFilePath })
   })
 
-  const { outputDirectory, agentPresetFilePaths, documentKindPresetFilePaths } =
-    await exportPresets(config, {
-      workingDirectory,
-      ...(buildOptions.outputDirectory === undefined
-        ? {}
-        : { outputDirectory: buildOptions.outputDirectory })
-    })
+  const {
+    outputDirectory,
+    agentPresetFilePaths,
+    documentKindPresetFilePaths,
+    presetIndexFilePath
+  } = await exportPresets(config, {
+    workingDirectory,
+    ...(buildOptions.outputDirectory === undefined
+      ? {}
+      : { outputDirectory: buildOptions.outputDirectory })
+  })
 
   writeOutput('Config file: ' + configFilePath)
   writeOutput('Output directory: ' + outputDirectory)
@@ -101,6 +106,12 @@ async function runBuildCommand(
     outputDirectory,
     writeOutput
   })
+
+  writeOutput('Preset index file: ' + path.relative(outputDirectory, presetIndexFilePath))
+}
+
+function writeProblemPath(problemPath: readonly (string | number)[]): string {
+  return problemPath.length === 0 ? WHOLE_VALUE_PROBLEM_PATH : problemPath.join('.')
 }
 
 function writeAgentPipelineBuilderError(
@@ -113,6 +124,10 @@ function writeAgentPipelineBuilderError(
 
   for (const [detailName, detailValue] of Object.entries(error.details)) {
     writeError('  ' + detailName + ': ' + detailValue)
+  }
+
+  for (const problem of error.problems) {
+    writeError('  ' + writeProblemPath(problem.path) + ': ' + problem.message)
   }
 
   if (error.code === 'invalid-command-arguments') {

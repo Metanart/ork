@@ -217,4 +217,18 @@ describe('loadAgentPipelineBuilderConfig', () => {
       })
     }
   )
+
+  it('rejects a config file with an invalid config and names the file and the wrong value', async () => {
+    const configFilePath = path.join(workingDirectory, DEFAULT_CONFIG_FILE_NAME)
+
+    await writeFile(configFilePath, 'export default { outputDirectory: 42 }\n')
+
+    const loadPromise = loadAgentPipelineBuilderConfig({ workingDirectory })
+
+    await expect(loadPromise).rejects.toMatchObject({
+      code: 'invalid-config',
+      details: { configFilePath },
+      problems: [{ path: ['outputDirectory'], code: 'invalid_type' }]
+    })
+  })
 })

@@ -7,14 +7,15 @@ export type TAgentTool =
 export type TAgentToolDescriptions = Readonly<Record<TAgentTool, string>>
 
 export type TAgentToolSchemaProperty =
-  | { type: 'string'; description: string; enum: readonly string[] }
+  | { type: 'string'; description: string; enum: string[] }
   | { type: 'boolean'; description: string }
   | { type: 'array'; description: string; items: { type: 'string' } }
 
+/** A contract in JSON Schema. Its lists are not read-only, unlike the other lists of a preset, so that the libraries that read JSON Schema take it as it is. */
 export type TAgentToolSchema = {
   type: 'object'
   properties: Readonly<Record<string, TAgentToolSchemaProperty>>
-  required: readonly string[]
+  required: string[]
   additionalProperties: false
 }
 

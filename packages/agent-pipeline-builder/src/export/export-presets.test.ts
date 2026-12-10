@@ -106,22 +106,86 @@ describe('exportPresets', () => {
       { workingDirectory }
     )
 
-    await expect(exportPromise).rejects.toMatchObject({ code: 'invalid-document-kind-form' })
+    await expect(exportPromise).rejects.toMatchObject({
+      code: 'invalid-config',
+      problems: [{ path: ['documentKindForms', 'report', 'sections', 0, 'heading'] }]
+    })
 
     const directoryNames = await readdir(workingDirectory)
 
     expect(directoryNames).toStrictEqual([])
   })
 
-  it('puts the agents and the documents directories into the output directory of the config and creates it', async () => {
+  it('puts the agents and the documents directories and the preset index into the output directory of the config and creates it', async () => {
     await exportPresets(
       { outputDirectory: 'build/presets', agentPresets: { reviewer: { role: 'reviewer' } } },
       { workingDirectory }
     )
 
-    const directoryNames = await readdir(path.join(workingDirectory, 'build', 'presets'))
+    const entryNames = await readdir(path.join(workingDirectory, 'build', 'presets'))
 
-    expect(new Set(directoryNames)).toStrictEqual(new Set(['agents', 'documents']))
+    expect(new Set(entryNames)).toStrictEqual(new Set(['agents', 'documents', 'presets.json']))
+  })
+
+  it('lists the names of the agent presets in the order of the config and the written document kinds in the preset index', async () => {
+    await exportPresets(
+      {
+        agentPresets: {
+          reviewer: { role: 'reviewer' },
+          'frontend-developer': { role: 'developer', specialization: 'frontend' }
+        }
+      },
+      { workingDirectory }
+    )
+
+    const fileText = await readFile(path.join(workingDirectory, 'static', 'presets.json'), 'utf8')
+
+    expect(JSON.parse(fileText)).toStrictEqual({
+      agentPresetNames: ['reviewer', 'frontend-developer'],
+      documentKinds: [
+        'task',
+        'plan',
+        'analysis',
+        'design',
+        'diagnosis',
+        'report',
+        'handover',
+        'findings'
+      ]
+    })
+  })
+
+  it('lists the roles in the preset index when the config lists no agent presets', async () => {
+    await exportPresets({}, { workingDirectory })
+
+    const fileText = await readFile(path.join(workingDirectory, 'static', 'presets.json'), 'utf8')
+
+    expect(JSON.parse(fileText)).toMatchObject({
+      agentPresetNames: ['developer', 'reviewer', 'architect', 'manager']
+    })
+  })
+
+  it('writes the preset index as indented JSON that ends with a line break', async () => {
+    await exportPresets({ agentPresets: {} }, { workingDirectory })
+
+    const fileText = await readFile(path.join(workingDirectory, 'static', 'presets.json'), 'utf8')
+
+    expect(fileText).toBe(`${JSON.stringify(JSON.parse(fileText), null, 2)}\n`)
+  })
+
+  it('keeps the file of an agent preset that the config no longer lists and leaves it out of the preset index', async () => {
+    await exportPresets(
+      { agentPresets: { reviewer: { role: 'reviewer' }, developer: { role: 'developer' } } },
+      { workingDirectory }
+    )
+
+    await exportPresets({ agentPresets: { reviewer: { role: 'reviewer' } } }, { workingDirectory })
+
+    const fileNames = await readdir(path.join(workingDirectory, 'static', 'agents'))
+    const fileText = await readFile(path.join(workingDirectory, 'static', 'presets.json'), 'utf8')
+
+    expect(new Set(fileNames)).toStrictEqual(new Set(['developer.json', 'reviewer.json']))
+    expect(JSON.parse(fileText)).toMatchObject({ agentPresetNames: ['reviewer'] })
   })
 
   it('uses the output directory of the export options instead of the one of the config', async () => {
@@ -201,41 +265,21 @@ describe('exportPresets', () => {
       agentPresetFilePaths: [path.join(workingDirectory, 'static', 'agents', 'reviewer.json')],
       documentKindPresetFilePaths: DOCUMENT_KIND_PRESET_FILE_NAMES.map((fileName) =>
         path.join(workingDirectory, 'static', 'documents', fileName)
-      )
+      ),
+      presetIndexFilePath: path.join(workingDirectory, 'static', 'presets.json')
     })
   })
 
-  it.each([
-    { agentPresetName: '../secrets' },
-    { agentPresetName: 'nested/reviewer' },
-    { agentPresetName: 'Reviewer' },
-    { agentPresetName: 'strict reviewer' },
-    { agentPresetName: 'strict.reviewer' },
-    { agentPresetName: 'reviewer-' },
-    { agentPresetName: '' }
-  ])(
-    'rejects the name "$agentPresetName" of an agent preset that is not in kebab case',
-    async ({ agentPresetName }) => {
-      const exportPromise = exportPresets(
-        { agentPresets: { [agentPresetName]: { role: 'reviewer' } } },
-        { workingDirectory }
-      )
-
-      await expect(exportPromise).rejects.toMatchObject({
-        name: 'AgentPipelineBuilderError',
-        code: 'invalid-agent-preset-name',
-        details: { agentPresetName }
-      })
-    }
-  )
-
-  it('writes no files when the name of one agent preset is rejected', async () => {
+  it('writes no files when the name of one agent preset cannot be the name of its file', async () => {
     const exportPromise = exportPresets(
       { agentPresets: { reviewer: { role: 'reviewer' }, '../secrets': { role: 'reviewer' } } },
       { workingDirectory }
     )
 
-    await expect(exportPromise).rejects.toMatchObject({ code: 'invalid-agent-preset-name' })
+    await expect(exportPromise).rejects.toMatchObject({
+      code: 'invalid-config',
+      problems: [{ path: ['agentPresets', '../secrets'] }]
+    })
 
     const directoryNames = await readdir(workingDirectory)
 

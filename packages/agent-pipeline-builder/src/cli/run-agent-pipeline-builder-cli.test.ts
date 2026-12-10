@@ -130,6 +130,14 @@ describe('runAgentPipelineBuilderCli', () => {
     expect(output).toContain(path.join('documents', 'report.json'))
   })
 
+  it('prints the written preset index after a build', async () => {
+    await writeFile(path.join(workingDirectory, DEFAULT_CONFIG_FILE_NAME), CONFIG_FILE_TEXT)
+
+    const { output } = await runCli(['build'])
+
+    expect(output).toContain('Preset index file: presets.json')
+  })
+
   it('prints nothing as an error after a build', async () => {
     await writeFile(path.join(workingDirectory, DEFAULT_CONFIG_FILE_NAME), CONFIG_FILE_TEXT)
 
@@ -149,6 +157,38 @@ describe('runAgentPipelineBuilderCli', () => {
 
     expect(errorOutput).toContain('config-file-not-found')
     expect(errorOutput).toContain(workingDirectory)
+  })
+
+  it('prints every problem of an invalid config with the path to the wrong value', async () => {
+    await writeFile(
+      path.join(workingDirectory, DEFAULT_CONFIG_FILE_NAME),
+      [
+        'export default {',
+        '  outputDirectroy: 42,',
+        "  agentPresets: { reviewer: { role: 'reviewer', session: { compaction: { thresholdRatio: 90 } } } }",
+        '}',
+        ''
+      ].join('\n')
+    )
+
+    const { errorOutput } = await runCli(['build'])
+
+    expect(errorOutput).toContain('invalid-config')
+    expect(errorOutput).toContain('  outputDirectroy: ')
+    expect(errorOutput).toContain('  agentPresets.reviewer.session.compaction.thresholdRatio: ')
+  })
+
+  it('writes no files for an invalid config', async () => {
+    await writeFile(
+      path.join(workingDirectory, DEFAULT_CONFIG_FILE_NAME),
+      "export default { outputDirectory: 'from-config', agentPresets: { reviewer: { role: 'tester' } } }\n"
+    )
+
+    await runCli(['build'])
+
+    const fileNames = await readdir(workingDirectory)
+
+    expect(fileNames).toStrictEqual([DEFAULT_CONFIG_FILE_NAME])
   })
 
   it('prints the help and returns the exit code 0 for the help option', async () => {

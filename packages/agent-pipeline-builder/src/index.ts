@@ -5,7 +5,14 @@ export type {
   TAgentPresetDefinition
 } from './agent/presets/agent-presets.types.js'
 export { buildAgentPreset } from './agent/presets/build-agent-preset.js'
+export { parseAgentPreset } from './agent/presets/parse-agent-preset.js'
 export { DEFAULT_AGENT_PRESET_DEFINITION_BY_ROLE } from './agent/presets/roles/agent-preset-definition-by-role.js'
+export type {
+  TFinishDocumentToolInput,
+  TFinishDocumentToolOutput,
+  TSubmitVerdictToolInput,
+  TSubmitVerdictToolOutput
+} from './agent/tools/agent-tool-contracts.types.js'
 export type {
   TAgentTool,
   TAgentToolPreset,
@@ -39,10 +46,19 @@ export type {
   TDocumentKindPresetByKind,
   TDocumentSection
 } from './document/presets/document-kind-presets.types.js'
+export { parseDocumentKindPreset } from './document/presets/parse-document-kind-preset.js'
 export { AgentPipelineBuilderError } from './errors/agent-pipeline-builder-error.js'
 export type {
   TAgentPipelineBuilderErrorCode,
-  TAgentPipelineBuilderErrorDetails
+  TAgentPipelineBuilderErrorDetails,
+  TAgentPipelineBuilderErrorProblem
 } from './errors/agent-pipeline-builder-error.types.js'
 export { exportPresets } from './export/export-presets.js'
-export type { TPresetExportOptions, TPresetExportResult } from './export/preset-export.types.js'
+export { loadPresets } from './export/load-presets.js'
+export type {
+  TPresetExportOptions,
+  TPresetExportResult,
+  TPresetIndex,
+  TPresetLoadOptions,
+  TPresetLoadResult
+} from './export/preset-export.types.js'
