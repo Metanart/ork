@@ -26,3 +26,10 @@ export type TLimitSettingsBuildParameters<GLimit extends string, GStopEffect ext
   customMaximums: Partial<Record<GLimit, number | null>>
   customStopEffects: Partial<Record<GLimit, GStopEffect>>
 }
+
+export type TLimitInstructionsResolveParameters<GLimit extends string> = {
+  limits: readonly GLimit[]
+  limitSettings: TLimitSettings<GLimit, string>
+  defaultInstructions: Readonly<Record<GLimit, string | null>>
+  customInstructions: Partial<Record<GLimit, string | null>>
+}

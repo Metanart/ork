@@ -14,7 +14,9 @@ export type TAgentSessionStepLimit =
   /** Output tokens of the model call of the step, thinking and tool inputs included. */
   | 'output-token-count'
 
-export type TAgentSessionStepLimitInstructions = Readonly<Record<TAgentSessionStepLimit, string>>
+export type TAgentSessionStepLimitInstructions = Readonly<
+  Record<TAgentSessionStepLimit, string | null>
+>
 
 export type TAgentSessionStepLimitUnitByLimit = Readonly<Record<TAgentSessionStepLimit, TLimitUnit>>
 

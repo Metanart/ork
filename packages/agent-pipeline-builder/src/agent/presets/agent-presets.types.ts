@@ -10,10 +10,17 @@ import type {
   TAgentSessionLimitStopEffects
 } from '../scopes/session/limits/agent-session-limits.types.js'
 import type {
+  TAgentSessionStepLimitInstructions,
   TAgentSessionStepLimitMaximums,
   TAgentSessionStepLimitSettings,
   TAgentSessionStepLimitStopEffects
 } from '../scopes/step/limits/agent-step-limits.types.js'
+import type {
+  TAgentToolCallLimitInstructions,
+  TAgentToolCallLimitMaximums,
+  TAgentToolCallLimitSettings,
+  TAgentToolCallLimitStopEffects
+} from '../scopes/tool-call/limits/agent-tool-call-limits.types.js'
 import type {
   TAgentSpecialization,
   TAgentSpecializationInstructions
@@ -38,6 +45,15 @@ export type TAgentStepPreset = {
   limits: TAgentSessionStepLimitSettings
 }
 
+export type TAgentToolCallPresetDefinition = {
+  limits?: Partial<TAgentToolCallLimitMaximums>
+  limitStopEffects?: Partial<TAgentToolCallLimitStopEffects>
+}
+
+export type TAgentToolCallPreset = {
+  limits: TAgentToolCallLimitSettings
+}
+
 export type TAgentPresetDefinition = {
   role: TAgentRole
   specialization?: TAgentSpecialization
@@ -45,6 +61,7 @@ export type TAgentPresetDefinition = {
   writtenDocumentKinds?: readonly TWrittenDocumentKind[]
   session?: TAgentSessionPresetDefinition
   step?: TAgentStepPresetDefinition
+  toolCall?: TAgentToolCallPresetDefinition
 }
 
 export type TAgentPresetBuildOptions = {
@@ -52,6 +69,8 @@ export type TAgentPresetBuildOptions = {
   specializationInstructions?: Partial<TAgentSpecializationInstructions>
   documentKindUnfinishedInstructions?: Partial<TDocumentKindUnfinishedInstructions>
   sessionLimitInstructions?: Partial<TAgentSessionLimitInstructions>
+  stepLimitInstructions?: Partial<TAgentSessionStepLimitInstructions>
+  toolCallLimitInstructions?: Partial<TAgentToolCallLimitInstructions>
 }
 
 export type TAgentPreset = {
@@ -61,5 +80,6 @@ export type TAgentPreset = {
   writtenDocumentKinds: readonly TWrittenDocumentKind[]
   session: TAgentSessionPreset
   step: TAgentStepPreset
+  toolCall: TAgentToolCallPreset
   instructions: string
 }
