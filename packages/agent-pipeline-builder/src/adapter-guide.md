@@ -26,11 +26,57 @@ Read the files that the command `agent-pipeline-builder build` writes:
 
 ```
 <output directory>/
+  presets.json
   agents/<agent preset name>.json
   documents/<document kind>.json
 ```
 
 The output directory is `static` unless the config or the option `--output-directory` names another one.
+
+`presets.json` is the preset index: `agentPresetNames` and `documentKinds` name the presets that the last build wrote. The build removes no files, so a file that the index does not name is left from an earlier build: do not read it.
+
+Read the whole output directory with one call:
+
+```ts
+import { loadPresets } from '@metanart/agent-pipeline-builder'
+
+const { agentPresetByName, documentKindPresetByKind } = await loadPresets({
+  outputDirectory: 'static'
+})
+```
+
+`loadPresets` reads the preset index, then the files that the index names, and checks each of them. It does not read the config. The option `outputDirectory` is `static` when it is not given, and a relative one is resolved from the option `workingDirectory`, which is the current directory when it is not given. The result holds a preset of every written document kind.
+
+Its errors name what to do:
+
+| Code                                                   | Meaning                                                                                                                                                                      |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preset-index-not-found`                               | The output directory has no `presets.json`: nothing was built into it, it is another directory, or an older builder built it. `details.outputDirectory` names the directory. |
+| `invalid-preset-index`                                 | `presets.json` is not a preset index of this version of the builder.                                                                                                         |
+| `preset-file-not-read`                                 | A file that the index names is not there, or a file is not JSON.                                                                                                             |
+| `invalid-agent-preset`, `invalid-document-kind-preset` | A file is not a preset of this version of the builder, or the `kind` of a document kind preset is not the name of its file.                                                  |
+
+Each of the last three has the path of the file in `details.filePath`. The loading stops at the first wrong file in the order of the index. In every case the answer is the same: build the presets again.
+
+An adapter that reads the files itself, in another way than from a directory, checks each one:
+
+```ts
+import { readFile } from 'node:fs/promises'
+
+import { parseAgentPreset, parseDocumentKindPreset } from '@metanart/agent-pipeline-builder'
+
+const agentPreset = parseAgentPreset(JSON.parse(await readFile(agentPresetFilePath, 'utf8')), {
+  filePath: agentPresetFilePath
+})
+const documentKindPreset = parseDocumentKindPreset(
+  JSON.parse(await readFile(documentKindPresetFilePath, 'utf8')),
+  { filePath: documentKindPresetFilePath }
+)
+```
+
+Each function returns the preset with its type. A value that is not a preset of this version of the builder gives the error `invalid-agent-preset` or `invalid-document-kind-preset`: its `details` hold what the second argument gave, and its `problems` name every field that is missing, unknown or of a wrong kind, each with the `path` to it. A field that this version does not write is a problem too, so a file of another version of the builder is rejected: build the presets again.
+
+All these errors, and the error `invalid-config` of a config that the builder does not accept, are an `AgentPipelineBuilderError` with a `code`, `details` and `problems`.
 
 Take every value from the presets. A config can change the forms of the documents, the texts and the limits, so a value that the adapter writes in its own code goes out of date.
 
@@ -83,6 +129,30 @@ The reference, a document given from outside, has no form and no preset.
 ## Tools of the package
 
 Each entry of `tools` is a whole contract: the `name`, the `description` for the model, and the `inputSchema` and the `outputSchema` in JSON Schema. The package does not carry the tools out. The adapter does.
+
+The package has the types of what each tool takes and returns: `TFinishDocumentToolInput`, `TFinishDocumentToolOutput`, `TSubmitVerdictToolInput` and `TSubmitVerdictToolOutput`. The contracts and these types are made from the same definition, so they do not differ.
+
+```ts
+import type {
+  TFinishDocumentToolInput,
+  TFinishDocumentToolOutput
+} from '@metanart/agent-pipeline-builder'
+
+function finishDocument(input: TFinishDocumentToolInput): TFinishDocumentToolOutput {
+  // …
+}
+```
+
+`TFinishDocumentToolInput` allows every written document kind. The `inputSchema` in the preset of an agent allows only the kinds that this agent writes, so check the input of the model against the `inputSchema`.
+
+A framework that takes Zod schemas gets them from the contract. The package does not export Zod schemas: make them with the Zod of the adapter, from a preset built in memory or read from a file:
+
+```ts
+import { z } from 'zod'
+
+const inputSchema = z.fromJSONSchema(toolPreset.inputSchema)
+const outputSchema = z.fromJSONSchema(toolPreset.outputSchema)
+```
 
 ### finish-document
 
