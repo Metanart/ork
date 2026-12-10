@@ -1,6 +1,6 @@
 import type { TCommonStopEffect } from '../../../../shared/stops/stops.types.js'
 
-export type TPipelineWorkflowStopEffect =
+export type TPipelineStopEffect =
   | TCommonStopEffect
   /** Lets the running step of the pipeline finish and starts no next one. */
   | 'end-after-pipeline-step'
