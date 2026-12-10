@@ -1,6 +1,6 @@
-import type { TPipelineWorkflowLimitInstructions } from './pipeline-workflow-limits.types.js'
+import type { TPipelineLimitInstructions } from './pipeline-limits.types.js'
 
-export const DEFAULT_PIPELINE_WORKFLOW_LIMIT_INSTRUCTIONS = {
+export const DEFAULT_PIPELINE_LIMIT_INSTRUCTIONS = {
   duration:
     'The whole pipeline has a time limit, and your session is one part of it. Do only what your task asks, so that time is left for the steps after yours.',
   'token-count':
@@ -10,4 +10,4 @@ export const DEFAULT_PIPELINE_WORKFLOW_LIMIT_INSTRUCTIONS = {
     'The pipeline has a limit on how many times its steps run, and every repeat of a step in a cycle counts. Leave nothing for a later round that you can finish now.',
   'agent-session-count':
     'The pipeline has a limit on its agent sessions, in all its steps together. Finish your part in this session and do not count on another one.'
-} as const satisfies TPipelineWorkflowLimitInstructions
+} as const satisfies TPipelineLimitInstructions
