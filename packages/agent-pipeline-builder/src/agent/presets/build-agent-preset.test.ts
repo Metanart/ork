@@ -26,6 +26,7 @@ describe('buildAgentPreset', () => {
     expect(agentPreset).toStrictEqual({
       role: 'reviewer',
       specialization: null,
+      model: { name: null, fallbackNames: [], effort: null, temperature: null },
       tools: ['finish-document', 'submit-verdict'],
       writtenDocumentKinds: ['findings', 'handover'],
       session: {
@@ -1083,5 +1084,52 @@ describe('buildAgentPreset', () => {
       reservedAgentStepCount: 3,
       instructions: null
     })
+  })
+
+  it('builds the whole model from the definition', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      model: {
+        name: 'main-model',
+        fallbackNames: ['first-fallback-model', 'second-fallback-model'],
+        effort: 'high',
+        temperature: 0.2
+      }
+    })
+
+    expect(agentPreset.model).toStrictEqual({
+      name: 'main-model',
+      fallbackNames: ['first-fallback-model', 'second-fallback-model'],
+      effort: 'high',
+      temperature: 0.2
+    })
+  })
+
+  it('fills the model fields that the definition leaves out with their defaults', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer', model: { name: 'main-model' } })
+
+    expect(agentPreset.model).toStrictEqual({
+      name: 'main-model',
+      fallbackNames: [],
+      effort: null,
+      temperature: null
+    })
+  })
+
+  it('builds a model without a name when the definition gives only the effort', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer', model: { effort: 'low' } })
+
+    expect(agentPreset.model).toStrictEqual({
+      name: null,
+      fallbackNames: [],
+      effort: 'low',
+      temperature: null
+    })
+  })
+
+  it('keeps a model temperature of zero', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer', model: { temperature: 0 } })
+
+    expect(agentPreset.model.temperature).toBe(0)
   })
 })
