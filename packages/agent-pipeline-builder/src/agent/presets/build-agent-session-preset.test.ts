@@ -1,0 +1,317 @@
+import { describe, expect, it } from 'vitest'
+
+import { DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS } from '../scopes/session/notices/agent-session-notice-instructions.js'
+import { DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS } from '../scopes/session/stops/agent-session-stop-effect-instructions.js'
+
+import { buildAgentPreset } from './build-agent-preset.js'
+
+describe('buildAgentPreset', () => {
+  it('builds the setting of every session limit from the maximum of the definition, the unit of the limit and its default stop effect', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: {
+        limits: {
+          duration: 1_800_000,
+          'token-count': 2_000_000,
+          cost: 5_000_000,
+          'agent-step-count': 60,
+          'tool-call-count': 200,
+          'repeated-agent-step-count': 5,
+          'subagent-depth': 2
+        }
+      }
+    })
+
+    expect(agentPreset.session.limits).toStrictEqual({
+      duration: { maximum: 1_800_000, unit: 'millisecond', stopEffect: 'end-after-agent-step' },
+      'token-count': { maximum: 2_000_000, unit: 'token', stopEffect: 'end-after-agent-step' },
+      cost: { maximum: 5_000_000, unit: 'microdollar', stopEffect: 'end-after-agent-step' },
+      'agent-step-count': { maximum: 60, unit: 'count', stopEffect: 'end-after-agent-step' },
+      'tool-call-count': { maximum: 200, unit: 'count', stopEffect: 'end-after-agent-step' },
+      'repeated-agent-step-count': {
+        maximum: 5,
+        unit: 'count',
+        stopEffect: 'end-after-agent-step'
+      },
+      'subagent-depth': { maximum: 2, unit: 'count', stopEffect: 'end-after-agent-step' }
+    })
+  })
+
+  it('keeps the default maximum of a session limit that the definition does not set', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { 'agent-step-count': 60 } }
+    })
+
+    expect(agentPreset.session.limits['repeated-agent-step-count']).toStrictEqual({
+      maximum: 3,
+      unit: 'count',
+      stopEffect: 'end-after-agent-step'
+    })
+  })
+
+  it('keeps a session limit without a default maximum switched off when the definition does not set it', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { 'agent-step-count': 60 } }
+    })
+
+    expect(agentPreset.session.limits.duration).toBeNull()
+  })
+
+  it('switches off a default session limit that the definition sets to null', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { 'repeated-agent-step-count': null } }
+    })
+
+    expect(agentPreset.session.limits['repeated-agent-step-count']).toBeNull()
+  })
+
+  it('uses the stop effect that the definition gives a session limit instead of the default one', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { duration: 1_800_000 }, limitStopEffects: { duration: 'interrupt' } }
+    })
+
+    expect(agentPreset.session.limits.duration).toStrictEqual({
+      maximum: 1_800_000,
+      unit: 'millisecond',
+      stopEffect: 'interrupt'
+    })
+  })
+
+  it('keeps the default stop effect of a session limit that the definition gives no stop effect', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { duration: 1_800_000 }, limitStopEffects: { duration: 'interrupt' } }
+    })
+
+    expect(agentPreset.session.limits['agent-step-count']).toStrictEqual({
+      maximum: 100,
+      unit: 'count',
+      stopEffect: 'end-after-agent-step'
+    })
+  })
+
+  it('keeps a session limit switched off when the definition gives it only a stop effect', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limitStopEffects: { duration: 'interrupt' } }
+    })
+
+    expect(agentPreset.session.limits.duration).toBeNull()
+  })
+
+  it('uses the threshold ratio that the definition gives the warning before a stop instead of the default one', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { notices: { 'warn-before-stop': { thresholdRatio: 0.9 } } }
+    })
+
+    expect(agentPreset.session.notices['warn-before-stop']?.thresholdRatio).toBe(0.9)
+  })
+
+  it('keeps the default threshold ratio of the warning before a stop when the definition gives none', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { notices: { 'warn-before-stop': {} } }
+    })
+
+    expect(agentPreset.session.notices['warn-before-stop']?.thresholdRatio).toBe(0.8)
+  })
+
+  it('switches off the warning before a stop that the definition sets to null', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { notices: { 'warn-before-stop': null } }
+    })
+
+    expect(agentPreset.session.notices['warn-before-stop']).toBeNull()
+  })
+
+  it('gives the warning of a session limit the instructions of the stop effect of the limit', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { duration: 1_800_000 }, limitStopEffects: { duration: 'interrupt' } }
+    })
+
+    expect(agentPreset.session.notices['warn-before-stop']?.instructionsByLimit.duration).toBe(
+      DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS.interrupt
+    )
+  })
+
+  it('uses the custom instructions of a session stop effect in the warning instead of the default ones', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer' },
+      {
+        sessionStopEffectInstructions: {
+          'end-after-agent-step': 'Custom end after step instructions.'
+        }
+      }
+    )
+
+    expect(
+      agentPreset.session.notices['warn-before-stop']?.instructionsByLimit['agent-step-count']
+    ).toBe('Custom end after step instructions.')
+  })
+
+  it('keeps the default instructions of a session stop effect that has no custom ones', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer' },
+      { sessionStopEffectInstructions: { interrupt: 'Custom interrupt instructions.' } }
+    )
+
+    expect(
+      agentPreset.session.notices['warn-before-stop']?.instructionsByLimit['agent-step-count']
+    ).toBe(DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS['end-after-agent-step'])
+  })
+
+  it('gives a switched on session limit no warning instructions when the instructions of its stop effect are switched off with null', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer' },
+      { sessionStopEffectInstructions: { 'end-after-agent-step': null } }
+    )
+
+    expect(agentPreset.session.notices['warn-before-stop']?.instructionsByLimit).toStrictEqual({
+      duration: null,
+      'token-count': null,
+      cost: null,
+      'agent-step-count': null,
+      'tool-call-count': null,
+      'repeated-agent-step-count': null,
+      'subagent-depth': null
+    })
+  })
+
+  it('builds the checkpoint reminder from the intervals of the definition', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: {
+        notices: {
+          'update-checkpoint': { intervalByLimit: { 'agent-step-count': 10, duration: 600_000 } }
+        }
+      }
+    })
+
+    expect(agentPreset.session.notices['update-checkpoint']).toStrictEqual({
+      trigger: 'interval',
+      intervalByLimit: {
+        duration: 600_000,
+        'token-count': null,
+        cost: null,
+        'agent-step-count': 10,
+        'tool-call-count': null,
+        'repeated-agent-step-count': null,
+        'subagent-depth': null
+      },
+      instructions: DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS['update-checkpoint']
+    })
+  })
+
+  it('keeps the checkpoint reminder switched off when the definition sets it to null', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { notices: { 'update-checkpoint': null } }
+    })
+
+    expect(agentPreset.session.notices['update-checkpoint']).toBeNull()
+  })
+
+  it('keeps the handover notice switched off by default for an agent that writes no handover', () => {
+    const agentPreset = buildAgentPreset({ role: 'architect' })
+
+    expect(agentPreset.session.notices['write-handover']).toBeNull()
+  })
+
+  it('switches on the handover notice by default for an agent whose definition lists the handover among its documents', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'architect',
+      writtenDocumentKinds: ['design', 'handover']
+    })
+
+    expect(agentPreset.session.notices['write-handover']).toStrictEqual({
+      trigger: 'stop',
+      reservedAgentStepCount: 3,
+      instructions: DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS['write-handover']
+    })
+  })
+
+  it('uses the reserved step count that the definition gives the handover notice instead of the default one', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { notices: { 'write-handover': { reservedAgentStepCount: 5 } } }
+    })
+
+    expect(agentPreset.session.notices['write-handover']?.reservedAgentStepCount).toBe(5)
+  })
+
+  it('switches on the handover notice that the definition gives an agent that writes no handover', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'architect',
+      session: { notices: { 'write-handover': {} } }
+    })
+
+    expect(agentPreset.session.notices['write-handover']?.reservedAgentStepCount).toBe(3)
+  })
+
+  it('switches off the handover notice that the definition sets to null', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { notices: { 'write-handover': null } }
+    })
+
+    expect(agentPreset.session.notices['write-handover']).toBeNull()
+  })
+
+  it('uses the custom instructions of the checkpoint reminder instead of the default ones', () => {
+    const agentPreset = buildAgentPreset(
+      {
+        role: 'developer',
+        session: {
+          notices: { 'update-checkpoint': { intervalByLimit: { 'agent-step-count': 10 } } }
+        }
+      },
+      { sessionNoticeInstructions: { 'update-checkpoint': 'Custom checkpoint instructions.' } }
+    )
+
+    expect(agentPreset.session.notices['update-checkpoint']?.instructions).toBe(
+      'Custom checkpoint instructions.'
+    )
+  })
+
+  it('uses the custom instructions of the handover notice instead of the default ones', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer' },
+      { sessionNoticeInstructions: { 'write-handover': 'Custom handover notice instructions.' } }
+    )
+
+    expect(agentPreset.session.notices['write-handover']?.instructions).toBe(
+      'Custom handover notice instructions.'
+    )
+  })
+
+  it('keeps the default instructions of a session notice that has no custom ones', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer' },
+      { sessionNoticeInstructions: { 'update-checkpoint': 'Custom checkpoint instructions.' } }
+    )
+
+    expect(agentPreset.session.notices['write-handover']?.instructions).toBe(
+      DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS['write-handover']
+    )
+  })
+
+  it('gives a switched on session notice no instructions when they are switched off with null', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer' },
+      { sessionNoticeInstructions: { 'write-handover': null } }
+    )
+
+    expect(agentPreset.session.notices['write-handover']).toStrictEqual({
+      trigger: 'stop',
+      reservedAgentStepCount: 3,
+      instructions: null
+    })
+  })
+})
