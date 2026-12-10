@@ -25,3 +25,7 @@ export type TStopEffectHardness =
 export type TCommonStopEffect =
   /** Interrupts the scope in the middle of its work. */
   'interrupt'
+
+export type TInterruptStopEffectParameter =
+  /** How long the running work of the scope may still go on before the interrupt cuts it off. */
+  'gracePeriodMilliseconds'
