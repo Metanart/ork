@@ -1,6 +1,6 @@
-import type { TCommonContinuationHandler } from '../../../../shared/handlers/handlers.types.js'
+import type { TCommonStopContinuationHandler } from '../../../../shared/stops/stop-handlers.types.js'
 
-export type TPipelineStepWorkHandler =
+export type TPipelineStepStopWorkHandler =
   /** Checks whether the work of the ended agent session is left consistent. */
   | 'check-consistency'
   /** Writes the missing handover afterwards from the journal and the changes of the ended agent session. */
@@ -14,8 +14,8 @@ export type TPipelineStepWorkHandler =
   /** Reverses with other actions the actions that a rollback cannot undo. */
   | 'compensate-actions'
 
-export type TPipelineStepContinuationHandler =
-  | TCommonContinuationHandler
+export type TPipelineStepStopContinuationHandler =
+  | TCommonStopContinuationHandler
   /** Continues the stopped agent session from where it stopped, with its own context. */
   | 'resume'
   /** Continues the stopped agent session from where it stopped, with a new instruction. */
@@ -23,10 +23,10 @@ export type TPipelineStepContinuationHandler =
   /** Starts a new agent session from the handover and the journal of the ended one. */
   | 'start-next-from-handover'
 
-export type TPipelineStepWorkHandlerInstructions = Readonly<
-  Record<TPipelineStepWorkHandler, string>
+export type TPipelineStepStopWorkHandlerInstructions = Readonly<
+  Record<TPipelineStepStopWorkHandler, string>
 >
 
-export type TPipelineStepContinuationHandlerInstructions = Readonly<
-  Record<TPipelineStepContinuationHandler, string>
+export type TPipelineStepStopContinuationHandlerInstructions = Readonly<
+  Record<TPipelineStepStopContinuationHandler, string>
 >
