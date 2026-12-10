@@ -13,3 +13,15 @@ export type TStopMode =
   | 'pause'
   /** Stops the scope. */
   | 'stop'
+
+export type TStopEffectHardness =
+  /** Loses the work in progress. */
+  | 'hard'
+  /** Keeps the work done and allows no more. */
+  | 'firm'
+  /** Takes away one scope and lets the rest go on. */
+  | 'soft'
+
+export type TCommonStopEffect =
+  /** Interrupts the scope in the middle of its work. */
+  'interrupt'
