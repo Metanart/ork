@@ -3,6 +3,7 @@ import { createAgentFromPreset } from './create-agent-from-preset.js'
 
 export function createAgentsFromPresets({
   agentPresetByName,
+  documentKindPresetByKind,
   resolveModel
 }: TCreateAgentsFromPresetsOptions): TAgentByName {
   return Object.fromEntries(
@@ -11,6 +12,7 @@ export function createAgentsFromPresets({
       createAgentFromPreset({
         agentPresetName,
         agentPreset,
+        documentKindPresetByKind,
         ...(resolveModel === undefined ? {} : { resolveModel })
       })
     ])
