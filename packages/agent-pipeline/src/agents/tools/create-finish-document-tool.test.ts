@@ -73,7 +73,10 @@ describe('createFinishDocumentTool', () => {
       writeFilledDocumentText(DOCUMENT_KIND_PRESET_BY_KIND.report)
     )
 
-    const toolOutput = await finishDocument('report', createSessionRequestContext(sessionDirectory))
+    const toolOutput = await finishDocument(
+      'report',
+      createSessionRequestContext({ sessionDirectory })
+    )
 
     expect(toolOutput).toEqual({ isFinished: true, problems: [] })
     expect(
@@ -89,7 +92,7 @@ describe('createFinishDocumentTool', () => {
 
     const toolOutput = await finishDocument(
       'handover',
-      createSessionRequestContext(sessionDirectory)
+      createSessionRequestContext({ sessionDirectory })
     )
 
     expect(toolOutput).toEqual({
@@ -107,7 +110,7 @@ describe('createFinishDocumentTool', () => {
 
     const toolOutput = await finishDocument(
       'findings',
-      createSessionRequestContext(sessionDirectory)
+      createSessionRequestContext({ sessionDirectory })
     )
 
     expect(toolOutput).not.toMatchObject({ isFinished: true })

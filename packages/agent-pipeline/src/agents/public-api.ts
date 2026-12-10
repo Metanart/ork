@@ -15,4 +15,5 @@ export type {
   TOpenSessionDocumentsOptions,
   TReadFinishedDocumentKindsOptions
 } from './documents/session-documents.types.js'
+export type { TSessionDirectories } from './session/session.types.js'
 export { createSessionRequestContext } from './session/session-request-context.js'

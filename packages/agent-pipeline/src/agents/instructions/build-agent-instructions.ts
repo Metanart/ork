@@ -2,6 +2,11 @@ import type { TAgentPreset, TWrittenDocumentKind } from '@metanart/agent-pipelin
 
 import { formatDocumentMountPath } from '../documents/session-document-paths.js'
 import { FINISH_DOCUMENT_TOOL_NAME } from '../tools/agent-tool-names.js'
+import { WORK_MOUNT_PATH } from '../workspace/work-mount-path.js'
+
+import type { TBuildAgentInstructionsOptions } from './agent-instructions.types.js'
+
+const PARAGRAPH_SEPARATOR = '\n\n'
 
 function formatDocumentLocation(documentKind: TWrittenDocumentKind): string {
   return '"' + documentKind + '" at ' + formatDocumentMountPath(documentKind)
@@ -21,12 +26,44 @@ function formatDocumentLocationInstructions(
   ].join(' ')
 }
 
-export function buildAgentInstructions({
-  instructions,
-  writtenDocumentKinds
-}: TAgentPreset): string {
-  if (writtenDocumentKinds.length === 0) {
-    return instructions
+function formatWorkFolderInstructions({ capabilities }: TAgentPreset): string {
+  const canWriteFiles = capabilities.includes('write-files')
+  const hasWorkFiles = canWriteFiles || capabilities.includes('read-files')
+  const canRunCommands = capabilities.includes('run-commands')
+  const sentences: string[] = []
+  if (hasWorkFiles) {
+    sentences.push('The work folder is at ' + WORK_MOUNT_PATH + ' for the file tools.')
   }
-  return instructions + '\n\n' + formatDocumentLocationInstructions(writtenDocumentKinds)
+  if (hasWorkFiles && !canWriteFiles) {
+    sentences.push('You can read its files, but you cannot change them.')
+  }
+  if (canRunCommands && hasWorkFiles) {
+    sentences.push(
+      'A command runs inside the work folder and names its files without ' +
+        WORK_MOUNT_PATH +
+        ': the file ' +
+        WORK_MOUNT_PATH +
+        '/src/main.ts is src/main.ts for a command.'
+    )
+  }
+  if (canRunCommands && !hasWorkFiles) {
+    sentences.push('A command runs inside the work folder.')
+  }
+  return sentences.join(' ')
+}
+
+export function buildAgentInstructions({
+  agentPreset,
+  hasWorkDirectory
+}: TBuildAgentInstructionsOptions): string {
+  const { instructions, writtenDocumentKinds } = agentPreset
+  return [
+    instructions,
+    writtenDocumentKinds.length === 0
+      ? ''
+      : formatDocumentLocationInstructions(writtenDocumentKinds),
+    hasWorkDirectory ? formatWorkFolderInstructions(agentPreset) : ''
+  ]
+    .filter((paragraph) => paragraph !== '')
+    .join(PARAGRAPH_SEPARATOR)
 }
