@@ -7,3 +7,8 @@ export type TCommonLimit =
   | 'cost'
 
 export type TLimitUnit = 'millisecond' | 'token' | 'microdollar' | 'count'
+
+export type TLimitSetting = {
+  maximum: number
+  unit: TLimitUnit
+}

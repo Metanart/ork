@@ -1,4 +1,8 @@
-import type { TCommonLimit } from '../../../../shared/limits/limits.types.js'
+import type {
+  TCommonLimit,
+  TLimitSetting,
+  TLimitUnit
+} from '../../../../shared/limits/limits.types.js'
 
 export type TAgentSessionLimit =
   | TCommonLimit
@@ -12,3 +16,9 @@ export type TAgentSessionLimit =
   | 'subagent-depth'
 
 export type TAgentSessionLimitInstructions = Readonly<Record<TAgentSessionLimit, string>>
+
+export type TAgentSessionLimitUnitByLimit = Readonly<Record<TAgentSessionLimit, TLimitUnit>>
+
+export type TAgentSessionLimitMaximums = Readonly<Record<TAgentSessionLimit, number | null>>
+
+export type TAgentSessionLimitSettings = Readonly<Record<TAgentSessionLimit, TLimitSetting | null>>

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
+import { DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS } from '../../document/kinds/document-kind-unfinished-instructions.js'
 import { DEFAULT_AGENT_ROLE_INSTRUCTIONS } from '../roles/agent-role-instructions.js'
 import { DEFAULT_AGENT_SPECIALIZATION_INSTRUCTIONS } from '../specializations/agent-specialization-instructions.js'
 
 import { buildAgentPreset } from './build-agent-preset.js'
 
 describe('buildAgentPreset', () => {
-  it('builds a preset of a role without a specialization from the default role instructions', () => {
+  it('builds the whole preset of a role from its defaults', () => {
     const agentPreset = buildAgentPreset({ role: 'reviewer' })
 
     expect(agentPreset).toStrictEqual({
@@ -14,7 +15,18 @@ describe('buildAgentPreset', () => {
       specialization: null,
       tools: ['finish-document', 'submit-verdict'],
       writtenDocumentKinds: ['findings', 'handover'],
-      instructions: DEFAULT_AGENT_ROLE_INSTRUCTIONS.reviewer
+      session: {
+        limits: {
+          duration: null,
+          'token-count': null,
+          cost: null,
+          'agent-step-count': { maximum: 100, unit: 'count' },
+          'tool-call-count': null,
+          'repeated-agent-step-count': { maximum: 3, unit: 'count' },
+          'subagent-depth': null
+        }
+      },
+      instructions: `${DEFAULT_AGENT_ROLE_INSTRUCTIONS.reviewer}\n\n${DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.findings}`
     })
   })
 
@@ -27,20 +39,26 @@ describe('buildAgentPreset', () => {
   })
 
   it('puts the default specialization instructions after the role instructions, separated by an empty line', () => {
-    const agentPreset = buildAgentPreset({ role: 'developer', specialization: 'backend' })
-
-    expect(agentPreset).toEqual({
+    const agentPreset = buildAgentPreset({
       role: 'developer',
       specialization: 'backend',
-      tools: ['finish-document'],
-      writtenDocumentKinds: ['report', 'handover'],
-      instructions: `${DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer}\n\n${DEFAULT_AGENT_SPECIALIZATION_INSTRUCTIONS.backend}`
+      writtenDocumentKinds: []
     })
+
+    expect(agentPreset.instructions).toBe(
+      `${DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer}\n\n${DEFAULT_AGENT_SPECIALIZATION_INSTRUCTIONS.backend}`
+    )
+  })
+
+  it('keeps the specialization of the definition in the preset', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer', specialization: 'backend' })
+
+    expect(agentPreset.specialization).toBe('backend')
   })
 
   it('uses the custom instructions of the role instead of the default ones', () => {
     const agentPreset = buildAgentPreset(
-      { role: 'developer' },
+      { role: 'developer', writtenDocumentKinds: [] },
       { roleInstructions: { developer: 'Custom developer instructions.' } }
     )
 
@@ -49,7 +67,7 @@ describe('buildAgentPreset', () => {
 
   it('keeps the default instructions of a role that has no custom ones', () => {
     const agentPreset = buildAgentPreset(
-      { role: 'architect' },
+      { role: 'architect', writtenDocumentKinds: [] },
       { roleInstructions: { developer: 'Custom developer instructions.' } }
     )
 
@@ -58,7 +76,7 @@ describe('buildAgentPreset', () => {
 
   it('uses the custom instructions of the specialization instead of the default ones', () => {
     const agentPreset = buildAgentPreset(
-      { role: 'developer', specialization: 'frontend' },
+      { role: 'developer', specialization: 'frontend', writtenDocumentKinds: [] },
       { specializationInstructions: { frontend: 'Custom frontend instructions.' } }
     )
 
@@ -69,7 +87,7 @@ describe('buildAgentPreset', () => {
 
   it('keeps the default instructions of a specialization that has no custom ones', () => {
     const agentPreset = buildAgentPreset(
-      { role: 'developer', specialization: 'database' },
+      { role: 'developer', specialization: 'database', writtenDocumentKinds: [] },
       { specializationInstructions: { frontend: 'Custom frontend instructions.' } }
     )
 
@@ -128,5 +146,139 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset({ role: 'developer', writtenDocumentKinds: [] })
 
     expect(agentPreset.writtenDocumentKinds).toStrictEqual([])
+  })
+
+  it('puts the unfinished instructions of the written document kinds after the specialization instructions, in the order of the list', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      specialization: 'backend',
+      writtenDocumentKinds: ['report', 'plan']
+    })
+
+    expect(agentPreset.instructions).toBe(
+      [
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
+        DEFAULT_AGENT_SPECIALIZATION_INSTRUCTIONS.backend,
+        DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.report,
+        DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.plan
+      ].join('\n\n')
+    )
+  })
+
+  it('puts the unfinished instructions of the default document kinds of the role after the role instructions', () => {
+    const agentPreset = buildAgentPreset({ role: 'architect' })
+
+    expect(agentPreset.instructions).toBe(
+      [
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.architect,
+        DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.design,
+        DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.findings
+      ].join('\n\n')
+    )
+  })
+
+  it('adds nothing for a written document kind that has no unfinished instructions', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer', writtenDocumentKinds: ['handover'] })
+
+    expect(agentPreset.instructions).toBe(DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer)
+  })
+
+  it('uses the custom unfinished instructions of a document kind instead of the default ones', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer', writtenDocumentKinds: ['report'] },
+      { documentKindUnfinishedInstructions: { report: 'Custom report instructions.' } }
+    )
+
+    expect(agentPreset.instructions).toBe(
+      `${DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer}\n\nCustom report instructions.`
+    )
+  })
+
+  it('keeps the default unfinished instructions of a document kind that has no custom ones', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer', writtenDocumentKinds: ['report'] },
+      { documentKindUnfinishedInstructions: { plan: 'Custom plan instructions.' } }
+    )
+
+    expect(agentPreset.instructions).toBe(
+      `${DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer}\n\n${DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.report}`
+    )
+  })
+
+  it('adds the custom unfinished instructions of a document kind that has no default ones', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer', writtenDocumentKinds: ['handover'] },
+      { documentKindUnfinishedInstructions: { handover: 'Custom handover instructions.' } }
+    )
+
+    expect(agentPreset.instructions).toBe(
+      `${DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer}\n\nCustom handover instructions.`
+    )
+  })
+
+  it('adds nothing for a document kind whose unfinished instructions are switched off with null', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer', writtenDocumentKinds: ['report'] },
+      { documentKindUnfinishedInstructions: { report: null } }
+    )
+
+    expect(agentPreset.instructions).toBe(DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer)
+  })
+
+  it('gives every limit of the session the maximum of the definition with the unit of the limit', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: {
+        limits: {
+          duration: 1_800_000,
+          'token-count': 2_000_000,
+          cost: 5_000_000,
+          'agent-step-count': 60,
+          'tool-call-count': 200,
+          'repeated-agent-step-count': 5,
+          'subagent-depth': 2
+        }
+      }
+    })
+
+    expect(agentPreset.session.limits).toStrictEqual({
+      duration: { maximum: 1_800_000, unit: 'millisecond' },
+      'token-count': { maximum: 2_000_000, unit: 'token' },
+      cost: { maximum: 5_000_000, unit: 'microdollar' },
+      'agent-step-count': { maximum: 60, unit: 'count' },
+      'tool-call-count': { maximum: 200, unit: 'count' },
+      'repeated-agent-step-count': { maximum: 5, unit: 'count' },
+      'subagent-depth': { maximum: 2, unit: 'count' }
+    })
+  })
+
+  it('keeps the default maximum of a session limit that the definition does not set', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { 'agent-step-count': 60 } }
+    })
+
+    expect(agentPreset.session.limits['repeated-agent-step-count']).toStrictEqual({
+      maximum: 3,
+      unit: 'count'
+    })
+  })
+
+  it('keeps a session limit without a default maximum switched off when the definition does not set it', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { 'agent-step-count': 60 } }
+    })
+
+    expect(agentPreset.session.limits.duration).toBeNull()
+  })
+
+  it('switches off a default session limit that the definition sets to null', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { 'repeated-agent-step-count': null } }
+    })
+
+    expect(agentPreset.session.limits['repeated-agent-step-count']).toBeNull()
   })
 })
