@@ -16,7 +16,7 @@ describe('buildAgentPreset', () => {
     expect(agentPreset).toStrictEqual({
       role: 'reviewer',
       specialization: null,
-      model: { name: null, fallbackNames: [], effort: null, temperature: null },
+      model: { name: null, fallbackNames: [], effort: 'high', temperature: null },
       tools: ['finish-document', 'submit-verdict'],
       writtenDocumentKinds: ['findings', 'handover'],
       session: {
