@@ -9,3 +9,10 @@ export type {
 export { AgentAdapterError } from './agent-adapter-error.js'
 export { createAgentFromPreset } from './create-agent-from-preset.js'
 export { createAgentsFromPresets } from './create-agents-from-presets.js'
+export { openSessionDocuments } from './documents/open-session-documents.js'
+export { readFinishedDocumentKinds } from './documents/read-finished-document-kinds.js'
+export type {
+  TOpenSessionDocumentsOptions,
+  TReadFinishedDocumentKindsOptions
+} from './documents/session-documents.types.js'
+export { createSessionRequestContext } from './session/session-request-context.js'

@@ -1,5 +1,9 @@
 import { Agent } from '@mastra/core/agent'
 
+import { buildAgentInstructions } from './instructions/build-agent-instructions.js'
+import { findSessionDirectory } from './session/session-request-context.js'
+import { createAgentTools } from './tools/create-agent-tools.js'
+import { createSessionWorkspace } from './workspace/create-session-workspace.js'
 import type { TAgentModelResolver, TCreateAgentFromPresetOptions } from './agent-adapter.types.js'
 import { AgentAdapterError } from './agent-adapter-error.js'
 
@@ -8,9 +12,10 @@ const resolveModelByName: TAgentModelResolver = (modelName) => modelName
 export function createAgentFromPreset({
   agentPresetName,
   agentPreset,
+  documentKindPresetByKind,
   resolveModel = resolveModelByName
 }: TCreateAgentFromPresetOptions): Agent {
-  const { instructions, model } = agentPreset
+  const { model, writtenDocumentKinds } = agentPreset
   const modelName = model.name
   if (modelName === null) {
     throw new AgentAdapterError(
@@ -22,7 +27,14 @@ export function createAgentFromPreset({
   return new Agent({
     id: agentPresetName,
     name: agentPresetName,
-    instructions,
-    model: resolveModel(modelName)
+    instructions: buildAgentInstructions(agentPreset),
+    model: resolveModel(modelName),
+    tools: createAgentTools({ agentPresetName, agentPreset, documentKindPresetByKind }),
+    workspace: ({ requestContext }) => {
+      const sessionDirectory = findSessionDirectory(requestContext)
+      return sessionDirectory === undefined
+        ? undefined
+        : createSessionWorkspace({ sessionDirectory, writtenDocumentKinds })
+    }
   })
 }
