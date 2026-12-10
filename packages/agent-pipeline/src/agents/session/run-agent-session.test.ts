@@ -1,0 +1,240 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+import {
+  buildAgentPreset,
+  buildDocumentKindPresets,
+  type TAgentPreset
+} from '@metanart/agent-pipeline-builder'
+
+import { createAgentFromPreset } from '../create-agent-from-preset.js'
+import { resolveDocumentFilePath } from '../documents/session-document-paths.js'
+import { writeFilledDocumentText } from '../test-fixtures/document-texts.js'
+import {
+  createScriptedModel,
+  type TScriptedAnswer,
+  type TScriptedModel
+} from '../test-fixtures/scripted-model.js'
+import { useTemporaryDirectories } from '../test-fixtures/temporary-directory.js'
+
+import { runAgentSession } from './run-agent-session.js'
+import type { TAgentSessionOutcome } from './session.types.js'
+
+const TASK = 'Add the function parseDuration.'
+const NOTES_TEXT = 'The notes of the work folder.'
+const DOCUMENT_KIND_PRESET_BY_KIND = buildDocumentKindPresets()
+const FILLED_REPORT_TEXT = writeFilledDocumentText(DOCUMENT_KIND_PRESET_BY_KIND.report)
+const WRITE_REPORT: TScriptedAnswer = {
+  toolCalls: [
+    {
+      toolName: 'mastra_workspace_write_file',
+      input: { path: '/documents/report.md', content: FILLED_REPORT_TEXT }
+    }
+  ]
+}
+const FINISH_REPORT: TScriptedAnswer = {
+  toolCalls: [{ toolName: 'finish-document', input: { documentKind: 'report' } }]
+}
+const READ_HANDOVER: TScriptedAnswer = {
+  toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/documents/handover.md' } }]
+}
+const READ_NOTES: TScriptedAnswer = {
+  toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/work/notes.txt' } }]
+}
+const SAY_DONE: TScriptedAnswer = { text: 'The work is done.' }
+
+const createTemporaryDirectory = useTemporaryDirectories()
+
+type TRunOptions = {
+  readonly answers: readonly TScriptedAnswer[]
+  readonly agentStepLimit?: number | null
+  readonly hasWorkDirectory?: boolean
+}
+
+type TRun = {
+  readonly outcome: TAgentSessionOutcome
+  readonly scriptedModel: TScriptedModel
+  readonly sessionDirectory: string
+}
+
+function buildDeveloperPreset(agentStepLimit: number | null | undefined): TAgentPreset {
+  return buildAgentPreset(
+    {
+      role: 'developer',
+      ...(agentStepLimit === undefined
+        ? {}
+        : {
+            session: {
+              limits: { 'agent-step-count': agentStepLimit },
+              notices: { 'warn-before-stop': null }
+            }
+          })
+    },
+    { modelNameByTier: { balanced: 'test-provider/test-model' } }
+  )
+}
+
+async function runDeveloperSession({
+  answers,
+  agentStepLimit,
+  hasWorkDirectory = false
+}: TRunOptions): Promise<TRun> {
+  const temporaryDirectory = await createTemporaryDirectory()
+  const sessionDirectory = join(temporaryDirectory, 'tasks', 'session')
+  const workDirectory = join(temporaryDirectory, 'work')
+  await mkdir(workDirectory)
+  await writeFile(join(workDirectory, 'notes.txt'), NOTES_TEXT)
+  const scriptedModel = createScriptedModel(answers)
+  const agentPreset = buildDeveloperPreset(agentStepLimit)
+  const outcome = await runAgentSession({
+    agent: createAgentFromPreset({
+      agentPresetName: 'developer',
+      agentPreset,
+      documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
+      resolveModel: () => scriptedModel.model
+    }),
+    agentPreset,
+    documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
+    task: TASK,
+    sessionDirectory,
+    ...(hasWorkDirectory ? { workDirectory } : {})
+  })
+  return { outcome, scriptedModel, sessionDirectory }
+}
+
+function repeatAnswer(answer: TScriptedAnswer, count: number): TScriptedAnswer[] {
+  return Array.from({ length: count }, () => answer)
+}
+
+describe('runAgentSession', () => {
+  it('gives the task to the agent as its message', async () => {
+    const { scriptedModel } = await runDeveloperSession({ answers: [SAY_DONE] })
+
+    expect(scriptedModel.prompts[0]).toContainEqual(
+      expect.objectContaining({
+        role: 'user',
+        content: [expect.objectContaining({ type: 'text', text: TASK })]
+      })
+    )
+  })
+
+  it('opens the documents of the agent before its first step', async () => {
+    const { scriptedModel } = await runDeveloperSession({ answers: [READ_HANDOVER, SAY_DONE] })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain('## State of the work')
+  })
+
+  it('keeps the documents in the folder of the session', async () => {
+    const { sessionDirectory } = await runDeveloperSession({ answers: [WRITE_REPORT, SAY_DONE] })
+
+    expect(await readFile(resolveDocumentFilePath(sessionDirectory, 'report'), 'utf8')).toBe(
+      FILLED_REPORT_TEXT
+    )
+  })
+
+  it('gives the work folder to the agent', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: [READ_NOTES, SAY_DONE],
+      hasWorkDirectory: true
+    })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(NOTES_TEXT)
+  })
+
+  it('gives no work folder to the agent when the session has none', async () => {
+    const { scriptedModel } = await runDeveloperSession({ answers: [READ_NOTES, SAY_DONE] })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).not.toContain(NOTES_TEXT)
+  })
+
+  it('names the documents that the agent finished', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: [WRITE_REPORT, FINISH_REPORT, SAY_DONE]
+    })
+
+    expect(outcome.finishedDocumentKinds).toEqual(['report'])
+  })
+
+  it('names no document when the agent finished none', async () => {
+    const { outcome } = await runDeveloperSession({ answers: [WRITE_REPORT, SAY_DONE] })
+
+    expect(outcome.finishedDocumentKinds).toEqual([])
+  })
+
+  it('says that the agent ended the session when its last step is an answer', async () => {
+    const { outcome } = await runDeveloperSession({ answers: [WRITE_REPORT, SAY_DONE] })
+
+    expect(outcome.endReason).toBe('agent-ended')
+  })
+
+  it('counts the steps of the session', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: [WRITE_REPORT, FINISH_REPORT, SAY_DONE]
+    })
+
+    expect(outcome.agentStepCount).toBe(3)
+  })
+
+  it('counts the tokens of all steps of the session', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: [WRITE_REPORT, FINISH_REPORT, SAY_DONE]
+    })
+
+    expect({
+      inputTokenCount: outcome.inputTokenCount,
+      outputTokenCount: outcome.outputTokenCount
+    }).toEqual({ inputTokenCount: 36, outputTokenCount: 15 })
+  })
+
+  it('starts no step over the step limit of the preset', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 6),
+      agentStepLimit: 3
+    })
+
+    expect(scriptedModel.prompts).toHaveLength(3)
+  })
+
+  it('says that the step limit ended the session', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 6),
+      agentStepLimit: 3
+    })
+
+    expect({ endReason: outcome.endReason, agentStepCount: outcome.agentStepCount }).toEqual({
+      endReason: 'agent-step-limit',
+      agentStepCount: 3
+    })
+  })
+
+  it('carries out the tool calls of the last step within the limit', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: [WRITE_REPORT, FINISH_REPORT, READ_HANDOVER],
+      agentStepLimit: 2
+    })
+
+    expect(outcome.finishedDocumentKinds).toEqual(['report'])
+  })
+
+  it('says that the agent ended the session when its answer is the last step within the limit', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: [READ_HANDOVER, READ_HANDOVER, SAY_DONE],
+      agentStepLimit: 3
+    })
+
+    expect(outcome.endReason).toBe('agent-ended')
+  })
+
+  it('sets no step limit for a preset without one', async () => {
+    const { scriptedModel, outcome } = await runDeveloperSession({
+      answers: [...repeatAnswer(READ_HANDOVER, 8), SAY_DONE],
+      agentStepLimit: null
+    })
+
+    expect({ modelCallCount: scriptedModel.prompts.length, endReason: outcome.endReason }).toEqual({
+      modelCallCount: 9,
+      endReason: 'agent-ended'
+    })
+  })
+})
