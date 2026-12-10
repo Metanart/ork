@@ -7,3 +7,5 @@ export type TAgentRole =
   | 'architect'
   /** Splits the work into tasks, assigns them and tracks their progress. */
   | 'manager'
+
+export type TAgentRoleInstructions = Readonly<Record<TAgentRole, string>>
