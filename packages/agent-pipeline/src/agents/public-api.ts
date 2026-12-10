@@ -15,5 +15,11 @@ export type {
   TOpenSessionDocumentsOptions,
   TReadFinishedDocumentKindsOptions
 } from './documents/session-documents.types.js'
-export type { TSessionDirectories } from './session/session.types.js'
+export { runAgentSession } from './session/run-agent-session.js'
+export type {
+  TAgentSessionEndReason,
+  TAgentSessionOutcome,
+  TRunAgentSessionOptions,
+  TSessionDirectories
+} from './session/session.types.js'
 export { createSessionRequestContext } from './session/session-request-context.js'
