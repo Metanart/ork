@@ -24,6 +24,10 @@ export type TAgentSessionStepLimitWarningInstructions = Readonly<
   Record<TAgentSessionStepLimitWithWarning, string | null>
 >
 
+export type TAgentSessionStepLimitWarningThresholds = Readonly<
+  Record<TAgentSessionStepLimitWithWarning, number | null>
+>
+
 export type TAgentSessionStepLimitUnitByLimit = Readonly<Record<TAgentSessionStepLimit, TLimitUnit>>
 
 export type TAgentSessionStepLimitMaximums = Readonly<Record<TAgentSessionStepLimit, number | null>>

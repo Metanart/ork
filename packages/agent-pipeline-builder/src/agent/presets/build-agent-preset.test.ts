@@ -56,7 +56,8 @@ describe('buildAgentPreset', () => {
                 DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_BEFORE_COMPACTION_INSTRUCTIONS[
                   'input-token-count'
                 ]
-            }
+            },
+            thresholdByStepLimit: { 'input-token-count': 86_400 }
           },
           'update-checkpoint': null,
           'write-handover': {

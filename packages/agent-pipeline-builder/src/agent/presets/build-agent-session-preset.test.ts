@@ -457,4 +457,64 @@ describe('buildAgentPreset', () => {
       instructions: null
     })
   })
+
+  it('warns of the conversation size at the threshold ratio of the way to the compaction', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer' })
+
+    expect(agentPreset.session.notices['warn-before-stop']?.thresholdByStepLimit).toStrictEqual({
+      'input-token-count': 115_200
+    })
+  })
+
+  it('moves the warning of the conversation size with the threshold ratio of the compaction', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { compaction: { thresholdRatio: 0.7 } }
+    })
+
+    expect(agentPreset.session.notices['warn-before-stop']?.thresholdByStepLimit).toStrictEqual({
+      'input-token-count': 89_600
+    })
+  })
+
+  it('applies the threshold ratio that the definition gives the warning to the way to the compaction', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { notices: { 'warn-before-stop': { thresholdRatio: 0.5 } } }
+    })
+
+    expect(agentPreset.session.notices['warn-before-stop']?.thresholdByStepLimit).toStrictEqual({
+      'input-token-count': 72_000
+    })
+  })
+
+  it('warns of the conversation size at the threshold ratio of its limit when the compaction is switched off', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer', session: { compaction: null } })
+
+    expect(agentPreset.session.notices['warn-before-stop']?.thresholdByStepLimit).toStrictEqual({
+      'input-token-count': 128_000
+    })
+  })
+
+  it('gives the warning no threshold of a switched off conversation size limit', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      step: { limits: { 'input-token-count': null } }
+    })
+
+    expect(agentPreset.session.notices['warn-before-stop']?.thresholdByStepLimit).toStrictEqual({
+      'input-token-count': null
+    })
+  })
+
+  it('rounds the threshold of the warning of the conversation size to a whole token', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      step: { limits: { 'input-token-count': 100_001 } }
+    })
+
+    expect(agentPreset.session.notices['warn-before-stop']?.thresholdByStepLimit).toStrictEqual({
+      'input-token-count': 72_001
+    })
+  })
 })
