@@ -17,3 +17,4 @@ playwright-results.json
 .vitest/
 .mastra/
 .data/
+static
