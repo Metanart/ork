@@ -1,6 +1,5 @@
-export const TOOL_NAMES = [
+export type TAgentTool =
   /** Finishes a document of the session after checking it, so that it can no longer be changed. */
-  'finish-document',
+  | 'finish-document'
   /** Submits the verdict of a reviewer on finished findings, so that it can no longer be changed. */
-  'submit-verdict'
-] as const
+  | 'submit-verdict'
