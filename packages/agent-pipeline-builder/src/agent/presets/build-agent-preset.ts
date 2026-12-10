@@ -14,22 +14,33 @@ import { mergeAgentPresetDefinitions } from './merge-agent-preset-definitions.js
 
 export function buildAgentPreset<GModelName extends string = string>(
   authorDefinition: TAgentPresetDefinition<GModelName>,
-  options: TAgentPresetBuildOptions = {}
+  options: TAgentPresetBuildOptions<GModelName> = {}
 ): TAgentPreset<GModelName | TDefaultAgentRoleModelName> {
   const definition = mergeAgentPresetDefinitions<TDefaultAgentRoleModelName, GModelName>(
     DEFAULT_AGENT_PRESET_DEFINITION_BY_ROLE[authorDefinition.role],
     authorDefinition
   )
   const writtenDocumentKinds = definition.writtenDocumentKinds ?? []
+  const stepPreset = buildAgentStepPreset(definition.step ?? {})
 
   const agentPresetWithoutInstructions = {
     role: definition.role,
     specialization: definition.specialization ?? null,
-    model: buildAgentModelPreset(definition.model ?? {}),
+    model: buildAgentModelPreset<GModelName | TDefaultAgentRoleModelName>(
+      definition.model ?? {},
+      options.modelNameByTier ?? {}
+    ),
     tools: definition.tools ?? [],
     writtenDocumentKinds,
-    session: buildAgentSessionPreset(definition.session ?? {}, writtenDocumentKinds, options),
-    step: buildAgentStepPreset(definition.step ?? {}),
+    session: buildAgentSessionPreset(
+      {
+        sessionDefinition: definition.session ?? {},
+        stepLimitSettings: stepPreset.limits,
+        writtenDocumentKinds
+      },
+      options
+    ),
+    step: stepPreset,
     toolCall: buildAgentToolCallPreset(definition.toolCall ?? {})
   }
 

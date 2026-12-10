@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS } from '../scopes/session/notices/agent-session-notice-instructions.js'
 import { DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS } from '../scopes/session/stops/agent-session-stop-effect-instructions.js'
+import { DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-warning-instructions.js'
 
 import { buildAgentPreset } from './build-agent-preset.js'
 
@@ -136,9 +137,9 @@ describe('buildAgentPreset', () => {
       session: { limits: { duration: 1_800_000 }, limitStopEffects: { duration: 'interrupt' } }
     })
 
-    expect(agentPreset.session.notices['warn-before-stop']?.instructionsByLimit.duration).toBe(
-      DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS.interrupt
-    )
+    expect(
+      agentPreset.session.notices['warn-before-stop']?.instructionsBySessionLimit.duration
+    ).toBe(DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS.interrupt)
   })
 
   it('uses the custom instructions of a session stop effect in the warning instead of the default ones', () => {
@@ -152,7 +153,9 @@ describe('buildAgentPreset', () => {
     )
 
     expect(
-      agentPreset.session.notices['warn-before-stop']?.instructionsByLimit['agent-step-count']
+      agentPreset.session.notices['warn-before-stop']?.instructionsBySessionLimit[
+        'agent-step-count'
+      ]
     ).toBe('Custom end after step instructions.')
   })
 
@@ -163,7 +166,9 @@ describe('buildAgentPreset', () => {
     )
 
     expect(
-      agentPreset.session.notices['warn-before-stop']?.instructionsByLimit['agent-step-count']
+      agentPreset.session.notices['warn-before-stop']?.instructionsBySessionLimit[
+        'agent-step-count'
+      ]
     ).toBe(DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS['end-after-agent-step'])
   })
 
@@ -173,7 +178,9 @@ describe('buildAgentPreset', () => {
       { sessionStopEffectInstructions: { 'end-after-agent-step': null } }
     )
 
-    expect(agentPreset.session.notices['warn-before-stop']?.instructionsByLimit).toStrictEqual({
+    expect(
+      agentPreset.session.notices['warn-before-stop']?.instructionsBySessionLimit
+    ).toStrictEqual({
       duration: null,
       'token-count': null,
       cost: null,
@@ -312,6 +319,52 @@ describe('buildAgentPreset', () => {
       trigger: 'stop',
       reservedAgentStepCount: 3,
       instructions: null
+    })
+  })
+
+  it('gives the warning before a stop the warning instructions of the conversation size limit of the role', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer' })
+
+    expect(agentPreset.session.notices['warn-before-stop']?.instructionsByStepLimit).toStrictEqual({
+      'input-token-count':
+        DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS['input-token-count']
+    })
+  })
+
+  it('gives the warning before a stop no warning instructions of a switched off conversation size limit', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      step: { limits: { 'input-token-count': null } }
+    })
+
+    expect(agentPreset.session.notices['warn-before-stop']?.instructionsByStepLimit).toStrictEqual({
+      'input-token-count': null
+    })
+  })
+
+  it('uses the custom warning instructions of a step limit instead of the default ones', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer' },
+      {
+        stepLimitWarningInstructions: {
+          'input-token-count': 'Custom conversation size warning instructions.'
+        }
+      }
+    )
+
+    expect(agentPreset.session.notices['warn-before-stop']?.instructionsByStepLimit).toStrictEqual({
+      'input-token-count': 'Custom conversation size warning instructions.'
+    })
+  })
+
+  it('gives a switched on step limit no warning instructions when they are switched off with null', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer' },
+      { stepLimitWarningInstructions: { 'input-token-count': null } }
+    )
+
+    expect(agentPreset.session.notices['warn-before-stop']?.instructionsByStepLimit).toStrictEqual({
+      'input-token-count': null
     })
   })
 })

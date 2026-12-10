@@ -1,3 +1,4 @@
+import type { TAgentSessionStepLimitWarningInstructions } from '../../step/limits/agent-step-limits.types.js'
 import type { TAgentSessionLimit } from '../limits/agent-session-limits.types.js'
 
 export type TAgentSessionNotice =
@@ -27,7 +28,8 @@ export type TAgentSessionWarnBeforeStopNoticeDefinition = {
 export type TAgentSessionWarnBeforeStopNoticeSetting = {
   trigger: TAgentSessionNoticeTrigger
   thresholdRatio: number
-  instructionsByLimit: Readonly<Record<TAgentSessionLimit, string | null>>
+  instructionsBySessionLimit: Readonly<Record<TAgentSessionLimit, string | null>>
+  instructionsByStepLimit: TAgentSessionStepLimitWarningInstructions
 }
 
 export type TAgentSessionUpdateCheckpointNoticeDefinition = {

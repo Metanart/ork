@@ -5,6 +5,8 @@ import { DEFAULT_AGENT_ROLE_INSTRUCTIONS } from '../roles/agent-role-instruction
 import { DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS } from '../scopes/session/limits/agent-session-limit-instructions.js'
 import { DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS } from '../scopes/session/notices/agent-session-notice-instructions.js'
 import { DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS } from '../scopes/session/stops/agent-session-stop-effect-instructions.js'
+import { DEFAULT_AGENT_SESSION_STEP_LIMIT_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-instructions.js'
+import { DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-warning-instructions.js'
 import { DEFAULT_AGENT_TOOL_CALL_LIMIT_INSTRUCTIONS } from '../scopes/tool-call/limits/agent-tool-call-limit-instructions.js'
 
 import { buildAgentPreset } from './build-agent-preset.js'
@@ -16,7 +18,7 @@ describe('buildAgentPreset', () => {
     expect(agentPreset).toStrictEqual({
       role: 'reviewer',
       specialization: null,
-      model: { name: null, fallbackNames: [], effort: 'high', temperature: null },
+      model: { name: null, tier: 'strong', fallbackNames: [], effort: 'high', temperature: null },
       tools: ['finish-document', 'submit-verdict'],
       writtenDocumentKinds: ['findings', 'handover'],
       session: {
@@ -37,7 +39,7 @@ describe('buildAgentPreset', () => {
           'warn-before-stop': {
             trigger: 'threshold',
             thresholdRatio: 0.8,
-            instructionsByLimit: {
+            instructionsBySessionLimit: {
               duration: null,
               'token-count': null,
               cost: null,
@@ -47,6 +49,10 @@ describe('buildAgentPreset', () => {
               'repeated-agent-step-count':
                 DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS['end-after-agent-step'],
               'subagent-depth': null
+            },
+            instructionsByStepLimit: {
+              'input-token-count':
+                DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS['input-token-count']
             }
           },
           'update-checkpoint': null,
@@ -63,7 +69,7 @@ describe('buildAgentPreset', () => {
           'token-count': null,
           cost: null,
           'tool-call-count': null,
-          'input-token-count': null,
+          'input-token-count': { maximum: 120_000, unit: 'token', stopEffect: 'interrupt' },
           'output-token-count': null
         }
       },
@@ -84,6 +90,7 @@ describe('buildAgentPreset', () => {
         DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.findings,
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['agent-step-count'],
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['repeated-agent-step-count'],
+        DEFAULT_AGENT_SESSION_STEP_LIMIT_INSTRUCTIONS['input-token-count'],
         DEFAULT_AGENT_TOOL_CALL_LIMIT_INSTRUCTIONS.duration,
         DEFAULT_AGENT_TOOL_CALL_LIMIT_INSTRUCTIONS['tool-result-token-count']
       ].join('\n\n')

@@ -21,10 +21,17 @@ import { DEFAULT_AGENT_SESSION_WARN_BEFORE_STOP_THRESHOLD_RATIO } from '../scope
 import { DEFAULT_AGENT_SESSION_WRITE_HANDOVER_RESERVED_AGENT_STEP_COUNT } from '../scopes/session/notices/agent-session-write-handover-reserved-agent-step-count.js'
 import { DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS } from '../scopes/session/stops/agent-session-stop-effect-instructions.js'
 import type { TAgentSessionStopEffect } from '../scopes/session/stops/agent-session-stop-effects.types.js'
+import { DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-warning-instructions.js'
+import type {
+  TAgentSessionStepLimitSettings,
+  TAgentSessionStepLimitWithWarning
+} from '../scopes/step/limits/agent-step-limits.types.js'
+import { AGENT_SESSION_STEP_LIMITS_WITH_WARNING } from '../scopes/step/limits/agent-step-limits-with-warning.js'
 
 import type {
   TAgentPresetBuildOptions,
   TAgentSessionPreset,
+  TAgentSessionPresetBuildParameters,
   TAgentSessionPresetDefinition
 } from './agent-presets.types.js'
 
@@ -61,12 +68,30 @@ function resolveSessionLimitWarningInstructions(
   return DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS[limitSetting.stopEffect]
 }
 
+function resolveStepLimitWarningInstructions(
+  limit: TAgentSessionStepLimitWithWarning,
+  stepLimitSettings: TAgentSessionStepLimitSettings,
+  options: TAgentPresetBuildOptions
+): string | null {
+  if (stepLimitSettings[limit] === null) {
+    return null
+  }
+
+  const customInstructions = options.stepLimitWarningInstructions?.[limit]
+
+  if (customInstructions !== undefined) {
+    return customInstructions
+  }
+
+  return DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS[limit]
+}
+
 function buildAgentSessionWarnBeforeStopNoticeSetting(
-  sessionDefinition: TAgentSessionPresetDefinition,
+  parameters: TAgentSessionPresetBuildParameters,
   sessionLimitSettings: TAgentSessionLimitSettings,
   options: TAgentPresetBuildOptions
 ): TAgentSessionWarnBeforeStopNoticeSetting | null {
-  const noticeDefinition = sessionDefinition.notices?.['warn-before-stop']
+  const noticeDefinition = parameters.sessionDefinition.notices?.['warn-before-stop']
 
   if (noticeDefinition === null) {
     return null
@@ -76,9 +101,13 @@ function buildAgentSessionWarnBeforeStopNoticeSetting(
     trigger: AGENT_SESSION_NOTICE_TRIGGER_BY_NOTICE['warn-before-stop'],
     thresholdRatio:
       noticeDefinition?.thresholdRatio ?? DEFAULT_AGENT_SESSION_WARN_BEFORE_STOP_THRESHOLD_RATIO,
-    instructionsByLimit: buildRecordFromKeys<TAgentSessionLimit, string | null>(
+    instructionsBySessionLimit: buildRecordFromKeys<TAgentSessionLimit, string | null>(
       AGENT_SESSION_LIMITS,
       (limit) => resolveSessionLimitWarningInstructions(limit, sessionLimitSettings, options)
+    ),
+    instructionsByStepLimit: buildRecordFromKeys<TAgentSessionStepLimitWithWarning, string | null>(
+      AGENT_SESSION_STEP_LIMITS_WITH_WARNING,
+      (limit) => resolveStepLimitWarningInstructions(limit, parameters.stepLimitSettings, options)
     )
   }
 }
@@ -141,17 +170,17 @@ function buildAgentSessionWriteHandoverNoticeSetting(
 }
 
 export function buildAgentSessionPreset(
-  sessionDefinition: TAgentSessionPresetDefinition,
-  writtenDocumentKinds: readonly TWrittenDocumentKind[],
+  parameters: TAgentSessionPresetBuildParameters,
   options: TAgentPresetBuildOptions
 ): TAgentSessionPreset {
+  const { sessionDefinition, writtenDocumentKinds } = parameters
   const sessionLimitSettings = buildAgentSessionLimitSettings(sessionDefinition)
 
   return {
     limits: sessionLimitSettings,
     notices: {
       'warn-before-stop': buildAgentSessionWarnBeforeStopNoticeSetting(
-        sessionDefinition,
+        parameters,
         sessionLimitSettings,
         options
       ),
