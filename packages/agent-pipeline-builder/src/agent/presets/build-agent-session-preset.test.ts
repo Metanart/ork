@@ -106,13 +106,26 @@ describe('buildAgentPreset', () => {
     expect(agentPreset.session.limits.duration).toBeNull()
   })
 
+  it('warns of a session limit at the default threshold ratio of its maximum', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { 'agent-step-count': 50 } }
+    })
+
+    expect(
+      agentPreset.session.notices['warn-before-stop']?.thresholdBySessionLimit['agent-step-count']
+    ).toBe(40)
+  })
+
   it('uses the threshold ratio that the definition gives the warning before a stop instead of the default one', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
       session: { notices: { 'warn-before-stop': { thresholdRatio: 0.9 } } }
     })
 
-    expect(agentPreset.session.notices['warn-before-stop']?.thresholdRatio).toBe(0.9)
+    expect(
+      agentPreset.session.notices['warn-before-stop']?.thresholdBySessionLimit['agent-step-count']
+    ).toBe(90)
   })
 
   it('keeps the default threshold ratio of the warning before a stop when the definition gives none', () => {
@@ -121,7 +134,47 @@ describe('buildAgentPreset', () => {
       session: { notices: { 'warn-before-stop': {} } }
     })
 
-    expect(agentPreset.session.notices['warn-before-stop']?.thresholdRatio).toBe(0.8)
+    expect(
+      agentPreset.session.notices['warn-before-stop']?.thresholdBySessionLimit['agent-step-count']
+    ).toBe(80)
+  })
+
+  it('gives the warning before a stop no threshold of a switched off session limit', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { 'agent-step-count': null } }
+    })
+
+    expect(
+      agentPreset.session.notices['warn-before-stop']?.thresholdBySessionLimit['agent-step-count']
+    ).toBeNull()
+  })
+
+  it('rounds the threshold of the warning of a session limit down to a whole unit', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { 'repeated-agent-step-count': 3 } }
+    })
+
+    expect(
+      agentPreset.session.notices['warn-before-stop']?.thresholdBySessionLimit[
+        'repeated-agent-step-count'
+      ]
+    ).toBe(2)
+  })
+
+  it('counts the threshold of a warning without the rounding error of the multiplication', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: {
+        limits: { 'agent-step-count': 100 },
+        notices: { 'warn-before-stop': { thresholdRatio: 0.57 } }
+      }
+    })
+
+    expect(
+      agentPreset.session.notices['warn-before-stop']?.thresholdBySessionLimit['agent-step-count']
+    ).toBe(57)
   })
 
   it('switches off the warning before a stop that the definition sets to null', () => {
@@ -398,7 +451,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset({ role: 'developer' })
 
     expect(agentPreset.session.compaction).toStrictEqual({
-      thresholdRatio: 0.9,
+      threshold: 144_000,
       instructions: DEFAULT_AGENT_SESSION_COMPACTION_INSTRUCTIONS
     })
   })
@@ -409,7 +462,16 @@ describe('buildAgentPreset', () => {
       session: { compaction: { thresholdRatio: 0.85 } }
     })
 
-    expect(agentPreset.session.compaction?.thresholdRatio).toBe(0.85)
+    expect(agentPreset.session.compaction?.threshold).toBe(136_000)
+  })
+
+  it('rounds the threshold of the compaction down to a whole token', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      step: { limits: { 'input-token-count': 100_001 } }
+    })
+
+    expect(agentPreset.session.compaction?.threshold).toBe(90_000)
   })
 
   it('switches off the compaction that the definition sets to null', () => {
@@ -453,7 +515,7 @@ describe('buildAgentPreset', () => {
     )
 
     expect(agentPreset.session.compaction).toStrictEqual({
-      thresholdRatio: 0.9,
+      threshold: 144_000,
       instructions: null
     })
   })
@@ -507,14 +569,15 @@ describe('buildAgentPreset', () => {
     })
   })
 
-  it('rounds the threshold of the warning of the conversation size to a whole token', () => {
+  it('rounds the threshold of the warning of the conversation size down to a whole token', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
-      step: { limits: { 'input-token-count': 100_001 } }
+      session: { compaction: null },
+      step: { limits: { 'input-token-count': 100_002 } }
     })
 
     expect(agentPreset.session.notices['warn-before-stop']?.thresholdByStepLimit).toStrictEqual({
-      'input-token-count': 72_001
+      'input-token-count': 80_001
     })
   })
 })

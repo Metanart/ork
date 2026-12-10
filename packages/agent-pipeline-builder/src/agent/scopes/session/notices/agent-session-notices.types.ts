@@ -30,10 +30,10 @@ export type TAgentSessionWarnBeforeStopNoticeDefinition = {
 
 export type TAgentSessionWarnBeforeStopNoticeSetting = {
   trigger: TAgentSessionNoticeTrigger
-  thresholdRatio: number
+  thresholdBySessionLimit: Readonly<Record<TAgentSessionLimit, number | null>>
+  thresholdByStepLimit: TAgentSessionStepLimitWarningThresholds
   instructionsBySessionLimit: Readonly<Record<TAgentSessionLimit, string | null>>
   instructionsByStepLimit: TAgentSessionStepLimitWarningInstructions
-  thresholdByStepLimit: TAgentSessionStepLimitWarningThresholds
 }
 
 export type TAgentSessionUpdateCheckpointNoticeDefinition = {

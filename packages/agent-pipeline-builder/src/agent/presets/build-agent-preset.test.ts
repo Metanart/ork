@@ -39,7 +39,15 @@ describe('buildAgentPreset', () => {
         notices: {
           'warn-before-stop': {
             trigger: 'threshold',
-            thresholdRatio: 0.8,
+            thresholdBySessionLimit: {
+              duration: null,
+              'token-count': null,
+              cost: null,
+              'agent-step-count': 80,
+              'tool-call-count': null,
+              'repeated-agent-step-count': 2,
+              'subagent-depth': null
+            },
             instructionsBySessionLimit: {
               duration: null,
               'token-count': null,
@@ -67,7 +75,7 @@ describe('buildAgentPreset', () => {
           }
         },
         compaction: {
-          thresholdRatio: 0.9,
+          threshold: 108_000,
           instructions: DEFAULT_AGENT_SESSION_COMPACTION_INSTRUCTIONS
         }
       },
