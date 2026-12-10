@@ -15,6 +15,7 @@ import type {
   TAgentPresetByName,
   TAgentPresetDefinitionByName
 } from './agent-pipeline-builder-config.types.js'
+import { assertAgentPipelineBuilderConfig } from './assert-agent-pipeline-builder-config.js'
 
 function resolveAgentPresetDefinitionByName<GModelName extends string>(
   config: TAgentPipelineBuilderConfig<GModelName>
@@ -57,6 +58,10 @@ function buildAgentPresetFromConfig<GModelName extends string>(
 export function buildAgentPresetsFromConfig<GModelName extends string = string>(
   config: TAgentPipelineBuilderConfig<GModelName>
 ): TAgentPresetByName<GModelName | TDefaultAgentRoleModelName> {
+  const checkedConfig: unknown = config
+
+  assertAgentPipelineBuilderConfig(checkedConfig)
+
   const agentPresetEntries = Object.entries(resolveAgentPresetDefinitionByName(config)).map(
     ([agentPresetName, agentPresetDefinition]) =>
       [agentPresetName, buildAgentPresetFromConfig(agentPresetDefinition, config)] as const

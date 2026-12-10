@@ -3,6 +3,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import { AgentPipelineBuilderError } from '../errors/agent-pipeline-builder-error.js'
+import { isMissingFileError } from '../shared/files/is-missing-file-error.js'
 
 import type {
   TAgentPipelineBuilderConfig,
@@ -10,12 +11,7 @@ import type {
   TAgentPipelineBuilderConfigLoadResult
 } from './agent-pipeline-builder-config.types.js'
 import { AGENT_PIPELINE_BUILDER_CONFIG_FILE_NAMES } from './agent-pipeline-builder-config-file-names.js'
-
-const MISSING_FILE_ERROR_CODES: readonly unknown[] = ['ENOENT', 'ENOTDIR']
-
-function isMissingFileError(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && MISSING_FILE_ERROR_CODES.includes(error.code)
-}
+import { assertAgentPipelineBuilderConfig } from './assert-agent-pipeline-builder-config.js'
 
 async function isExistingFile(filePath: string): Promise<boolean> {
   try {
@@ -83,7 +79,7 @@ async function importConfigFile(configFilePath: string): Promise<unknown> {
   }
 }
 
-function isAgentPipelineBuilderConfigObject(value: unknown): value is TAgentPipelineBuilderConfig {
+function isObject(value: unknown): boolean {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -94,7 +90,9 @@ function readConfigOfModule(
   if (typeof configModule === 'object' && configModule !== null && 'default' in configModule) {
     const config = configModule.default
 
-    if (isAgentPipelineBuilderConfigObject(config)) {
+    if (isObject(config)) {
+      assertAgentPipelineBuilderConfig(config, { configFilePath })
+
       return config
     }
   }

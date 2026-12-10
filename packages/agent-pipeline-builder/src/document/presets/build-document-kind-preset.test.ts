@@ -188,22 +188,29 @@ describe('buildDocumentKindPreset', () => {
     { caseName: 'an empty heading', sectionHeading: '' },
     { caseName: 'a heading of spaces', sectionHeading: '   ' },
     { caseName: 'a heading of two lines', sectionHeading: 'Two\nlines' },
-    { caseName: 'a heading with a carriage return', sectionHeading: 'Two\rlines' }
-  ])('rejects $caseName with the document kind and the heading', ({ sectionHeading }) => {
-    const buildError = catchError(() =>
-      buildDocumentKindPreset('report', {
-        sections: [{ heading: sectionHeading, isRequired: true, instructions: 'Anything.' }]
+    { caseName: 'a heading with a carriage return', sectionHeading: 'Two\rlines' },
+    { caseName: 'a heading with a space before it', sectionHeading: ' Summary' },
+    { caseName: 'a heading with a space after it', sectionHeading: 'Summary ' },
+    { caseName: 'a heading with a tab after it', sectionHeading: 'Summary\t' }
+  ])(
+    'rejects $caseName with the document kind and the place of the heading',
+    ({ sectionHeading }) => {
+      const buildError = catchError(() =>
+        buildDocumentKindPreset('report', {
+          sections: [{ heading: sectionHeading, isRequired: true, instructions: 'Anything.' }]
+        })
+      )
+
+      expect(buildError).toMatchObject({
+        name: 'AgentPipelineBuilderError',
+        code: 'invalid-document-kind-form',
+        details: { documentKind: 'report' },
+        problems: [{ path: ['sections', 0, 'heading'], code: 'invalid_format' }]
       })
-    )
+    }
+  )
 
-    expect(buildError).toMatchObject({
-      name: 'AgentPipelineBuilderError',
-      code: 'invalid-document-kind-form',
-      details: { documentKind: 'report', sectionHeading }
-    })
-  })
-
-  it('rejects a heading that is repeated in the document kind', () => {
+  it('rejects a heading that is repeated in the document kind with the place of the repeat', () => {
     const buildError = catchError(() =>
       buildDocumentKindPreset('report', {
         sections: [
@@ -216,7 +223,40 @@ describe('buildDocumentKindPreset', () => {
     expect(buildError).toMatchObject({
       name: 'AgentPipelineBuilderError',
       code: 'invalid-document-kind-form',
-      details: { documentKind: 'report', sectionHeading: 'Summary' }
+      details: { documentKind: 'report' },
+      problems: [{ path: ['sections', 1, 'heading'], code: 'custom' }]
     })
+  })
+
+  it('reports every wrong heading of the given form', () => {
+    const buildError = catchError(() =>
+      buildDocumentKindPreset('report', {
+        sections: [
+          { heading: '', isRequired: true, instructions: 'Anything.' },
+          { heading: 'Summary', isRequired: true, instructions: 'The short version.' },
+          { heading: 'Two\nlines', isRequired: true, instructions: 'Anything.' },
+          { heading: 'Summary', isRequired: false, instructions: 'The same heading again.' }
+        ]
+      })
+    )
+
+    expect(buildError).toMatchObject({
+      problems: [
+        { path: ['sections', 0, 'heading'], code: 'invalid_format' },
+        { path: ['sections', 2, 'heading'], code: 'invalid_format' },
+        { path: ['sections', 3, 'heading'], code: 'custom' }
+      ]
+    })
+  })
+
+  it('accepts headings that differ only in the case of their letters', () => {
+    const documentKindPreset = buildDocumentKindPreset('report', {
+      sections: [
+        { heading: 'Summary', isRequired: true, instructions: 'The short version.' },
+        { heading: 'summary', isRequired: true, instructions: 'Another section.' }
+      ]
+    })
+
+    expect(documentKindPreset.template).toBe('## Summary\n\n## summary\n')
   })
 })

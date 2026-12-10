@@ -1,12 +1,14 @@
 import type {
   TAgentPipelineBuilderErrorCode,
   TAgentPipelineBuilderErrorDetails,
-  TAgentPipelineBuilderErrorParameters
+  TAgentPipelineBuilderErrorParameters,
+  TAgentPipelineBuilderErrorProblem
 } from './agent-pipeline-builder-error.types.js'
 
 export class AgentPipelineBuilderError extends Error {
   readonly code: TAgentPipelineBuilderErrorCode
   readonly details: TAgentPipelineBuilderErrorDetails
+  readonly problems: readonly TAgentPipelineBuilderErrorProblem[]
 
   constructor(parameters: TAgentPipelineBuilderErrorParameters) {
     super(parameters.message, 'cause' in parameters ? { cause: parameters.cause } : undefined)
@@ -14,5 +16,6 @@ export class AgentPipelineBuilderError extends Error {
     this.name = 'AgentPipelineBuilderError'
     this.code = parameters.code
     this.details = parameters.details
+    this.problems = parameters.problems ?? []
   }
 }

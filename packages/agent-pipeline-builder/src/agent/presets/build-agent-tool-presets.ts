@@ -1,16 +1,15 @@
+import { z } from 'zod'
+
 import { AgentPipelineBuilderError } from '../../errors/agent-pipeline-builder-error.js'
-import { DEFAULT_AGENT_TOOL_DESCRIPTIONS } from '../tools/agent-tool-descriptions.js'
 import {
-  FINISH_DOCUMENT_TOOL_FIELD_DESCRIPTIONS,
-  SUBMIT_VERDICT_TOOL_FIELD_DESCRIPTIONS
-} from '../tools/agent-tool-field-descriptions.js'
-import type {
-  TAgentTool,
-  TAgentToolPreset,
-  TAgentToolSchema,
-  TAgentToolSchemaProperty
-} from '../tools/agent-tools.types.js'
-import { AGENT_VERDICTS } from '../verdicts/agent-verdicts.js'
+  buildFinishDocumentToolInputSchema,
+  finishDocumentToolOutputSchema,
+  submitVerdictToolInputSchema,
+  submitVerdictToolOutputSchema
+} from '../tools/agent-tool-contracts.schemas.js'
+import { DEFAULT_AGENT_TOOL_DESCRIPTIONS } from '../tools/agent-tool-descriptions.js'
+import { agentToolJsonSchemaSchema } from '../tools/agent-tools.schemas.js'
+import type { TAgentTool, TAgentToolPreset, TAgentToolSchema } from '../tools/agent-tools.types.js'
 
 import type {
   TAgentPresetBuildOptions,
@@ -18,15 +17,14 @@ import type {
   TAgentToolSchemas
 } from './agent-presets.types.js'
 
-function buildAgentToolSchema(
-  properties: Readonly<Record<string, TAgentToolSchemaProperty>>
-): TAgentToolSchema {
-  return {
-    type: 'object',
-    properties,
-    required: Object.keys(properties),
-    additionalProperties: false
-  }
+const JSON_SCHEMA_DIALECT_KEY = '$schema'
+
+function buildAgentToolSchema(contractSchema: z.ZodType): TAgentToolSchema {
+  const jsonSchemaEntries = Object.entries(z.toJSONSchema(contractSchema)).filter(
+    ([key]) => key !== JSON_SCHEMA_DIALECT_KEY
+  )
+
+  return agentToolJsonSchemaSchema.parse(Object.fromEntries(jsonSchemaEntries))
 }
 
 function buildFinishDocumentToolSchemas(
@@ -44,47 +42,15 @@ function buildFinishDocumentToolSchemas(
   }
 
   return {
-    inputSchema: buildAgentToolSchema({
-      documentKind: {
-        type: 'string',
-        enum: writtenDocumentKinds,
-        description: FINISH_DOCUMENT_TOOL_FIELD_DESCRIPTIONS.documentKind
-      }
-    }),
-    outputSchema: buildAgentToolSchema({
-      isFinished: {
-        type: 'boolean',
-        description: FINISH_DOCUMENT_TOOL_FIELD_DESCRIPTIONS.isFinished
-      },
-      problems: {
-        type: 'array',
-        items: { type: 'string' },
-        description: FINISH_DOCUMENT_TOOL_FIELD_DESCRIPTIONS.problems
-      }
-    })
+    inputSchema: buildAgentToolSchema(buildFinishDocumentToolInputSchema(writtenDocumentKinds)),
+    outputSchema: buildAgentToolSchema(finishDocumentToolOutputSchema)
   }
 }
 
 function buildSubmitVerdictToolSchemas(): TAgentToolSchemas {
   return {
-    inputSchema: buildAgentToolSchema({
-      verdict: {
-        type: 'string',
-        enum: AGENT_VERDICTS,
-        description: SUBMIT_VERDICT_TOOL_FIELD_DESCRIPTIONS.verdict
-      }
-    }),
-    outputSchema: buildAgentToolSchema({
-      isSubmitted: {
-        type: 'boolean',
-        description: SUBMIT_VERDICT_TOOL_FIELD_DESCRIPTIONS.isSubmitted
-      },
-      problems: {
-        type: 'array',
-        items: { type: 'string' },
-        description: SUBMIT_VERDICT_TOOL_FIELD_DESCRIPTIONS.problems
-      }
-    })
+    inputSchema: buildAgentToolSchema(submitVerdictToolInputSchema),
+    outputSchema: buildAgentToolSchema(submitVerdictToolOutputSchema)
   }
 }
 

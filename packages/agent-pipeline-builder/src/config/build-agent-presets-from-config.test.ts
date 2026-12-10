@@ -145,4 +145,34 @@ describe('buildAgentPresetsFromConfig', () => {
       buildAgentPreset({ role: 'developer' }, { ...buildOptions, documentKindForms })
     )
   })
+
+  it('rejects a config with a number outside its range and builds nothing', () => {
+    const config = {
+      agentPresets: {
+        developer: {
+          role: 'developer',
+          session: { notices: { 'warn-before-stop': { thresholdRatio: 90 } } }
+        }
+      }
+    } as const
+
+    expect(() => buildAgentPresetsFromConfig(config)).toThrowError(
+      expect.objectContaining({
+        code: 'invalid-config',
+        problems: [
+          expect.objectContaining({
+            path: [
+              'agentPresets',
+              'developer',
+              'session',
+              'notices',
+              'warn-before-stop',
+              'thresholdRatio'
+            ],
+            code: 'too_big'
+          })
+        ]
+      })
+    )
+  })
 })
