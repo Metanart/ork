@@ -95,6 +95,26 @@ function resolveStepLimitWarningInstructions(
   return DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_BEFORE_COMPACTION_INSTRUCTIONS[limit]
 }
 
+function resolveStepLimitWarningThreshold(
+  limit: TAgentSessionStepLimitWithWarning,
+  stepLimitSettings: TAgentSessionStepLimitSettings,
+  compactionSetting: TAgentSessionCompactionSetting | null,
+  warningThresholdRatio: number
+): number | null {
+  const limitSetting = stepLimitSettings[limit]
+
+  if (limitSetting === null) {
+    return null
+  }
+
+  const warnedEventThreshold =
+    compactionSetting === null
+      ? limitSetting.maximum
+      : limitSetting.maximum * compactionSetting.thresholdRatio
+
+  return Math.round(warnedEventThreshold * warningThresholdRatio)
+}
+
 function buildAgentSessionWarnBeforeStopNoticeSetting(
   parameters: TAgentSessionPresetBuildParameters,
   sessionLimitSettings: TAgentSessionLimitSettings,
@@ -107,10 +127,12 @@ function buildAgentSessionWarnBeforeStopNoticeSetting(
     return null
   }
 
+  const thresholdRatio =
+    noticeDefinition?.thresholdRatio ?? DEFAULT_AGENT_SESSION_WARN_BEFORE_STOP_THRESHOLD_RATIO
+
   return {
     trigger: AGENT_SESSION_NOTICE_TRIGGER_BY_NOTICE['warn-before-stop'],
-    thresholdRatio:
-      noticeDefinition?.thresholdRatio ?? DEFAULT_AGENT_SESSION_WARN_BEFORE_STOP_THRESHOLD_RATIO,
+    thresholdRatio,
     instructionsBySessionLimit: buildRecordFromKeys<TAgentSessionLimit, string | null>(
       AGENT_SESSION_LIMITS,
       (limit) => resolveSessionLimitWarningInstructions(limit, sessionLimitSettings, options)
@@ -123,6 +145,16 @@ function buildAgentSessionWarnBeforeStopNoticeSetting(
           parameters.stepLimitSettings,
           compactionSetting,
           options
+        )
+    ),
+    thresholdByStepLimit: buildRecordFromKeys<TAgentSessionStepLimitWithWarning, number | null>(
+      AGENT_SESSION_STEP_LIMITS_WITH_WARNING,
+      (limit) =>
+        resolveStepLimitWarningThreshold(
+          limit,
+          parameters.stepLimitSettings,
+          compactionSetting,
+          thresholdRatio
         )
     )
   }
