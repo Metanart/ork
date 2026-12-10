@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS } from '../../document/kinds/document-kind-unfinished-instructions.js'
 import { DEFAULT_AGENT_ROLE_INSTRUCTIONS } from '../roles/agent-role-instructions.js'
+import { DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS } from '../scopes/session/limits/agent-session-limit-instructions.js'
 import { DEFAULT_AGENT_SPECIALIZATION_INSTRUCTIONS } from '../specializations/agent-specialization-instructions.js'
 
 import { buildAgentPreset } from './build-agent-preset.js'
+
+const SESSION_WITHOUT_LIMITS = {
+  limits: { 'agent-step-count': null, 'repeated-agent-step-count': null }
+} as const
 
 describe('buildAgentPreset', () => {
   it('builds the whole preset of a role from its defaults', () => {
@@ -20,13 +25,32 @@ describe('buildAgentPreset', () => {
           duration: null,
           'token-count': null,
           cost: null,
-          'agent-step-count': { maximum: 100, unit: 'count' },
+          'agent-step-count': { maximum: 100, unit: 'count', stopEffect: 'end-after-agent-step' },
           'tool-call-count': null,
-          'repeated-agent-step-count': { maximum: 3, unit: 'count' },
+          'repeated-agent-step-count': {
+            maximum: 3,
+            unit: 'count',
+            stopEffect: 'end-after-agent-step'
+          },
           'subagent-depth': null
         }
       },
-      instructions: `${DEFAULT_AGENT_ROLE_INSTRUCTIONS.reviewer}\n\n${DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.findings}`
+      step: {
+        limits: {
+          duration: null,
+          'token-count': null,
+          cost: null,
+          'tool-call-count': null,
+          'input-token-count': null,
+          'output-token-count': null
+        }
+      },
+      instructions: [
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.reviewer,
+        DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.findings,
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['agent-step-count'],
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['repeated-agent-step-count']
+      ].join('\n\n')
     })
   })
 
@@ -42,7 +66,8 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
       specialization: 'backend',
-      writtenDocumentKinds: []
+      writtenDocumentKinds: [],
+      session: SESSION_WITHOUT_LIMITS
     })
 
     expect(agentPreset.instructions).toBe(
@@ -58,7 +83,7 @@ describe('buildAgentPreset', () => {
 
   it('uses the custom instructions of the role instead of the default ones', () => {
     const agentPreset = buildAgentPreset(
-      { role: 'developer', writtenDocumentKinds: [] },
+      { role: 'developer', writtenDocumentKinds: [], session: SESSION_WITHOUT_LIMITS },
       { roleInstructions: { developer: 'Custom developer instructions.' } }
     )
 
@@ -67,7 +92,7 @@ describe('buildAgentPreset', () => {
 
   it('keeps the default instructions of a role that has no custom ones', () => {
     const agentPreset = buildAgentPreset(
-      { role: 'architect', writtenDocumentKinds: [] },
+      { role: 'architect', writtenDocumentKinds: [], session: SESSION_WITHOUT_LIMITS },
       { roleInstructions: { developer: 'Custom developer instructions.' } }
     )
 
@@ -76,7 +101,12 @@ describe('buildAgentPreset', () => {
 
   it('uses the custom instructions of the specialization instead of the default ones', () => {
     const agentPreset = buildAgentPreset(
-      { role: 'developer', specialization: 'frontend', writtenDocumentKinds: [] },
+      {
+        role: 'developer',
+        specialization: 'frontend',
+        writtenDocumentKinds: [],
+        session: SESSION_WITHOUT_LIMITS
+      },
       { specializationInstructions: { frontend: 'Custom frontend instructions.' } }
     )
 
@@ -87,7 +117,12 @@ describe('buildAgentPreset', () => {
 
   it('keeps the default instructions of a specialization that has no custom ones', () => {
     const agentPreset = buildAgentPreset(
-      { role: 'developer', specialization: 'database', writtenDocumentKinds: [] },
+      {
+        role: 'developer',
+        specialization: 'database',
+        writtenDocumentKinds: [],
+        session: SESSION_WITHOUT_LIMITS
+      },
       { specializationInstructions: { frontend: 'Custom frontend instructions.' } }
     )
 
@@ -152,7 +187,8 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
       specialization: 'backend',
-      writtenDocumentKinds: ['report', 'plan']
+      writtenDocumentKinds: ['report', 'plan'],
+      session: SESSION_WITHOUT_LIMITS
     })
 
     expect(agentPreset.instructions).toBe(
@@ -166,7 +202,7 @@ describe('buildAgentPreset', () => {
   })
 
   it('puts the unfinished instructions of the default document kinds of the role after the role instructions', () => {
-    const agentPreset = buildAgentPreset({ role: 'architect' })
+    const agentPreset = buildAgentPreset({ role: 'architect', session: SESSION_WITHOUT_LIMITS })
 
     expect(agentPreset.instructions).toBe(
       [
@@ -178,14 +214,18 @@ describe('buildAgentPreset', () => {
   })
 
   it('adds nothing for a written document kind that has no unfinished instructions', () => {
-    const agentPreset = buildAgentPreset({ role: 'developer', writtenDocumentKinds: ['handover'] })
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      writtenDocumentKinds: ['handover'],
+      session: SESSION_WITHOUT_LIMITS
+    })
 
     expect(agentPreset.instructions).toBe(DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer)
   })
 
   it('uses the custom unfinished instructions of a document kind instead of the default ones', () => {
     const agentPreset = buildAgentPreset(
-      { role: 'developer', writtenDocumentKinds: ['report'] },
+      { role: 'developer', writtenDocumentKinds: ['report'], session: SESSION_WITHOUT_LIMITS },
       { documentKindUnfinishedInstructions: { report: 'Custom report instructions.' } }
     )
 
@@ -196,7 +236,7 @@ describe('buildAgentPreset', () => {
 
   it('keeps the default unfinished instructions of a document kind that has no custom ones', () => {
     const agentPreset = buildAgentPreset(
-      { role: 'developer', writtenDocumentKinds: ['report'] },
+      { role: 'developer', writtenDocumentKinds: ['report'], session: SESSION_WITHOUT_LIMITS },
       { documentKindUnfinishedInstructions: { plan: 'Custom plan instructions.' } }
     )
 
@@ -207,7 +247,7 @@ describe('buildAgentPreset', () => {
 
   it('adds the custom unfinished instructions of a document kind that has no default ones', () => {
     const agentPreset = buildAgentPreset(
-      { role: 'developer', writtenDocumentKinds: ['handover'] },
+      { role: 'developer', writtenDocumentKinds: ['handover'], session: SESSION_WITHOUT_LIMITS },
       { documentKindUnfinishedInstructions: { handover: 'Custom handover instructions.' } }
     )
 
@@ -218,14 +258,14 @@ describe('buildAgentPreset', () => {
 
   it('adds nothing for a document kind whose unfinished instructions are switched off with null', () => {
     const agentPreset = buildAgentPreset(
-      { role: 'developer', writtenDocumentKinds: ['report'] },
+      { role: 'developer', writtenDocumentKinds: ['report'], session: SESSION_WITHOUT_LIMITS },
       { documentKindUnfinishedInstructions: { report: null } }
     )
 
     expect(agentPreset.instructions).toBe(DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer)
   })
 
-  it('gives every limit of the session the maximum of the definition with the unit of the limit', () => {
+  it('builds the setting of every session limit from the maximum of the definition, the unit of the limit and its default stop effect', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
       session: {
@@ -242,13 +282,17 @@ describe('buildAgentPreset', () => {
     })
 
     expect(agentPreset.session.limits).toStrictEqual({
-      duration: { maximum: 1_800_000, unit: 'millisecond' },
-      'token-count': { maximum: 2_000_000, unit: 'token' },
-      cost: { maximum: 5_000_000, unit: 'microdollar' },
-      'agent-step-count': { maximum: 60, unit: 'count' },
-      'tool-call-count': { maximum: 200, unit: 'count' },
-      'repeated-agent-step-count': { maximum: 5, unit: 'count' },
-      'subagent-depth': { maximum: 2, unit: 'count' }
+      duration: { maximum: 1_800_000, unit: 'millisecond', stopEffect: 'end-after-agent-step' },
+      'token-count': { maximum: 2_000_000, unit: 'token', stopEffect: 'end-after-agent-step' },
+      cost: { maximum: 5_000_000, unit: 'microdollar', stopEffect: 'end-after-agent-step' },
+      'agent-step-count': { maximum: 60, unit: 'count', stopEffect: 'end-after-agent-step' },
+      'tool-call-count': { maximum: 200, unit: 'count', stopEffect: 'end-after-agent-step' },
+      'repeated-agent-step-count': {
+        maximum: 5,
+        unit: 'count',
+        stopEffect: 'end-after-agent-step'
+      },
+      'subagent-depth': { maximum: 2, unit: 'count', stopEffect: 'end-after-agent-step' }
     })
   })
 
@@ -260,7 +304,8 @@ describe('buildAgentPreset', () => {
 
     expect(agentPreset.session.limits['repeated-agent-step-count']).toStrictEqual({
       maximum: 3,
-      unit: 'count'
+      unit: 'count',
+      stopEffect: 'end-after-agent-step'
     })
   })
 
@@ -280,5 +325,195 @@ describe('buildAgentPreset', () => {
     })
 
     expect(agentPreset.session.limits['repeated-agent-step-count']).toBeNull()
+  })
+
+  it('uses the stop effect that the definition gives a session limit instead of the default one', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { duration: 1_800_000 }, limitStopEffects: { duration: 'interrupt' } }
+    })
+
+    expect(agentPreset.session.limits.duration).toStrictEqual({
+      maximum: 1_800_000,
+      unit: 'millisecond',
+      stopEffect: 'interrupt'
+    })
+  })
+
+  it('keeps the default stop effect of a session limit that the definition gives no stop effect', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limits: { duration: 1_800_000 }, limitStopEffects: { duration: 'interrupt' } }
+    })
+
+    expect(agentPreset.session.limits['agent-step-count']).toStrictEqual({
+      maximum: 100,
+      unit: 'count',
+      stopEffect: 'end-after-agent-step'
+    })
+  })
+
+  it('keeps a session limit switched off when the definition gives it only a stop effect', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { limitStopEffects: { duration: 'interrupt' } }
+    })
+
+    expect(agentPreset.session.limits.duration).toBeNull()
+  })
+
+  it('builds the setting of every step limit from the maximum of the definition, the unit of the limit and its default stop effect', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      step: {
+        limits: {
+          duration: 600_000,
+          'token-count': 250_000,
+          cost: 1_000_000,
+          'tool-call-count': 20,
+          'input-token-count': 200_000,
+          'output-token-count': 16_000
+        }
+      }
+    })
+
+    expect(agentPreset.step.limits).toStrictEqual({
+      duration: { maximum: 600_000, unit: 'millisecond', stopEffect: 'interrupt' },
+      'token-count': { maximum: 250_000, unit: 'token', stopEffect: 'truncate-answer' },
+      cost: { maximum: 1_000_000, unit: 'microdollar', stopEffect: 'end-after-tool-call' },
+      'tool-call-count': { maximum: 20, unit: 'count', stopEffect: 'end-after-tool-call' },
+      'input-token-count': { maximum: 200_000, unit: 'token', stopEffect: 'interrupt' },
+      'output-token-count': { maximum: 16_000, unit: 'token', stopEffect: 'truncate-answer' }
+    })
+  })
+
+  it('keeps a step limit switched off when the definition does not set it', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      step: { limits: { 'output-token-count': 16_000 } }
+    })
+
+    expect(agentPreset.step.limits.duration).toBeNull()
+  })
+
+  it('uses the stop effect that the definition gives a step limit instead of the default one', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      step: {
+        limits: { 'tool-call-count': 20 },
+        limitStopEffects: { 'tool-call-count': 'skip-tool-call' }
+      }
+    })
+
+    expect(agentPreset.step.limits['tool-call-count']).toStrictEqual({
+      maximum: 20,
+      unit: 'count',
+      stopEffect: 'skip-tool-call'
+    })
+  })
+
+  it('keeps a step limit switched off when the definition gives it only a stop effect', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      step: { limitStopEffects: { duration: 'end-after-tool-call' } }
+    })
+
+    expect(agentPreset.step.limits.duration).toBeNull()
+  })
+
+  it('puts the instructions of every switched on session limit after the unfinished instructions of the documents, in the order of the limits', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      writtenDocumentKinds: ['report'],
+      session: {
+        limits: {
+          'subagent-depth': 2,
+          'repeated-agent-step-count': 5,
+          'tool-call-count': 200,
+          'agent-step-count': 60,
+          cost: 5_000_000,
+          'token-count': 2_000_000,
+          duration: 1_800_000
+        }
+      }
+    })
+
+    expect(agentPreset.instructions).toBe(
+      [
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
+        DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS.report,
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS.duration,
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['token-count'],
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS.cost,
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['agent-step-count'],
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['tool-call-count'],
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['repeated-agent-step-count'],
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['subagent-depth']
+      ].join('\n\n')
+    )
+  })
+
+  it('puts the instructions of the default session limits after the role instructions', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer', writtenDocumentKinds: [] })
+
+    expect(agentPreset.instructions).toBe(
+      [
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['agent-step-count'],
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['repeated-agent-step-count']
+      ].join('\n\n')
+    )
+  })
+
+  it('uses the custom instructions of a session limit instead of the default ones', () => {
+    const agentPreset = buildAgentPreset(
+      {
+        role: 'developer',
+        writtenDocumentKinds: [],
+        session: { limits: { 'repeated-agent-step-count': null } }
+      },
+      { sessionLimitInstructions: { 'agent-step-count': 'Custom step count instructions.' } }
+    )
+
+    expect(agentPreset.instructions).toBe(
+      `${DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer}\n\nCustom step count instructions.`
+    )
+  })
+
+  it('keeps the default instructions of a session limit that has no custom ones', () => {
+    const agentPreset = buildAgentPreset(
+      {
+        role: 'developer',
+        writtenDocumentKinds: [],
+        session: { limits: { 'repeated-agent-step-count': null } }
+      },
+      { sessionLimitInstructions: { duration: 'Custom duration instructions.' } }
+    )
+
+    expect(agentPreset.instructions).toBe(
+      `${DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer}\n\n${DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['agent-step-count']}`
+    )
+  })
+
+  it('adds nothing for a switched on session limit whose instructions are switched off with null', () => {
+    const agentPreset = buildAgentPreset(
+      {
+        role: 'developer',
+        writtenDocumentKinds: [],
+        session: { limits: { 'repeated-agent-step-count': null } }
+      },
+      { sessionLimitInstructions: { 'agent-step-count': null } }
+    )
+
+    expect(agentPreset.instructions).toBe(DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer)
+  })
+
+  it('adds nothing for a switched off session limit that has custom instructions', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer', writtenDocumentKinds: [], session: SESSION_WITHOUT_LIMITS },
+      { sessionLimitInstructions: { duration: 'Custom duration instructions.' } }
+    )
+
+    expect(agentPreset.instructions).toBe(DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer)
   })
 })

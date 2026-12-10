@@ -1,4 +1,9 @@
-import type { TCommonLimit } from '../../../../shared/limits/limits.types.js'
+import type {
+  TCommonLimit,
+  TLimitSettings,
+  TLimitUnit
+} from '../../../../shared/limits/limits.types.js'
+import type { TAgentSessionStepStopEffect } from '../stops/agent-step-stop-effects.types.js'
 
 export type TAgentSessionStepLimit =
   | TCommonLimit
@@ -10,3 +15,16 @@ export type TAgentSessionStepLimit =
   | 'output-token-count'
 
 export type TAgentSessionStepLimitInstructions = Readonly<Record<TAgentSessionStepLimit, string>>
+
+export type TAgentSessionStepLimitUnitByLimit = Readonly<Record<TAgentSessionStepLimit, TLimitUnit>>
+
+export type TAgentSessionStepLimitMaximums = Readonly<Record<TAgentSessionStepLimit, number | null>>
+
+export type TAgentSessionStepLimitStopEffects = Readonly<
+  Record<TAgentSessionStepLimit, TAgentSessionStepStopEffect>
+>
+
+export type TAgentSessionStepLimitSettings = TLimitSettings<
+  TAgentSessionStepLimit,
+  TAgentSessionStepStopEffect
+>
