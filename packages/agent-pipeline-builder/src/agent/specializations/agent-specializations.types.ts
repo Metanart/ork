@@ -9,3 +9,5 @@ export type TAgentSpecialization =
   | 'database'
   /** The environments: the deployment, the build and delivery pipelines and the cloud resources. */
   | 'infrastructure'
+
+export type TAgentSpecializationInstructions = Readonly<Record<TAgentSpecialization, string>>
