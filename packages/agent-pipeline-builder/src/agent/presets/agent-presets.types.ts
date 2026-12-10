@@ -148,6 +148,8 @@ export type TAgentPresetBuildOptions<GModelName extends string = string> = {
   toolCallLimitInstructions?: Partial<TAgentToolCallLimitInstructions>
   sessionStopEffectInstructions?: Partial<TAgentSessionStopEffectInstructions>
   sessionNoticeInstructions?: Partial<TAgentSessionNoticeInstructions>
+  /** What the instructions of an agent with the handover notice say beforehand about a stop of its session. `null` leaves it out. */
+  sessionStopAnnouncementInstructions?: string | null
   sessionCompactionInstructions?: string | null
   stepLimitWarningInstructions?: Partial<TAgentSessionStepLimitWarningInstructions>
 }

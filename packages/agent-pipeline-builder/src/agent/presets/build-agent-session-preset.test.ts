@@ -8,7 +8,58 @@ import { DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS } from '../scopes
 
 import { buildAgentPreset } from './build-agent-preset.js'
 
+const DEVELOPER_DOCUMENT_LIST = ' Your documents: "report", "handover".'
+
 describe('buildAgentPreset', () => {
+  it.each([
+    { role: 'developer', documentList: ' Your documents: "report", "handover".' },
+    { role: 'reviewer', documentList: ' Your documents: "findings", "handover".' },
+    { role: 'architect', documentList: ' Your documents: "design", "findings".' },
+    { role: 'manager', documentList: ' Your documents: "task", "plan", "design".' }
+  ] as const)(
+    'names the documents of the $role after the warning of a session limit',
+    ({ role, documentList }) => {
+      const agentPreset = buildAgentPreset({ role })
+
+      expect(
+        agentPreset.session.notices['warn-before-stop']?.instructionsBySessionLimit[
+          'agent-step-count'
+        ]
+      ).toBe(DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS['end-after-agent-step'] + documentList)
+    }
+  )
+
+  it('names no documents after the warning of a session limit for an agent that writes none', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer', tools: [], writtenDocumentKinds: [] })
+
+    expect(
+      agentPreset.session.notices['warn-before-stop']?.instructionsBySessionLimit[
+        'agent-step-count'
+      ]
+    ).toBe(DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS['end-after-agent-step'])
+  })
+
+  it('names the documents of the agent after the instructions of the handover notice', () => {
+    const agentPreset = buildAgentPreset({ role: 'reviewer' })
+
+    expect(agentPreset.session.notices['write-handover']?.instructions).toBe(
+      DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS['write-handover'] +
+        ' Your documents: "findings", "handover".'
+    )
+  })
+
+  it.each(['reviewer', 'architect', 'manager'] as const)(
+    'tells the %s nothing about a report, which it does not write',
+    (role) => {
+      const agentPreset = buildAgentPreset({
+        role,
+        session: { limits: { duration: 1_800_000 }, notices: { 'write-handover': {} } }
+      })
+
+      expect(JSON.stringify(agentPreset)).not.toContain('your report')
+    }
+  )
+
   it('builds the setting of every session limit from the maximum of the definition, the unit of the limit and its default stop effect', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
@@ -194,7 +245,7 @@ describe('buildAgentPreset', () => {
 
     expect(
       agentPreset.session.notices['warn-before-stop']?.instructionsBySessionLimit.duration
-    ).toBe(DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS.interrupt)
+    ).toBe(DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS.interrupt + DEVELOPER_DOCUMENT_LIST)
   })
 
   it('uses the custom instructions of a session stop effect in the warning instead of the default ones', () => {
@@ -211,7 +262,7 @@ describe('buildAgentPreset', () => {
       agentPreset.session.notices['warn-before-stop']?.instructionsBySessionLimit[
         'agent-step-count'
       ]
-    ).toBe('Custom end after step instructions.')
+    ).toBe('Custom end after step instructions.' + DEVELOPER_DOCUMENT_LIST)
   })
 
   it('keeps the default instructions of a session stop effect that has no custom ones', () => {
@@ -224,7 +275,10 @@ describe('buildAgentPreset', () => {
       agentPreset.session.notices['warn-before-stop']?.instructionsBySessionLimit[
         'agent-step-count'
       ]
-    ).toBe(DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS['end-after-agent-step'])
+    ).toBe(
+      DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS['end-after-agent-step'] +
+        DEVELOPER_DOCUMENT_LIST
+    )
   })
 
   it('gives a switched on session limit no warning instructions when the instructions of its stop effect are switched off with null', () => {
@@ -295,7 +349,9 @@ describe('buildAgentPreset', () => {
     expect(agentPreset.session.notices['write-handover']).toStrictEqual({
       trigger: 'stop',
       reservedAgentStepCount: 3,
-      instructions: DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS['write-handover']
+      instructions:
+        DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS['write-handover'] +
+        ' Your documents: "design", "handover".'
     })
   })
 
@@ -349,7 +405,7 @@ describe('buildAgentPreset', () => {
     )
 
     expect(agentPreset.session.notices['write-handover']?.instructions).toBe(
-      'Custom handover notice instructions.'
+      'Custom handover notice instructions.' + DEVELOPER_DOCUMENT_LIST
     )
   })
 
@@ -360,7 +416,7 @@ describe('buildAgentPreset', () => {
     )
 
     expect(agentPreset.session.notices['write-handover']?.instructions).toBe(
-      DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS['write-handover']
+      DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS['write-handover'] + DEVELOPER_DOCUMENT_LIST
     )
   })
 

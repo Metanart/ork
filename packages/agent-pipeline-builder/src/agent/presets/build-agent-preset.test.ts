@@ -6,6 +6,7 @@ import { DEFAULT_AGENT_ROLE_INSTRUCTIONS } from '../roles/agent-role-instruction
 import { DEFAULT_AGENT_SESSION_COMPACTION_INSTRUCTIONS } from '../scopes/session/compaction/agent-session-compaction-instructions.js'
 import { DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS } from '../scopes/session/limits/agent-session-limit-instructions.js'
 import { DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS } from '../scopes/session/notices/agent-session-notice-instructions.js'
+import { DEFAULT_AGENT_SESSION_STOP_ANNOUNCEMENT_INSTRUCTIONS } from '../scopes/session/notices/agent-session-stop-announcement-instructions.js'
 import { DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS } from '../scopes/session/stops/agent-session-stop-effect-instructions.js'
 import { DEFAULT_AGENT_SESSION_STEP_LIMIT_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-instructions.js'
 import { DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_BEFORE_COMPACTION_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-warning-before-compaction-instructions.js'
@@ -58,10 +59,12 @@ describe('buildAgentPreset', () => {
               'token-count': null,
               cost: null,
               'agent-step-count':
-                DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS['end-after-agent-step'],
+                DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS['end-after-agent-step'] +
+                ' Your documents: "findings", "handover".',
               'tool-call-count': null,
               'repeated-agent-step-count':
-                DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS['end-after-agent-step'],
+                DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS['end-after-agent-step'] +
+                ' Your documents: "findings", "handover".',
               'subagent-depth': null
             },
             instructionsByStepLimit: {
@@ -76,7 +79,9 @@ describe('buildAgentPreset', () => {
           'write-handover': {
             trigger: 'stop',
             reservedAgentStepCount: 3,
-            instructions: DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS['write-handover']
+            instructions:
+              DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS['write-handover'] +
+              ' Your documents: "findings", "handover".'
           }
         },
         compaction: {
@@ -112,6 +117,7 @@ describe('buildAgentPreset', () => {
         buildDocumentKindInstructions(buildDocumentKindPreset('handover')),
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['agent-step-count'],
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['repeated-agent-step-count'],
+        DEFAULT_AGENT_SESSION_STOP_ANNOUNCEMENT_INSTRUCTIONS,
         DEFAULT_AGENT_SESSION_STEP_LIMIT_INSTRUCTIONS['input-token-count'],
         DEFAULT_AGENT_TOOL_CALL_LIMIT_INSTRUCTIONS.duration,
         DEFAULT_AGENT_TOOL_CALL_LIMIT_INSTRUCTIONS['tool-result-token-count']

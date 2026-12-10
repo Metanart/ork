@@ -54,6 +54,7 @@ describe('assertAgentPipelineBuilderConfig', () => {
         toolCallLimitInstructions: { 'tool-result-token-count': 'Custom instructions.' },
         sessionStopEffectInstructions: { interrupt: null },
         sessionNoticeInstructions: { 'write-handover': 'Custom instructions.' },
+        sessionStopAnnouncementInstructions: 'Custom instructions.',
         sessionCompactionInstructions: null,
         stepLimitWarningInstructions: { 'input-token-count': 'Custom instructions.' }
       },

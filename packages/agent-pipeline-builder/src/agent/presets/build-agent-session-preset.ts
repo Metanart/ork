@@ -40,6 +40,10 @@ import type {
   TAgentSessionPresetDefinition
 } from './agent-presets.types.js'
 
+const DOCUMENT_LIST_PREFIX = ' Your documents: '
+const DOCUMENT_LIST_SEPARATOR = ', '
+const DOCUMENT_LIST_SUFFIX = '.'
+
 function buildAgentSessionLimitSettings(
   sessionDefinition: TAgentSessionPresetDefinition
 ): TAgentSessionLimitSettings {
@@ -51,6 +55,21 @@ function buildAgentSessionLimitSettings(
     customMaximums: sessionDefinition.limits ?? {},
     customStopEffects: sessionDefinition.limitStopEffects ?? {}
   })
+}
+
+function appendDocumentList(
+  instructions: string | null,
+  writtenDocumentKinds: readonly TWrittenDocumentKind[]
+): string | null {
+  if (instructions === null || writtenDocumentKinds.length === 0) {
+    return instructions
+  }
+
+  const documentNames = writtenDocumentKinds
+    .map((documentKind) => JSON.stringify(documentKind))
+    .join(DOCUMENT_LIST_SEPARATOR)
+
+  return instructions + DOCUMENT_LIST_PREFIX + documentNames + DOCUMENT_LIST_SUFFIX
 }
 
 function resolveSessionLimitWarningInstructions(
@@ -160,7 +179,11 @@ function buildAgentSessionWarnBeforeStopNoticeSetting(
     ),
     instructionsBySessionLimit: buildRecordFromKeys<TAgentSessionLimit, string | null>(
       AGENT_SESSION_LIMITS,
-      (limit) => resolveSessionLimitWarningInstructions(limit, sessionLimitSettings, options)
+      (limit) =>
+        appendDocumentList(
+          resolveSessionLimitWarningInstructions(limit, sessionLimitSettings, options),
+          parameters.writtenDocumentKinds
+        )
     ),
     instructionsByStepLimit: buildRecordFromKeys<TAgentSessionStepLimitWithWarning, string | null>(
       AGENT_SESSION_STEP_LIMITS_WITH_WARNING,
@@ -228,7 +251,10 @@ function buildAgentSessionWriteHandoverNoticeSetting(
     reservedAgentStepCount:
       noticeDefinition?.reservedAgentStepCount ??
       DEFAULT_AGENT_SESSION_WRITE_HANDOVER_RESERVED_AGENT_STEP_COUNT,
-    instructions: resolveSessionNoticeInstructions('write-handover', options)
+    instructions: appendDocumentList(
+      resolveSessionNoticeInstructions('write-handover', options),
+      writtenDocumentKinds
+    )
   }
 }
 

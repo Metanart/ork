@@ -2,7 +2,7 @@ import type { TAgentSessionLimitInstructions } from './agent-session-limits.type
 
 export const DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS = {
   duration:
-    'Your session has a time limit. Do the main part of the task first and keep your report up to date as you go.',
+    'Your session has a time limit. Do the main part of the task first and keep your documents up to date as you go.',
   'token-count':
     'Your session has a limit on its tokens, input and output together. Every step sends the whole conversation again, so read only the files and the parts of them that you need.',
   cost: 'Your session has a limit on the money it spends. A long conversation makes every next step cost more, so do not fill it with output that you do not need.',

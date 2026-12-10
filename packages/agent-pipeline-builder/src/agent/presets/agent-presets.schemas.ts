@@ -94,6 +94,7 @@ export const agentPresetBuildOptionsSchema = z.strictObject({
     .partialRecord(agentSessionStopEffectSchema, z.string().nullable())
     .exactOptional(),
   sessionNoticeInstructions: agentSessionNoticeInstructionsDefinitionSchema.exactOptional(),
+  sessionStopAnnouncementInstructions: z.string().nullable().exactOptional(),
   sessionCompactionInstructions: z.string().nullable().exactOptional(),
   stepLimitWarningInstructions:
     agentSessionStepLimitWarningInstructionsDefinitionSchema.exactOptional()

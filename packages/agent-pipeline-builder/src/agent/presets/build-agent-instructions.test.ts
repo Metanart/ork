@@ -4,6 +4,7 @@ import { buildDocumentKindInstructions } from '../../document/presets/build-docu
 import { buildDocumentKindPreset } from '../../document/presets/build-document-kind-preset.js'
 import { DEFAULT_AGENT_ROLE_INSTRUCTIONS } from '../roles/agent-role-instructions.js'
 import { DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS } from '../scopes/session/limits/agent-session-limit-instructions.js'
+import { DEFAULT_AGENT_SESSION_STOP_ANNOUNCEMENT_INSTRUCTIONS } from '../scopes/session/notices/agent-session-stop-announcement-instructions.js'
 import { DEFAULT_AGENT_SESSION_STEP_LIMIT_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-instructions.js'
 import { DEFAULT_AGENT_TOOL_CALL_LIMIT_INSTRUCTIONS } from '../scopes/tool-call/limits/agent-tool-call-limit-instructions.js'
 import { DEFAULT_AGENT_SPECIALIZATION_INSTRUCTIONS } from '../specializations/agent-specialization-instructions.js'
@@ -249,6 +250,95 @@ describe('buildAgentPreset', () => {
       step: STEP_WITHOUT_LIMITS,
       toolCall: TOOL_CALL_WITHOUT_LIMITS
     })
+
+    expect(agentPreset.instructions).toBe(
+      [
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['agent-step-count'],
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['repeated-agent-step-count']
+      ].join('\n\n')
+    )
+  })
+
+  it('announces the stop of the session after the instructions of the session limits to an agent with the handover notice', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      writtenDocumentKinds: ['handover'],
+      step: STEP_WITHOUT_LIMITS,
+      toolCall: TOOL_CALL_WITHOUT_LIMITS
+    })
+
+    expect(agentPreset.instructions).toBe(
+      [
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
+        buildDocumentKindInstructions(buildDocumentKindPreset('handover')),
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['agent-step-count'],
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['repeated-agent-step-count'],
+        DEFAULT_AGENT_SESSION_STOP_ANNOUNCEMENT_INSTRUCTIONS
+      ].join('\n\n')
+    )
+  })
+
+  it('announces the stop of the session to an agent whose definition switches the handover notice on', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'architect',
+      session: { notices: { 'write-handover': {} } }
+    })
+
+    expect(agentPreset.instructions).toContain(DEFAULT_AGENT_SESSION_STOP_ANNOUNCEMENT_INSTRUCTIONS)
+  })
+
+  it('announces no stop of the session to an agent without the handover notice', () => {
+    const agentPreset = buildAgentPreset({ role: 'architect' })
+
+    expect(agentPreset.instructions).not.toContain(
+      DEFAULT_AGENT_SESSION_STOP_ANNOUNCEMENT_INSTRUCTIONS
+    )
+  })
+
+  it('announces no stop of the session when no session limit is switched on', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer', session: SESSION_WITHOUT_LIMITS })
+
+    expect(agentPreset.instructions).not.toContain(
+      DEFAULT_AGENT_SESSION_STOP_ANNOUNCEMENT_INSTRUCTIONS
+    )
+  })
+
+  it('uses the custom announcement of the stop of the session instead of the default one', () => {
+    const agentPreset = buildAgentPreset(
+      {
+        role: 'developer',
+        tools: [],
+        writtenDocumentKinds: [],
+        session: { notices: { 'write-handover': {} } },
+        step: STEP_WITHOUT_LIMITS,
+        toolCall: TOOL_CALL_WITHOUT_LIMITS
+      },
+      { sessionStopAnnouncementInstructions: 'A custom announcement.' }
+    )
+
+    expect(agentPreset.instructions).toBe(
+      [
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['agent-step-count'],
+        DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['repeated-agent-step-count'],
+        'A custom announcement.'
+      ].join('\n\n')
+    )
+  })
+
+  it('adds no announcement of the stop of the session when it is switched off with null', () => {
+    const agentPreset = buildAgentPreset(
+      {
+        role: 'developer',
+        tools: [],
+        writtenDocumentKinds: [],
+        session: { notices: { 'write-handover': {} } },
+        step: STEP_WITHOUT_LIMITS,
+        toolCall: TOOL_CALL_WITHOUT_LIMITS
+      },
+      { sessionStopAnnouncementInstructions: null }
+    )
 
     expect(agentPreset.instructions).toBe(
       [
