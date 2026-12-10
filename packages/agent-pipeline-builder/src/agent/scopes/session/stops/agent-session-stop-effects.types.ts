@@ -5,4 +5,6 @@ export type TAgentSessionStopEffect =
   /** Lets the running step of the session finish and starts no next one. */
   | 'end-after-agent-step'
 
-export type TAgentSessionStopEffectInstructions = Readonly<Record<TAgentSessionStopEffect, string>>
+export type TAgentSessionStopEffectInstructions = Readonly<
+  Record<TAgentSessionStopEffect, string | null>
+>

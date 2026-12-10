@@ -1,3 +1,5 @@
+import { buildRecordFromKeys } from '../records/build-record-from-keys.js'
+
 import type {
   TLimitSetting,
   TLimitSettings,
@@ -25,9 +27,5 @@ function buildLimitSetting<GLimit extends string, GStopEffect extends string>(
 export function buildLimitSettings<GLimit extends string, GStopEffect extends string>(
   parameters: TLimitSettingsBuildParameters<GLimit, GStopEffect>
 ): TLimitSettings<GLimit, GStopEffect> {
-  const limitSettingEntries = parameters.limits.map(
-    (limit) => [limit, buildLimitSetting(limit, parameters)] as const
-  )
-
-  return Object.fromEntries(limitSettingEntries) as TLimitSettings<GLimit, GStopEffect>
+  return buildRecordFromKeys(parameters.limits, (limit) => buildLimitSetting(limit, parameters))
 }
