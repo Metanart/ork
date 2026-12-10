@@ -90,6 +90,8 @@ Only the owner may declare an extension point, provide a service or publish an e
 
 Ownership is checked when a key is used to provide, declare or publish, not when it is created. Any code can create a key with any owner, a `kernel` key or the key of another module, with a key factory.
 
+The checks of ownership and [access](#access) take the owner from the key id, the same id the registries find an entry by. They do not read the `ownerId` and `isKernel` fields of the key object, so an object whose fields name another owner than its id is checked as the key of its id.
+
 ## Access
 
 A module may use a key if its owner is:
