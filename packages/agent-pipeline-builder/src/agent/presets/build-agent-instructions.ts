@@ -6,6 +6,7 @@ import { DEFAULT_AGENT_ROLE_INSTRUCTIONS } from '../roles/agent-role-instruction
 import { DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS } from '../scopes/session/limits/agent-session-limit-instructions.js'
 import { AGENT_SESSION_LIMITS } from '../scopes/session/limits/agent-session-limits.js'
 import type { TAgentSessionLimit } from '../scopes/session/limits/agent-session-limits.types.js'
+import { DEFAULT_AGENT_SESSION_STOP_ANNOUNCEMENT_INSTRUCTIONS } from '../scopes/session/notices/agent-session-stop-announcement-instructions.js'
 import { DEFAULT_AGENT_SESSION_STEP_LIMIT_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-instructions.js'
 import { AGENT_SESSION_STEP_LIMITS } from '../scopes/step/limits/agent-step-limits.js'
 import type { TAgentSessionStepLimit } from '../scopes/step/limits/agent-step-limits.types.js'
@@ -42,6 +43,23 @@ function buildWrittenDocumentKindInstructions(
   )
 }
 
+function resolveSessionStopAnnouncementInstructions(
+  session: TAgentPreset['session'],
+  options: TAgentPresetBuildOptions
+): string | null {
+  const hasSessionLimit = AGENT_SESSION_LIMITS.some((limit) => session.limits[limit] !== null)
+
+  if (session.notices['write-handover'] === null || !hasSessionLimit) {
+    return null
+  }
+
+  if (options.sessionStopAnnouncementInstructions !== undefined) {
+    return options.sessionStopAnnouncementInstructions
+  }
+
+  return DEFAULT_AGENT_SESSION_STOP_ANNOUNCEMENT_INSTRUCTIONS
+}
+
 export function buildAgentInstructions(
   agentPresetWithoutInstructions: Omit<TAgentPreset, 'instructions'>,
   options: TAgentPresetBuildOptions
@@ -61,6 +79,7 @@ export function buildAgentInstructions(
       defaultInstructions: DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS,
       customInstructions: options.sessionLimitInstructions ?? {}
     }),
+    resolveSessionStopAnnouncementInstructions(session, options),
     ...resolveLimitInstructions<TAgentSessionStepLimit>({
       limits: AGENT_SESSION_STEP_LIMITS,
       limitSettings: step.limits,

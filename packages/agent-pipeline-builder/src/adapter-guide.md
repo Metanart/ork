@@ -234,7 +234,7 @@ A notice is a text that the adapter sends to the agent at a set moment. It reach
 
 It tells the agent ahead that a limit is close.
 
-- `thresholdBySessionLimit` holds the count of each session limit at which the notice is sent, and `instructionsBySessionLimit` holds the text for that limit. The text depends on the stop effect of the limit.
+- `thresholdBySessionLimit` holds the count of each session limit at which the notice is sent, and `instructionsBySessionLimit` holds the text for that limit. The text depends on the stop effect of the limit and ends with the list of the documents that this agent writes.
 - `thresholdByStepLimit` and `instructionsByStepLimit` hold the same for the step limit `input-token-count`. When the compaction is on, this threshold is counted from the threshold of the compaction, and the text warns about the compaction. When it is off, both speak about the limit itself.
 - A `null` threshold means no notice for that limit.
 
@@ -246,7 +246,9 @@ It reminds the agent to update its handover. `intervalByLimit` holds an interval
 
 ### write-handover
 
-It lets the stopped agent write its report and its handover. When a limit stops the session, the adapter sends `instructions` and lets the agent make at most `reservedAgentStepCount` more steps, whichever limit of the session stopped it.
+It lets the stopped agent write its documents, the handover among them. When a limit stops the session, the adapter sends `instructions` and lets the agent make at most `reservedAgentStepCount` more steps, whichever limit of the session stopped it. The `instructions` end with the list of the documents that this agent writes.
+
+The `instructions` of an agent with this notice already say that a stop comes with a few more steps for the documents. So send the notice and give the steps: an agent that was told so and gets neither loses its handover.
 
 The reserved steps come over the limit of the steps: with a limit of 100 steps and 3 reserved steps the session makes at most 103.
 
