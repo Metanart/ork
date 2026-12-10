@@ -1,4 +1,4 @@
-import type { TCommonLimit } from '../../../shared/limits/limits.types.js'
+import type { TCommonLimit } from '../../../../shared/limits/limits.types.js'
 
 export type TAgentSessionStepLimit =
   | TCommonLimit
