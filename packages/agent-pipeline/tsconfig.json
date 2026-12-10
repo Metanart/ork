@@ -6,11 +6,12 @@
     "composite": false,
     "noEmit": true,
     "paths": {
+      "@/agents": ["./src/agents/public-api.ts"],
       "@/config": ["./src/config/public-api.ts"],
       "@/github": ["./src/github/public-api.ts"],
       "@/rules": ["./src/rules/public-api.ts"],
       "@/tasks": ["./src/tasks/public-api.ts"]
     }
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "agent-pipeline-builder.config.ts"]
 }
