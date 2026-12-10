@@ -18,6 +18,8 @@ export type TDocumentKind =
   /** A document given from outside, to read as it is. It has no form. */
   | 'reference'
 
+export type TWrittenDocumentKind = Exclude<TDocumentKind, 'reference'>
+
 export type TDocumentKindUnfinishedInstructions = Readonly<
   Record<TDocumentKind, string | undefined>
 >
