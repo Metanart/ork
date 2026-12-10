@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
+import { DEFAULT_AGENT_SESSION_COMPACTION_INSTRUCTIONS } from '../scopes/session/compaction/agent-session-compaction-instructions.js'
 import { DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS } from '../scopes/session/notices/agent-session-notice-instructions.js'
 import { DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS } from '../scopes/session/stops/agent-session-stop-effect-instructions.js'
+import { DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_BEFORE_COMPACTION_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-warning-before-compaction-instructions.js'
 import { DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-warning-instructions.js'
 
 import { buildAgentPreset } from './build-agent-preset.js'
@@ -322,12 +324,36 @@ describe('buildAgentPreset', () => {
     })
   })
 
-  it('gives the warning before a stop the warning instructions of the conversation size limit of the role', () => {
+  it('warns of the compaction of the conversation near its size limit when the compaction is switched on', () => {
     const agentPreset = buildAgentPreset({ role: 'developer' })
 
     expect(agentPreset.session.notices['warn-before-stop']?.instructionsByStepLimit).toStrictEqual({
       'input-token-count':
+        DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_BEFORE_COMPACTION_INSTRUCTIONS['input-token-count']
+    })
+  })
+
+  it('warns of the stop of the step near the conversation size limit when the compaction is switched off', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer', session: { compaction: null } })
+
+    expect(agentPreset.session.notices['warn-before-stop']?.instructionsByStepLimit).toStrictEqual({
+      'input-token-count':
         DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS['input-token-count']
+    })
+  })
+
+  it('uses the custom warning instructions of a step limit when the compaction is switched off', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer', session: { compaction: null } },
+      {
+        stepLimitWarningInstructions: {
+          'input-token-count': 'Custom conversation size warning instructions.'
+        }
+      }
+    )
+
+    expect(agentPreset.session.notices['warn-before-stop']?.instructionsByStepLimit).toStrictEqual({
+      'input-token-count': 'Custom conversation size warning instructions.'
     })
   })
 
@@ -365,6 +391,70 @@ describe('buildAgentPreset', () => {
 
     expect(agentPreset.session.notices['warn-before-stop']?.instructionsByStepLimit).toStrictEqual({
       'input-token-count': null
+    })
+  })
+
+  it('switches on the compaction of the conversation by default', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer' })
+
+    expect(agentPreset.session.compaction).toStrictEqual({
+      thresholdRatio: 0.9,
+      instructions: DEFAULT_AGENT_SESSION_COMPACTION_INSTRUCTIONS
+    })
+  })
+
+  it('uses the threshold ratio that the definition gives the compaction instead of the default one', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { compaction: { thresholdRatio: 0.85 } }
+    })
+
+    expect(agentPreset.session.compaction?.thresholdRatio).toBe(0.85)
+  })
+
+  it('switches off the compaction that the definition sets to null', () => {
+    const agentPreset = buildAgentPreset({ role: 'developer', session: { compaction: null } })
+
+    expect(agentPreset.session.compaction).toBeNull()
+  })
+
+  it('switches off the compaction when the conversation size limit is switched off', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      step: { limits: { 'input-token-count': null } }
+    })
+
+    expect(agentPreset.session.compaction).toBeNull()
+  })
+
+  it('keeps the compaction of the definition switched off when the conversation size limit is switched off', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      session: { compaction: { thresholdRatio: 0.85 } },
+      step: { limits: { 'input-token-count': null } }
+    })
+
+    expect(agentPreset.session.compaction).toBeNull()
+  })
+
+  it('uses the custom instructions of the compaction instead of the default ones', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer' },
+      { sessionCompactionInstructions: 'Custom compaction instructions.' }
+    )
+
+    expect(agentPreset.session.compaction?.instructions).toBe('Custom compaction instructions.')
+  })
+
+  it('gives the compaction no instructions when they are switched off with null', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer' },
+      { sessionCompactionInstructions: null }
+    )
+
+    expect(agentPreset.session.compaction).toStrictEqual({
+      thresholdRatio: 0.9,
+      instructions: null
     })
   })
 })

@@ -1,6 +1,9 @@
 import type { TWrittenDocumentKind } from '../../document/kinds/document-kinds.types.js'
 import { buildLimitSettings } from '../../shared/limits/build-limit-settings.js'
 import { buildRecordFromKeys } from '../../shared/records/build-record-from-keys.js'
+import type { TAgentSessionCompactionSetting } from '../scopes/session/compaction/agent-session-compaction.types.js'
+import { DEFAULT_AGENT_SESSION_COMPACTION_INSTRUCTIONS } from '../scopes/session/compaction/agent-session-compaction-instructions.js'
+import { DEFAULT_AGENT_SESSION_COMPACTION_THRESHOLD_RATIO } from '../scopes/session/compaction/agent-session-compaction-threshold-ratio.js'
 import { DEFAULT_AGENT_SESSION_LIMIT_MAXIMUMS } from '../scopes/session/limits/agent-session-limit-maximums.js'
 import { DEFAULT_AGENT_SESSION_LIMIT_STOP_EFFECTS } from '../scopes/session/limits/agent-session-limit-stop-effects.js'
 import { AGENT_SESSION_LIMIT_UNIT_BY_LIMIT } from '../scopes/session/limits/agent-session-limit-unit-by-limit.js'
@@ -21,6 +24,7 @@ import { DEFAULT_AGENT_SESSION_WARN_BEFORE_STOP_THRESHOLD_RATIO } from '../scope
 import { DEFAULT_AGENT_SESSION_WRITE_HANDOVER_RESERVED_AGENT_STEP_COUNT } from '../scopes/session/notices/agent-session-write-handover-reserved-agent-step-count.js'
 import { DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS } from '../scopes/session/stops/agent-session-stop-effect-instructions.js'
 import type { TAgentSessionStopEffect } from '../scopes/session/stops/agent-session-stop-effects.types.js'
+import { DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_BEFORE_COMPACTION_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-warning-before-compaction-instructions.js'
 import { DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-warning-instructions.js'
 import type {
   TAgentSessionStepLimitSettings,
@@ -71,6 +75,7 @@ function resolveSessionLimitWarningInstructions(
 function resolveStepLimitWarningInstructions(
   limit: TAgentSessionStepLimitWithWarning,
   stepLimitSettings: TAgentSessionStepLimitSettings,
+  compactionSetting: TAgentSessionCompactionSetting | null,
   options: TAgentPresetBuildOptions
 ): string | null {
   if (stepLimitSettings[limit] === null) {
@@ -83,12 +88,17 @@ function resolveStepLimitWarningInstructions(
     return customInstructions
   }
 
-  return DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS[limit]
+  if (compactionSetting === null) {
+    return DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS[limit]
+  }
+
+  return DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_BEFORE_COMPACTION_INSTRUCTIONS[limit]
 }
 
 function buildAgentSessionWarnBeforeStopNoticeSetting(
   parameters: TAgentSessionPresetBuildParameters,
   sessionLimitSettings: TAgentSessionLimitSettings,
+  compactionSetting: TAgentSessionCompactionSetting | null,
   options: TAgentPresetBuildOptions
 ): TAgentSessionWarnBeforeStopNoticeSetting | null {
   const noticeDefinition = parameters.sessionDefinition.notices?.['warn-before-stop']
@@ -107,7 +117,13 @@ function buildAgentSessionWarnBeforeStopNoticeSetting(
     ),
     instructionsByStepLimit: buildRecordFromKeys<TAgentSessionStepLimitWithWarning, string | null>(
       AGENT_SESSION_STEP_LIMITS_WITH_WARNING,
-      (limit) => resolveStepLimitWarningInstructions(limit, parameters.stepLimitSettings, options)
+      (limit) =>
+        resolveStepLimitWarningInstructions(
+          limit,
+          parameters.stepLimitSettings,
+          compactionSetting,
+          options
+        )
     )
   }
 }
@@ -169,12 +185,42 @@ function buildAgentSessionWriteHandoverNoticeSetting(
   }
 }
 
+function resolveSessionCompactionInstructions(options: TAgentPresetBuildOptions): string | null {
+  if (options.sessionCompactionInstructions !== undefined) {
+    return options.sessionCompactionInstructions
+  }
+
+  return DEFAULT_AGENT_SESSION_COMPACTION_INSTRUCTIONS
+}
+
+function buildAgentSessionCompactionSetting(
+  parameters: TAgentSessionPresetBuildParameters,
+  options: TAgentPresetBuildOptions
+): TAgentSessionCompactionSetting | null {
+  const compactionDefinition = parameters.sessionDefinition.compaction
+
+  if (compactionDefinition === null) {
+    return null
+  }
+
+  if (parameters.stepLimitSettings['input-token-count'] === null) {
+    return null
+  }
+
+  return {
+    thresholdRatio:
+      compactionDefinition?.thresholdRatio ?? DEFAULT_AGENT_SESSION_COMPACTION_THRESHOLD_RATIO,
+    instructions: resolveSessionCompactionInstructions(options)
+  }
+}
+
 export function buildAgentSessionPreset(
   parameters: TAgentSessionPresetBuildParameters,
   options: TAgentPresetBuildOptions
 ): TAgentSessionPreset {
   const { sessionDefinition, writtenDocumentKinds } = parameters
   const sessionLimitSettings = buildAgentSessionLimitSettings(sessionDefinition)
+  const compactionSetting = buildAgentSessionCompactionSetting(parameters, options)
 
   return {
     limits: sessionLimitSettings,
@@ -182,6 +228,7 @@ export function buildAgentSessionPreset(
       'warn-before-stop': buildAgentSessionWarnBeforeStopNoticeSetting(
         parameters,
         sessionLimitSettings,
+        compactionSetting,
         options
       ),
       'update-checkpoint': buildAgentSessionUpdateCheckpointNoticeSetting(
@@ -193,6 +240,7 @@ export function buildAgentSessionPreset(
         writtenDocumentKinds,
         options
       )
-    }
+    },
+    compaction: compactionSetting
   }
 }
