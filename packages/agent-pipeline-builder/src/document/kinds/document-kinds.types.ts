@@ -17,3 +17,7 @@ export type TDocumentKind =
   | 'findings'
   /** A document given from outside, to read as it is. It has no form. */
   | 'reference'
+
+export type TDocumentKindUnfinishedInstructions = Readonly<
+  Record<TDocumentKind, string | undefined>
+>
