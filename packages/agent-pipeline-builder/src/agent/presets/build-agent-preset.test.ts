@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import { DEFAULT_DOCUMENT_KIND_UNFINISHED_INSTRUCTIONS } from '../../document/kinds/document-kind-unfinished-instructions.js'
 import { DEFAULT_AGENT_ROLE_INSTRUCTIONS } from '../roles/agent-role-instructions.js'
+import { DEFAULT_AGENT_SESSION_COMPACTION_INSTRUCTIONS } from '../scopes/session/compaction/agent-session-compaction-instructions.js'
 import { DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS } from '../scopes/session/limits/agent-session-limit-instructions.js'
 import { DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS } from '../scopes/session/notices/agent-session-notice-instructions.js'
 import { DEFAULT_AGENT_SESSION_STOP_EFFECT_INSTRUCTIONS } from '../scopes/session/stops/agent-session-stop-effect-instructions.js'
 import { DEFAULT_AGENT_SESSION_STEP_LIMIT_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-instructions.js'
-import { DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-warning-instructions.js'
+import { DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_BEFORE_COMPACTION_INSTRUCTIONS } from '../scopes/step/limits/agent-step-limit-warning-before-compaction-instructions.js'
 import { DEFAULT_AGENT_TOOL_CALL_LIMIT_INSTRUCTIONS } from '../scopes/tool-call/limits/agent-tool-call-limit-instructions.js'
 
 import { buildAgentPreset } from './build-agent-preset.js'
@@ -52,7 +53,9 @@ describe('buildAgentPreset', () => {
             },
             instructionsByStepLimit: {
               'input-token-count':
-                DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_INSTRUCTIONS['input-token-count']
+                DEFAULT_AGENT_SESSION_STEP_LIMIT_WARNING_BEFORE_COMPACTION_INSTRUCTIONS[
+                  'input-token-count'
+                ]
             }
           },
           'update-checkpoint': null,
@@ -61,6 +64,10 @@ describe('buildAgentPreset', () => {
             reservedAgentStepCount: 3,
             instructions: DEFAULT_AGENT_SESSION_NOTICE_INSTRUCTIONS['write-handover']
           }
+        },
+        compaction: {
+          thresholdRatio: 0.9,
+          instructions: DEFAULT_AGENT_SESSION_COMPACTION_INSTRUCTIONS
         }
       },
       step: {

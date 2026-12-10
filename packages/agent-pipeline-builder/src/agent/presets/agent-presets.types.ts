@@ -9,6 +9,10 @@ import type {
 } from '../models/agent-models.types.js'
 import type { TAgentRole, TAgentRoleInstructions } from '../roles/agent-roles.types.js'
 import type {
+  TAgentSessionCompactionDefinition,
+  TAgentSessionCompactionSetting
+} from '../scopes/session/compaction/agent-session-compaction.types.js'
+import type {
   TAgentSessionLimitInstructions,
   TAgentSessionLimitMaximums,
   TAgentSessionLimitSettings,
@@ -59,11 +63,13 @@ export type TAgentSessionPresetDefinition = {
   limits?: Partial<TAgentSessionLimitMaximums>
   limitStopEffects?: Partial<TAgentSessionLimitStopEffects>
   notices?: TAgentSessionNoticeDefinitions
+  compaction?: TAgentSessionCompactionDefinition | null
 }
 
 export type TAgentSessionPreset = {
   limits: TAgentSessionLimitSettings
   notices: TAgentSessionNoticeSettings
+  compaction: TAgentSessionCompactionSetting | null
 }
 
 export type TAgentSessionPresetBuildParameters = {
@@ -129,6 +135,7 @@ export type TAgentPresetBuildOptions<GModelName extends string = string> = {
   toolCallLimitInstructions?: Partial<TAgentToolCallLimitInstructions>
   sessionStopEffectInstructions?: Partial<TAgentSessionStopEffectInstructions>
   sessionNoticeInstructions?: Partial<TAgentSessionNoticeInstructions>
+  sessionCompactionInstructions?: string | null
   stepLimitWarningInstructions?: Partial<TAgentSessionStepLimitWarningInstructions>
 }
 
