@@ -2,13 +2,13 @@ import type { AGENT_HANDLERS_BY_MODE } from '../src/agent/agent-handler/relation
 import type { AGENT_HANDLERS_BY_SCOPE } from '../src/agent/agent-handler/relations/agent-handler-by-scope.js'
 import type { AGENT_HANDLERS_BY_TRIGGER } from '../src/agent/agent-handler/relations/agent-handler-by-trigger.js'
 import type { AGENT_HANDLER_PARAMETERS_BY_HANDLER } from '../src/agent/agent-handler/relations/agent-handler-parameter-by-handler.js'
-import type { AGENT_LIMITS_BY_SCOPE } from '../src/agent/agent-limit/relations/agent-limit-by-scope.js'
 import type { AGENT_SPECIALIZATIONS_BY_ROLE } from '../src/agent/agent-specialization/relations/agent-specialization-by-role.js'
 import type { AGENT_STOP_EFFECTS_BY_LIMIT } from '../src/agent/agent-stop/relations/agent-stop-effect-by-limit.js'
 import type { AGENT_STOP_EFFECTS_BY_SCOPE } from '../src/agent/agent-stop/relations/agent-stop-effect-by-scope.js'
 import type { AGENT_STOP_EFFECT_EXCEPTIONS } from '../src/agent/agent-stop/relations/agent-stop-effect-exception.js'
 import type { AGENT_STOP_MODES_BY_EFFECT } from '../src/agent/agent-stop/relations/agent-stop-mode-by-effect.js'
 import type { AGENT_STOP_MODES_BY_SCOPE } from '../src/agent/agent-stop/relations/agent-stop-mode-by-scope.js'
+import type { LIMITS_BY_SCOPE } from '../src/limit/relations/limit-by-scope.js'
 
 type TScope = 'session' | 'step' | 'tool'
 type TRole = keyof typeof AGENT_SPECIALIZATIONS_BY_ROLE
@@ -18,7 +18,7 @@ type TMode = keyof typeof AGENT_HANDLERS_BY_MODE
 type TTrigger = keyof typeof AGENT_HANDLERS_BY_TRIGGER
 type THandler = keyof typeof AGENT_HANDLER_PARAMETERS_BY_HANDLER
 
-type TLimitOf<GScope extends TScope> = (typeof AGENT_LIMITS_BY_SCOPE)[GScope][number]
+type TLimitOf<GScope extends TScope> = (typeof LIMITS_BY_SCOPE)[GScope][number]
 
 type TExceptionEffect<GScope extends TScope, GLimit extends TLimit> = Extract<
   (typeof AGENT_STOP_EFFECT_EXCEPTIONS)[number],
@@ -173,7 +173,13 @@ export const case05ModeNotOfEffect = {
   role: 'developer',
   specializations: [],
   limitRules: [
-    { scope: 'session', limit: 'duration', value: 1_000, effect: 'interrupt-current', mode: 'pause' }
+    {
+      scope: 'session',
+      limit: 'duration',
+      value: 1_000,
+      effect: 'interrupt-current',
+      mode: 'pause'
+    }
   ]
 } satisfies TPreset
 

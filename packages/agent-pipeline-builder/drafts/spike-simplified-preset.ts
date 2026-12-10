@@ -1,24 +1,21 @@
-import type { AGENT_LIMITS_BY_SCOPE } from '../src/agent/agent-limit/relations/agent-limit-by-scope.js'
 import type { AGENT_SPECIALIZATIONS_BY_ROLE } from '../src/agent/agent-specialization/relations/agent-specialization-by-role.js'
 import type { AGENT_STOP_EFFECTS_BY_LIMIT } from '../src/agent/agent-stop/relations/agent-stop-effect-by-limit.js'
 import type { AGENT_STOP_EFFECTS_BY_SCOPE } from '../src/agent/agent-stop/relations/agent-stop-effect-by-scope.js'
 import type { AGENT_STOP_EFFECT_EXCEPTIONS } from '../src/agent/agent-stop/relations/agent-stop-effect-exception.js'
+import type { LIMITS_BY_SCOPE } from '../src/limit/relations/limit-by-scope.js'
 
 type TScope = 'session' | 'step' | 'tool'
 type TRole = keyof typeof AGENT_SPECIALIZATIONS_BY_ROLE
 type TLimit = keyof typeof AGENT_STOP_EFFECTS_BY_LIMIT
 
-type TLimitOf<GScope extends TScope> = (typeof AGENT_LIMITS_BY_SCOPE)[GScope][number]
+type TLimitOf<GScope extends TScope> = (typeof LIMITS_BY_SCOPE)[GScope][number]
 
 type TEffectOf<GScope extends TScope, GLimit extends TLimit> = Exclude<
   Extract<
     (typeof AGENT_STOP_EFFECTS_BY_SCOPE)[GScope][number],
     (typeof AGENT_STOP_EFFECTS_BY_LIMIT)[GLimit][number]
   >,
-  Extract<
-    (typeof AGENT_STOP_EFFECT_EXCEPTIONS)[number],
-    { scope: GScope; limit: GLimit }
-  >['effect']
+  Extract<(typeof AGENT_STOP_EFFECT_EXCEPTIONS)[number], { scope: GScope; limit: GLimit }>['effect']
 >
 
 type TLimits = {
