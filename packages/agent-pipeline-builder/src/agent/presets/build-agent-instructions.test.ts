@@ -13,6 +13,10 @@ const SESSION_WITHOUT_LIMITS = {
   limits: { 'agent-step-count': null, 'repeated-agent-step-count': null }
 } as const
 
+const STEP_WITHOUT_LIMITS = {
+  limits: { 'input-token-count': null }
+} as const
+
 const TOOL_CALL_WITHOUT_LIMITS = {
   limits: { duration: null, 'tool-result-token-count': null }
 } as const
@@ -23,6 +27,7 @@ describe('buildAgentPreset', () => {
       role: 'developer',
       specialization: 'backend',
       writtenDocumentKinds: [],
+      step: STEP_WITHOUT_LIMITS,
       session: SESSION_WITHOUT_LIMITS,
       toolCall: TOOL_CALL_WITHOUT_LIMITS
     })
@@ -37,6 +42,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: [],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
@@ -51,6 +57,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'architect',
         writtenDocumentKinds: [],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
@@ -66,6 +73,7 @@ describe('buildAgentPreset', () => {
         role: 'developer',
         specialization: 'frontend',
         writtenDocumentKinds: [],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
@@ -83,6 +91,7 @@ describe('buildAgentPreset', () => {
         role: 'developer',
         specialization: 'database',
         writtenDocumentKinds: [],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
@@ -99,6 +108,7 @@ describe('buildAgentPreset', () => {
       role: 'developer',
       specialization: 'backend',
       writtenDocumentKinds: ['report', 'plan'],
+      step: STEP_WITHOUT_LIMITS,
       session: SESSION_WITHOUT_LIMITS,
       toolCall: TOOL_CALL_WITHOUT_LIMITS
     })
@@ -116,6 +126,7 @@ describe('buildAgentPreset', () => {
   it('puts the unfinished instructions of the default document kinds of the role after the role instructions', () => {
     const agentPreset = buildAgentPreset({
       role: 'architect',
+      step: STEP_WITHOUT_LIMITS,
       session: SESSION_WITHOUT_LIMITS,
       toolCall: TOOL_CALL_WITHOUT_LIMITS
     })
@@ -133,6 +144,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
       writtenDocumentKinds: ['handover'],
+      step: STEP_WITHOUT_LIMITS,
       session: SESSION_WITHOUT_LIMITS,
       toolCall: TOOL_CALL_WITHOUT_LIMITS
     })
@@ -145,6 +157,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: ['report'],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
@@ -161,6 +174,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: ['report'],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
@@ -177,6 +191,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: ['handover'],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
@@ -193,6 +208,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: ['report'],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
@@ -206,6 +222,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
       writtenDocumentKinds: ['report'],
+      step: STEP_WITHOUT_LIMITS,
       toolCall: TOOL_CALL_WITHOUT_LIMITS,
       session: {
         limits: {
@@ -239,6 +256,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
       writtenDocumentKinds: [],
+      step: STEP_WITHOUT_LIMITS,
       toolCall: TOOL_CALL_WITHOUT_LIMITS
     })
 
@@ -256,6 +274,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: [],
+        step: STEP_WITHOUT_LIMITS,
         session: { limits: { 'repeated-agent-step-count': null } },
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
@@ -272,6 +291,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: [],
+        step: STEP_WITHOUT_LIMITS,
         session: { limits: { 'repeated-agent-step-count': null } },
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
@@ -288,6 +308,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: [],
+        step: STEP_WITHOUT_LIMITS,
         session: { limits: { 'repeated-agent-step-count': null } },
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
@@ -302,6 +323,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: [],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
@@ -350,7 +372,7 @@ describe('buildAgentPreset', () => {
         writtenDocumentKinds: [],
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS,
-        step: { limits: { 'output-token-count': 16_000 } }
+        step: { limits: { 'input-token-count': null, 'output-token-count': 16_000 } }
       },
       { stepLimitInstructions: { 'output-token-count': 'Custom output size instructions.' } }
     )
@@ -367,7 +389,7 @@ describe('buildAgentPreset', () => {
         writtenDocumentKinds: [],
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS,
-        step: { limits: { 'output-token-count': 16_000 } }
+        step: { limits: { 'input-token-count': null, 'output-token-count': 16_000 } }
       },
       { stepLimitInstructions: { duration: 'Custom duration instructions.' } }
     )
@@ -384,7 +406,7 @@ describe('buildAgentPreset', () => {
         writtenDocumentKinds: [],
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS,
-        step: { limits: { 'output-token-count': 16_000 } }
+        step: { limits: { 'input-token-count': null, 'output-token-count': 16_000 } }
       },
       { stepLimitInstructions: { 'output-token-count': null } }
     )
@@ -397,7 +419,7 @@ describe('buildAgentPreset', () => {
       role: 'developer',
       writtenDocumentKinds: [],
       session: SESSION_WITHOUT_LIMITS,
-      step: { limits: { 'output-token-count': 16_000 } },
+      step: { limits: { 'input-token-count': null, 'output-token-count': 16_000 } },
       toolCall: {
         limits: {
           'tool-result-token-count': 10_000,
@@ -424,6 +446,7 @@ describe('buildAgentPreset', () => {
     const agentPreset = buildAgentPreset({
       role: 'developer',
       writtenDocumentKinds: [],
+      step: STEP_WITHOUT_LIMITS,
       session: SESSION_WITHOUT_LIMITS
     })
 
@@ -441,6 +464,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: [],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: { limits: { 'tool-result-token-count': null } }
       },
@@ -457,6 +481,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: [],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: { limits: { 'tool-result-token-count': null } }
       },
@@ -473,6 +498,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: [],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: { limits: { 'tool-result-token-count': null } }
       },
@@ -487,6 +513,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: [],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },
@@ -501,6 +528,7 @@ describe('buildAgentPreset', () => {
       {
         role: 'developer',
         writtenDocumentKinds: [],
+        step: STEP_WITHOUT_LIMITS,
         session: SESSION_WITHOUT_LIMITS,
         toolCall: TOOL_CALL_WITHOUT_LIMITS
       },

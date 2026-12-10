@@ -61,4 +61,62 @@ describe('buildAgentPreset', () => {
 
     expect(agentPreset.step.limits.duration).toBeNull()
   })
+
+  it.each([
+    { role: 'developer', expectedMaximum: 160_000 },
+    { role: 'reviewer', expectedMaximum: 120_000 },
+    { role: 'architect', expectedMaximum: 160_000 },
+    { role: 'manager', expectedMaximum: 80_000 }
+  ] as const)(
+    'limits the size of the conversation that a step of the $role receives by default',
+    ({ role, expectedMaximum }) => {
+      const agentPreset = buildAgentPreset({ role })
+
+      expect(agentPreset.step.limits['input-token-count']).toStrictEqual({
+        maximum: expectedMaximum,
+        unit: 'token',
+        stopEffect: 'interrupt'
+      })
+    }
+  )
+
+  it('uses the step limit of the definition instead of the step limit of the role', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      step: { limits: { 'input-token-count': 300_000 } }
+    })
+
+    expect(agentPreset.step.limits['input-token-count']?.maximum).toBe(300_000)
+  })
+
+  it('switches off the step limit of the role that the definition sets to null', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      step: { limits: { 'input-token-count': null } }
+    })
+
+    expect(agentPreset.step.limits['input-token-count']).toBeNull()
+  })
+
+  it('keeps the step limit of the role when the definition sets another step limit', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      step: { limits: { duration: 300_000 } }
+    })
+
+    expect(agentPreset.step.limits['input-token-count']?.maximum).toBe(160_000)
+  })
+
+  it('uses the stop effect that the definition gives the step limit of the role', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      step: { limitStopEffects: { 'input-token-count': 'end-after-tool-call' } }
+    })
+
+    expect(agentPreset.step.limits['input-token-count']).toStrictEqual({
+      maximum: 160_000,
+      unit: 'token',
+      stopEffect: 'end-after-tool-call'
+    })
+  })
 })

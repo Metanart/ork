@@ -10,6 +10,29 @@ export function mergeAgentPresetDefinitions<
   return {
     ...roleDefinition,
     ...authorDefinition,
-    model: { ...roleDefinition.model, ...authorDefinition.model }
+    model: { ...roleDefinition.model, ...authorDefinition.model },
+    session: {
+      ...roleDefinition.session,
+      ...authorDefinition.session,
+      limits: { ...roleDefinition.session?.limits, ...authorDefinition.session?.limits },
+      limitStopEffects: {
+        ...roleDefinition.session?.limitStopEffects,
+        ...authorDefinition.session?.limitStopEffects
+      }
+    },
+    step: {
+      limits: { ...roleDefinition.step?.limits, ...authorDefinition.step?.limits },
+      limitStopEffects: {
+        ...roleDefinition.step?.limitStopEffects,
+        ...authorDefinition.step?.limitStopEffects
+      }
+    },
+    toolCall: {
+      limits: { ...roleDefinition.toolCall?.limits, ...authorDefinition.toolCall?.limits },
+      limitStopEffects: {
+        ...roleDefinition.toolCall?.limitStopEffects,
+        ...authorDefinition.toolCall?.limitStopEffects
+      }
+    }
   }
 }

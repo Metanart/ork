@@ -2,7 +2,8 @@ import type { TAgentPresetDefinition } from '../agent-presets.types.js'
 
 export const ARCHITECT_AGENT_PRESET_DEFINITION = {
   role: 'architect',
-  model: { effort: 'high' },
+  model: { tier: 'strong', effort: 'high' },
   tools: ['finish-document'],
-  writtenDocumentKinds: ['design', 'findings']
+  writtenDocumentKinds: ['design', 'findings'],
+  step: { limits: { 'input-token-count': 160_000 } }
 } as const satisfies TAgentPresetDefinition

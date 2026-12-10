@@ -2,7 +2,11 @@ import type {
   TDocumentKindUnfinishedInstructions,
   TWrittenDocumentKind
 } from '../../document/kinds/document-kinds.types.js'
-import type { TAgentModelEffort } from '../models/agent-models.types.js'
+import type {
+  TAgentModelEffort,
+  TAgentModelNameByTier,
+  TAgentModelTier
+} from '../models/agent-models.types.js'
 import type { TAgentRole, TAgentRoleInstructions } from '../roles/agent-roles.types.js'
 import type {
   TAgentSessionLimitInstructions,
@@ -20,7 +24,8 @@ import type {
   TAgentSessionStepLimitInstructions,
   TAgentSessionStepLimitMaximums,
   TAgentSessionStepLimitSettings,
-  TAgentSessionStepLimitStopEffects
+  TAgentSessionStepLimitStopEffects,
+  TAgentSessionStepLimitWarningInstructions
 } from '../scopes/step/limits/agent-step-limits.types.js'
 import type {
   TAgentToolCallLimitInstructions,
@@ -36,6 +41,7 @@ import type { TAgentTool } from '../tools/agent-tools.types.js'
 
 export type TAgentModelPresetDefinition<GModelName extends string = string> = {
   name?: GModelName
+  tier?: TAgentModelTier | null
   fallbackNames?: readonly GModelName[]
   effort?: TAgentModelEffort | null
   temperature?: number
@@ -43,6 +49,7 @@ export type TAgentModelPresetDefinition<GModelName extends string = string> = {
 
 export type TAgentModelPreset<GModelName extends string = string> = {
   name: GModelName | null
+  tier: TAgentModelTier | null
   fallbackNames: readonly GModelName[]
   effort: TAgentModelEffort | null
   temperature: number | null
@@ -57,6 +64,12 @@ export type TAgentSessionPresetDefinition = {
 export type TAgentSessionPreset = {
   limits: TAgentSessionLimitSettings
   notices: TAgentSessionNoticeSettings
+}
+
+export type TAgentSessionPresetBuildParameters = {
+  sessionDefinition: TAgentSessionPresetDefinition
+  stepLimitSettings: TAgentSessionStepLimitSettings
+  writtenDocumentKinds: readonly TWrittenDocumentKind[]
 }
 
 export type TAgentStepPresetDefinition = {
@@ -106,7 +119,8 @@ export type TAgentPresetDefinitionByRole = {
   readonly [GRole in TAgentRole]: TAgentPresetDefinition & { role: GRole }
 }
 
-export type TAgentPresetBuildOptions = {
+export type TAgentPresetBuildOptions<GModelName extends string = string> = {
+  modelNameByTier?: TAgentModelNameByTier<GModelName>
   roleInstructions?: Partial<TAgentRoleInstructions>
   specializationInstructions?: Partial<TAgentSpecializationInstructions>
   documentKindUnfinishedInstructions?: Partial<TDocumentKindUnfinishedInstructions>
@@ -115,6 +129,7 @@ export type TAgentPresetBuildOptions = {
   toolCallLimitInstructions?: Partial<TAgentToolCallLimitInstructions>
   sessionStopEffectInstructions?: Partial<TAgentSessionStopEffectInstructions>
   sessionNoticeInstructions?: Partial<TAgentSessionNoticeInstructions>
+  stepLimitWarningInstructions?: Partial<TAgentSessionStepLimitWarningInstructions>
 }
 
 export type TAgentPreset<GModelName extends string = string> = {

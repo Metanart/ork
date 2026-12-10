@@ -18,6 +18,12 @@ export type TAgentSessionStepLimitInstructions = Readonly<
   Record<TAgentSessionStepLimit, string | null>
 >
 
+export type TAgentSessionStepLimitWithWarning = Extract<TAgentSessionStepLimit, 'input-token-count'>
+
+export type TAgentSessionStepLimitWarningInstructions = Readonly<
+  Record<TAgentSessionStepLimitWithWarning, string | null>
+>
+
 export type TAgentSessionStepLimitUnitByLimit = Readonly<Record<TAgentSessionStepLimit, TLimitUnit>>
 
 export type TAgentSessionStepLimitMaximums = Readonly<Record<TAgentSessionStepLimit, number | null>>

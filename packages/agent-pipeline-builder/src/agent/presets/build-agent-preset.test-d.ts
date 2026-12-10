@@ -51,4 +51,21 @@ describe('buildAgentPreset', () => {
 
     expectTypeOf(agentPreset.model.name).toEqualTypeOf<string | null>()
   })
+
+  it('rejects a model name outside the list of the author in the model names by tier', () => {
+    buildAgentPreset<TTestModelName>(
+      { role: 'developer' },
+      // @ts-expect-error
+      { modelNameByTier: { strong: 'unknown-model' } }
+    )
+  })
+
+  it('adds the model names by tier to the model name of the built preset', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'developer' },
+      { modelNameByTier: { strong: 'strong-model', balanced: 'balanced-model' } }
+    )
+
+    expectTypeOf(agentPreset.model.name).toEqualTypeOf<'strong-model' | 'balanced-model' | null>()
+  })
 })
