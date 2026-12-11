@@ -1,4 +1,10 @@
-import type { TCommonStopContinuationHandler } from '../../../../shared/stops/stop-handlers.types.js'
+import type {
+  TCommonStopContinuationHandler,
+  TCommonStopHandlerSetting,
+  TRepeatStopHandlerSetting,
+  TStopHandlerSetting,
+  TStopHandlerSettings
+} from '../../../../shared/stops/stop-handlers.types.js'
 
 export type TPipelineStepStopWorkHandler =
   /** Checks whether the work of the ended agent session is left consistent. */
@@ -16,17 +22,28 @@ export type TPipelineStepStopWorkHandler =
 
 export type TPipelineStepStopContinuationHandler =
   | TCommonStopContinuationHandler
-  /** Continues the stopped agent session from where it stopped, with its own context. */
+  /** Continues the ended agent session from where it ended, with its own context. */
   | 'resume'
-  /** Continues the stopped agent session from where it stopped, with a new instruction. */
+  /** Continues the ended agent session from where it ended, with a new instruction. */
   | 'resume-with-instruction'
   /** Starts a new agent session from the handover and the journal of the ended one. */
   | 'start-next-from-handover'
 
 export type TPipelineStepStopWorkHandlerInstructions = Readonly<
-  Record<TPipelineStepStopWorkHandler, string>
+  Record<TPipelineStepStopWorkHandler, string | null>
 >
 
 export type TPipelineStepStopContinuationHandlerInstructions = Readonly<
-  Record<TPipelineStepStopContinuationHandler, string>
+  Record<TPipelineStepStopContinuationHandler, string | null>
 >
+
+export type TPipelineStepStopHandlerSetting =
+  | TCommonStopHandlerSetting
+  | TStopHandlerSetting<TPipelineStepStopWorkHandler>
+  | TRepeatStopHandlerSetting<'resume' | 'start-next-from-handover'>
+  | (TRepeatStopHandlerSetting<'resume-with-instruction'> & {
+      /** The instruction that the continued agent session gets. */
+      instruction: string
+    })
+
+export type TPipelineStepStopHandlerSettings = TStopHandlerSettings<TPipelineStepStopHandlerSetting>
