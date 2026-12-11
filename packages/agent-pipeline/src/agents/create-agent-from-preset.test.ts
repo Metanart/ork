@@ -82,6 +82,13 @@ const READ_ONLY_INSTRUCTIONS = 'You can read its files, but you cannot change th
 const COMMAND_INSTRUCTIONS =
   'A command runs inside the work folder and names its files without /work: ' +
   'the file /work/src/main.ts is src/main.ts for a command.'
+const CMD_SHELL_INSTRUCTIONS =
+  'Commands run in cmd.exe of Windows, not in a Unix shell. ' +
+  'Join commands with "&&", not with ";", and send unwanted output to nul, not to /dev/null. ' +
+  'Do not rely on Unix programs such as ls, cat, grep and head: use dir, type and findstr.'
+const GIT_REPOSITORY_INSTRUCTIONS =
+  'The work folder is a git repository: ' +
+  'git status and git diff show what was changed in it since the last commit.'
 
 const createTemporaryDirectory = useTemporaryDirectories()
 
@@ -130,13 +137,15 @@ async function runReviewerSession(
 
 function createDeveloperAgent(
   scriptedModel: TScriptedModel,
-  agentPreset: TAgentPreset = buildDeveloperPreset()
+  agentPreset: TAgentPreset = buildDeveloperPreset(),
+  platform?: NodeJS.Platform
 ): Agent {
   return createAgentFromPreset({
     agentPresetName: 'developer',
     agentPreset,
     documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
-    resolveModel: () => scriptedModel.model
+    resolveModel: () => scriptedModel.model,
+    ...(platform === undefined ? {} : { platform })
   })
 }
 
@@ -171,6 +180,8 @@ type TWorkSessionOptions = {
   readonly capabilities?: readonly TAgentCapability[]
   readonly toolCallDurationLimit?: number
   readonly hasWorkDirectory?: boolean
+  readonly platform?: NodeJS.Platform
+  readonly gitEntry?: 'folder' | 'file'
 }
 
 type TWorkSession = {
@@ -183,11 +194,19 @@ async function runWorkSession({
   answers,
   capabilities = ['read-files', 'write-files', 'run-commands'],
   toolCallDurationLimit,
-  hasWorkDirectory = true
+  hasWorkDirectory = true,
+  platform,
+  gitEntry
 }: TWorkSessionOptions): Promise<TWorkSession> {
   const sessionDirectory = await openDeveloperSession()
   const workDirectory = join(await createTemporaryDirectory(), 'work')
   await mkdir(workDirectory)
+  if (gitEntry === 'folder') {
+    await mkdir(join(workDirectory, '.git'))
+  }
+  if (gitEntry === 'file') {
+    await writeFile(join(workDirectory, '.git'), 'gitdir: ../repository/.git/worktrees/work\n')
+  }
   await writeFile(join(workDirectory, 'notes.txt'), NOTES_TEXT)
   await writeFile(join(workDirectory, 'print-marker.mjs'), PRINT_MARKER_SCRIPT)
   await writeFile(join(workDirectory, 'print-late.mjs'), PRINT_LATE_SCRIPT)
@@ -202,7 +221,7 @@ async function runWorkSession({
     },
     { modelNameByTier: { balanced: MODEL_NAME } }
   )
-  await createDeveloperAgent(scriptedModel, agentPreset).generate('Do the work.', {
+  await createDeveloperAgent(scriptedModel, agentPreset, platform).generate('Do the work.', {
     requestContext: createSessionRequestContext(
       hasWorkDirectory ? { sessionDirectory, workDirectory } : { sessionDirectory }
     ),
@@ -668,6 +687,108 @@ describe('an agent in a session with a work folder', () => {
     const { scriptedModel } = await runWorkSession({ answers: [SAY_DONE], hasWorkDirectory: false })
 
     expect(readSystemText(scriptedModel)).not.toContain('work folder')
+  })
+
+  it('is told that commands run in cmd.exe on Windows', async () => {
+    const { scriptedModel } = await runWorkSession({ answers: [SAY_DONE], platform: 'win32' })
+
+    expect(readSystemText(scriptedModel)).toContain(
+      JSON.stringify(COMMAND_INSTRUCTIONS + ' ' + CMD_SHELL_INSTRUCTIONS).slice(1, -1)
+    )
+  })
+
+  it('is told that commands run in cmd.exe with the right to run commands alone', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [SAY_DONE],
+      capabilities: ['run-commands'],
+      platform: 'win32'
+    })
+
+    expect(readSystemText(scriptedModel)).toContain(
+      JSON.stringify('A command runs inside the work folder. ' + CMD_SHELL_INSTRUCTIONS).slice(
+        1,
+        -1
+      )
+    )
+  })
+
+  it.each(['linux', 'darwin'] as const)(
+    'is told nothing about the command shell on %s',
+    async (platform) => {
+      const { scriptedModel } = await runWorkSession({ answers: [SAY_DONE], platform })
+
+      expect(readSystemText(scriptedModel)).not.toContain('cmd.exe')
+    }
+  )
+
+  it('is told nothing about the command shell without the right to run commands', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [SAY_DONE],
+      capabilities: ['read-files', 'write-files'],
+      platform: 'win32'
+    })
+
+    expect(readSystemText(scriptedModel)).not.toContain('cmd.exe')
+  })
+
+  it('is told nothing about the command shell in a session without a work folder', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [SAY_DONE],
+      hasWorkDirectory: false,
+      platform: 'win32'
+    })
+
+    expect(readSystemText(scriptedModel)).not.toContain('cmd.exe')
+  })
+
+  it('is told that the work folder is a git repository', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [SAY_DONE],
+      platform: 'linux',
+      gitEntry: 'folder'
+    })
+
+    expect(readSystemText(scriptedModel)).toContain(
+      JSON.stringify(COMMAND_INSTRUCTIONS + ' ' + GIT_REPOSITORY_INSTRUCTIONS).slice(1, -1)
+    )
+  })
+
+  it('is told that the work folder is a git repository when it is a worktree', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [SAY_DONE],
+      platform: 'linux',
+      gitEntry: 'file'
+    })
+
+    expect(readSystemText(scriptedModel)).toContain(GIT_REPOSITORY_INSTRUCTIONS)
+  })
+
+  it('is told about git after the command shell', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [SAY_DONE],
+      platform: 'win32',
+      gitEntry: 'folder'
+    })
+
+    expect(readSystemText(scriptedModel)).toContain(
+      JSON.stringify(CMD_SHELL_INSTRUCTIONS + ' ' + GIT_REPOSITORY_INSTRUCTIONS).slice(1, -1)
+    )
+  })
+
+  it('is told nothing about git in a work folder that is not a git repository', async () => {
+    const { scriptedModel } = await runWorkSession({ answers: [SAY_DONE] })
+
+    expect(readSystemText(scriptedModel)).not.toContain('git repository')
+  })
+
+  it('is told nothing about git without the right to run commands', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [SAY_DONE],
+      capabilities: ['read-files', 'write-files'],
+      gitEntry: 'folder'
+    })
+
+    expect(readSystemText(scriptedModel)).not.toContain('git repository')
   })
 })
 

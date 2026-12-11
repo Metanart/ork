@@ -5,6 +5,8 @@ import { buildAgentInstructions } from './instructions/build-agent-instructions.
 import { findSessionDirectory, findWorkDirectory } from './session/session-request-context.js'
 import { createAgentTools } from './tools/create-agent-tools.js'
 import { createSessionWorkspace } from './workspace/create-session-workspace.js'
+import { isGitRepository } from './workspace/is-git-repository.js'
+import { resolveCommandShell } from './workspace/resolve-command-shell.js'
 import type { TAgentModelResolver, TCreateAgentFromPresetOptions } from './agent-adapter.types.js'
 import { AgentAdapterError } from './agent-adapter-error.js'
 
@@ -22,7 +24,8 @@ export function createAgentFromPreset({
   agentPresetName,
   agentPreset,
   documentKindPresetByKind,
-  resolveModel = resolveModelByName
+  resolveModel = resolveModelByName,
+  platform = process.platform
 }: TCreateAgentFromPresetOptions): Agent {
   const { model } = agentPreset
   const modelName = model.name
@@ -36,14 +39,19 @@ export function createAgentFromPreset({
   return new Agent({
     id: agentPresetName,
     name: agentPresetName,
-    instructions: async ({ requestContext }) =>
-      buildAgentInstructions({
+    instructions: async ({ requestContext }) => {
+      const workDirectory = findWorkDirectory(requestContext)
+      return buildAgentInstructions({
         agentPreset,
-        hasWorkDirectory: findWorkDirectory(requestContext) !== undefined,
+        hasWorkDirectory: workDirectory !== undefined,
         givenDocumentNames: await readSessionGivenDocumentNames(
           findSessionDirectory(requestContext)
-        )
-      }),
+        ),
+        commandShell: resolveCommandShell(platform),
+        isWorkDirectoryGitRepository:
+          workDirectory !== undefined && (await isGitRepository(workDirectory))
+      })
+    },
     model: resolveModel(modelName),
     tools: createAgentTools({ agentPresetName, agentPreset, documentKindPresetByKind }),
     defaultOptions: { toolCallConcurrency: TOOL_CALL_CONCURRENCY },
