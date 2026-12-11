@@ -268,4 +268,70 @@ describe('buildPipelinePreset', () => {
         'Read the given documents and review the work of this round against the task. Check that the work follows the given documents of the earlier cycles. Check that each finding of the previous round is resolved. Finish your findings and submit your verdict when the review is done.'
     })
   })
+
+  it('uses the session tasks that the definition of a step gives instead of the default ones', () => {
+    const pipelinePreset = buildPipelinePreset(
+      {
+        cycles: [
+          {
+            name: 'develop',
+            round: {
+              steps: {
+                work: WORK_STEP_DEFINITION,
+                review: {
+                  ...REVIEW_STEP_DEFINITION,
+                  sessionTask: {
+                    firstRound: 'Review the work against the task and run its tests.',
+                    laterRound: 'Check that the work resolves each finding of the previous round.'
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.map((cyclePreset) => cyclePreset.round.steps.review.sessionTask)
+    ).toStrictEqual([
+      {
+        firstRound: 'Review the work against the task and run its tests.',
+        laterRound: 'Check that the work resolves each finding of the previous round.'
+      }
+    ])
+  })
+
+  it('keeps the default session task of the rounds that the definition of a step gives no text for', () => {
+    const pipelinePreset = buildPipelinePreset(
+      {
+        cycles: [
+          {
+            name: 'develop',
+            round: {
+              steps: {
+                work: {
+                  ...WORK_STEP_DEFINITION,
+                  sessionTask: { firstRound: 'Read the task and do it test-first.' }
+                },
+                review: REVIEW_STEP_DEFINITION
+              }
+            }
+          }
+        ]
+      },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.map((cyclePreset) => cyclePreset.round.steps.work.sessionTask)
+    ).toStrictEqual([
+      {
+        firstRound: 'Read the task and do it test-first.',
+        laterRound:
+          'The review of the previous round found problems in the work. Read the given documents and fix each problem. Finish your report when the work is done.'
+      }
+    ])
+  })
 })

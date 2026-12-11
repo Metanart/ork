@@ -30,6 +30,8 @@ import type {
 /** The limits of a step count each run of the step on its own. */
 export type TPipelineStepPresetDefinition = {
   agentPresetName: string
+  /** Texts that replace the default session tasks of the step, each for its rounds. A text names no file: it refers to the documents given to the session. */
+  sessionTask?: Partial<TPipelineStepSessionTask>
   limits?: Partial<TPipelineStepLimitMaximums>
   limitStopEffects?: Partial<TPipelineStepLimitStopEffects>
 }

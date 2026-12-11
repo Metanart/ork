@@ -149,7 +149,14 @@ describe('assertAgentPipelineBuilderConfig', () => {
               round: {
                 steps: {
                   work: { agentPresetName: 'architect', resultDocumentKind: 'design' },
-                  review: { agentPresetName: 'reviewer' }
+                  review: {
+                    agentPresetName: 'reviewer',
+                    sessionTask: {
+                      firstRound: 'Review the design against the code of the work folder.',
+                      laterRound:
+                        'Check that the design resolves each finding of the previous round.'
+                    }
+                  }
                 }
               }
             },
@@ -651,6 +658,15 @@ describe('assertAgentPipelineBuilderConfig', () => {
     {
       title: 'one round as the maximum of a cycle',
       config: buildConfigOfPipelineCycle({ limits: { 'round-count': 1 } })
+    },
+    {
+      title: 'a session task of a step for the later rounds only',
+      config: buildConfigOfPipelineSteps({
+        review: {
+          ...DEVELOP_REVIEW_STEP_DEFINITION,
+          sessionTask: { laterRound: 'Check that the work resolves each finding.' }
+        }
+      })
     }
   ])('accepts $title', ({ config }) => {
     expect(catchConfigError(config)).toBeNull()
@@ -819,6 +835,38 @@ describe('assertAgentPipelineBuilderConfig', () => {
       }),
       path: ['cycles', 0, 'round', 'steps', 'work', 'limts'],
       code: 'unrecognized_keys'
+    },
+    {
+      title: 'an empty session task of a step',
+      config: buildConfigOfPipelineSteps({
+        review: { ...DEVELOP_REVIEW_STEP_DEFINITION, sessionTask: { firstRound: '' } }
+      }),
+      path: ['cycles', 0, 'round', 'steps', 'review', 'sessionTask', 'firstRound'],
+      code: 'too_small'
+    },
+    {
+      title: 'a session task of a step that is not a text',
+      config: buildConfigOfPipelineSteps({
+        work: { ...DEVELOP_WORK_STEP_DEFINITION, sessionTask: { laterRound: 2 } }
+      }),
+      path: ['cycles', 0, 'round', 'steps', 'work', 'sessionTask', 'laterRound'],
+      code: 'invalid_type'
+    },
+    {
+      title: 'a session task of a step for an unknown round',
+      config: buildConfigOfPipelineSteps({
+        work: { ...DEVELOP_WORK_STEP_DEFINITION, sessionTask: { lastRound: 'Finish the work.' } }
+      }),
+      path: ['cycles', 0, 'round', 'steps', 'work', 'sessionTask', 'lastRound'],
+      code: 'unrecognized_keys'
+    },
+    {
+      title: 'a session task of a step given as one text for every round',
+      config: buildConfigOfPipelineSteps({
+        review: { ...DEVELOP_REVIEW_STEP_DEFINITION, sessionTask: 'Review the work.' }
+      }),
+      path: ['cycles', 0, 'round', 'steps', 'review', 'sessionTask'],
+      code: 'invalid_type'
     }
   ])('rejects $title in a pipeline preset', ({ config, path, code }) => {
     expect(findConfigProblems(config)).toStrictEqual([
