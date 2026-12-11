@@ -1,4 +1,4 @@
-import type { TCommonStopEffect } from '../../../../shared/stops/stops.types.js'
+import type { TCommonStopEffect } from '../../../../shared/stops/stop-effects.types.js'
 
 export type TAgentSessionStepStopEffect =
   | TCommonStopEffect
