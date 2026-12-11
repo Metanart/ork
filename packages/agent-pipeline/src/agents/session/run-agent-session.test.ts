@@ -156,6 +156,25 @@ describe('runAgentSession', () => {
     expect(outcome.finishedDocumentKinds).toEqual(['report'])
   })
 
+  it('carries out the tool calls of one step in their order', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: [
+        {
+          toolCalls: [
+            {
+              toolName: 'mastra_workspace_write_file',
+              input: { path: '/documents/report.md', content: FILLED_REPORT_TEXT }
+            },
+            { toolName: 'finish-document', input: { documentKind: 'report' } }
+          ]
+        },
+        SAY_DONE
+      ]
+    })
+
+    expect(outcome.finishedDocumentKinds).toEqual(['report'])
+  })
+
   it('names no document when the agent finished none', async () => {
     const { outcome } = await runDeveloperSession({ answers: [WRITE_REPORT, SAY_DONE] })
 

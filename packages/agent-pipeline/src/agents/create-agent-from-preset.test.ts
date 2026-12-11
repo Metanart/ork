@@ -379,6 +379,28 @@ describe('an agent in a session', () => {
     ).toEqual(['report'])
   })
 
+  it('finishes a document in the step in which it wrote it', async () => {
+    const { sessionDirectory } = await runDeveloperSession([
+      {
+        toolCalls: [
+          {
+            toolName: 'mastra_workspace_write_file',
+            input: { path: '/documents/report.md', content: FILLED_REPORT_TEXT }
+          },
+          { toolName: 'finish-document', input: { documentKind: 'report' } }
+        ]
+      },
+      SAY_DONE
+    ])
+
+    expect(
+      await readFinishedDocumentKinds({
+        sessionDirectory,
+        writtenDocumentKinds: ['report', 'handover']
+      })
+    ).toEqual(['report'])
+  })
+
   it('learns what its document lacks when it finishes it too early', async () => {
     const { sessionDirectory, scriptedModel } = await runDeveloperSession([FINISH_REPORT, SAY_DONE])
 
@@ -640,6 +662,21 @@ describe('a reviewer in a session', () => {
     expect(scriptedModel.prompts[3]).toContainEqual(
       matchToolResult('submit-verdict', { isSubmitted: true, problems: [] })
     )
+    expect(await readSessionVerdict(sessionDirectory)).toBe('changes-required')
+  })
+
+  it('submits its verdict in the step in which it finished its findings', async () => {
+    const { sessionDirectory } = await runReviewerSession([
+      WRITE_FINDINGS,
+      {
+        toolCalls: [
+          { toolName: 'finish-document', input: { documentKind: 'findings' } },
+          { toolName: 'submit-verdict', input: { verdict: 'changes-required' } }
+        ]
+      },
+      SAY_DONE
+    ])
+
     expect(await readSessionVerdict(sessionDirectory)).toBe('changes-required')
   })
 
