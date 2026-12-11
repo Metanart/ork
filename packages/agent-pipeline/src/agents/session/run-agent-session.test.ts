@@ -226,6 +226,53 @@ describe('runAgentSession', () => {
     expect(outcome.endReason).toBe('agent-ended')
   })
 
+  it('names no verdict for a session without one', async () => {
+    const { outcome } = await runDeveloperSession({ answers: [WRITE_REPORT, SAY_DONE] })
+
+    expect(outcome.verdict).toBeNull()
+  })
+
+  it('names the verdict that the agent submitted', async () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'reviewer' },
+      { modelNameByTier: { strong: 'test-provider/test-model' } }
+    )
+    const scriptedModel = createScriptedModel([
+      {
+        toolCalls: [
+          {
+            toolName: 'mastra_workspace_write_file',
+            input: {
+              path: '/documents/findings.md',
+              content: writeFilledDocumentText(DOCUMENT_KIND_PRESET_BY_KIND.findings)
+            }
+          }
+        ]
+      },
+      { toolCalls: [{ toolName: 'finish-document', input: { documentKind: 'findings' } }] },
+      { toolCalls: [{ toolName: 'submit-verdict', input: { verdict: 'changes-required' } }] },
+      SAY_DONE
+    ])
+
+    const outcome = await runAgentSession({
+      agent: createAgentFromPreset({
+        agentPresetName: 'reviewer',
+        agentPreset,
+        documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
+        resolveModel: () => scriptedModel.model
+      }),
+      agentPreset,
+      documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
+      task: TASK,
+      sessionDirectory: join(await createTemporaryDirectory(), 'session')
+    })
+
+    expect({
+      verdict: outcome.verdict,
+      finishedDocumentKinds: outcome.finishedDocumentKinds
+    }).toEqual({ verdict: 'changes-required', finishedDocumentKinds: ['findings'] })
+  })
+
   it('sets no step limit for a preset without one', async () => {
     const { scriptedModel, outcome } = await runDeveloperSession({
       answers: [...repeatAnswer(READ_HANDOVER, 8), SAY_DONE],

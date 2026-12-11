@@ -24,6 +24,7 @@ export type TCreateAgentsFromPresetsOptions = {
 
 export type TAgentByName = Record<string, Agent>
 
-export type TAgentAdapterErrorCode = 'MODEL_NAME_MISSING' | 'TOOL_NOT_SUPPORTED'
+export type TAgentAdapterErrorCode =
+  'MODEL_NAME_MISSING' | 'TOOL_NOT_SUPPORTED' | 'VERDICT_NOT_KNOWN'
 
 export type TAgentAdapterErrorDetails = Readonly<Record<string, string>>

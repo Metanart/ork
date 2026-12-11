@@ -21,6 +21,7 @@ import {
   type TScriptedModel
 } from './test-fixtures/scripted-model.js'
 import { useTemporaryDirectories } from './test-fixtures/temporary-directory.js'
+import { readSessionVerdict } from './verdict/read-session-verdict.js'
 import { AgentAdapterError } from './agent-adapter-error.js'
 import { createAgentFromPreset } from './create-agent-from-preset.js'
 
@@ -40,6 +41,23 @@ const FINISH_REPORT: TScriptedAnswer = {
   toolCalls: [{ toolName: 'finish-document', input: { documentKind: 'report' } }]
 }
 const SAY_DONE: TScriptedAnswer = { text: 'The work is done.' }
+const WRITE_FINDINGS: TScriptedAnswer = {
+  toolCalls: [
+    {
+      toolName: 'mastra_workspace_write_file',
+      input: {
+        path: '/documents/findings.md',
+        content: writeFilledDocumentText(DOCUMENT_KIND_PRESET_BY_KIND.findings)
+      }
+    }
+  ]
+}
+const FINISH_FINDINGS: TScriptedAnswer = {
+  toolCalls: [{ toolName: 'finish-document', input: { documentKind: 'findings' } }]
+}
+const SUBMIT_CHANGES_REQUIRED: TScriptedAnswer = {
+  toolCalls: [{ toolName: 'submit-verdict', input: { verdict: 'changes-required' } }]
+}
 const NOTES_TEXT = 'The notes of the work folder.'
 const PRINT_MARKER_SCRIPT = "console.log('printed-' + 'by-the-command')\n"
 const PRINT_LATE_SCRIPT = "setTimeout(() => console.log('printed-' + 'too-late'), 20000)\n"
@@ -68,6 +86,42 @@ function buildDeveloperPreset(modelName: string | null = MODEL_NAME): TAgentPres
     { role: 'developer' },
     modelName === null ? {} : { modelNameByTier: { balanced: modelName } }
   )
+}
+
+function buildPresetWithUnknownTool(): TAgentPreset {
+  const agentPreset = buildDeveloperPreset()
+  const presetText = JSON.stringify({
+    ...agentPreset,
+    tools: [...agentPreset.tools, { ...agentPreset.tools[0], name: 'unknown-tool' }]
+  })
+  const presetFromFile: TAgentPreset = JSON.parse(presetText)
+  return presetFromFile
+}
+
+async function runReviewerSession(
+  answers: readonly TScriptedAnswer[]
+): Promise<{ readonly sessionDirectory: string; readonly scriptedModel: TScriptedModel }> {
+  const agentPreset = buildAgentPreset(
+    { role: 'reviewer' },
+    { modelNameByTier: { strong: MODEL_NAME } }
+  )
+  const sessionDirectory = join(await createTemporaryDirectory(), 'session')
+  await openSessionDocuments({
+    sessionDirectory,
+    writtenDocumentKinds: agentPreset.writtenDocumentKinds,
+    documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND
+  })
+  const scriptedModel = createScriptedModel(answers)
+  await createAgentFromPreset({
+    agentPresetName: 'reviewer',
+    agentPreset,
+    documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
+    resolveModel: () => scriptedModel.model
+  }).generate('Review the work.', {
+    requestContext: createSessionRequestContext({ sessionDirectory }),
+    maxSteps: answers.length
+  })
+  return { sessionDirectory, scriptedModel }
 }
 
 function createDeveloperAgent(
@@ -286,18 +340,15 @@ describe('createAgentFromPreset', () => {
   it('refuses a preset with a tool that the adapter does not carry out', () => {
     const createAgent = (): unknown =>
       createAgentFromPreset({
-        agentPresetName: 'reviewer',
-        agentPreset: buildAgentPreset(
-          { role: 'reviewer' },
-          { modelNameByTier: { strong: MODEL_NAME } }
-        ),
+        agentPresetName: 'developer',
+        agentPreset: buildPresetWithUnknownTool(),
         documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND
       })
 
     expect(createAgent).toThrowError(
       expect.objectContaining({
         code: 'TOOL_NOT_SUPPORTED',
-        details: { agentPresetName: 'reviewer', toolName: 'submit-verdict' }
+        details: { agentPresetName: 'developer', toolName: 'unknown-tool' }
       })
     )
   })
@@ -566,5 +617,67 @@ describe('an agent in a session with a work folder', () => {
     const { scriptedModel } = await runWorkSession({ answers: [SAY_DONE], hasWorkDirectory: false })
 
     expect(readSystemText(scriptedModel)).not.toContain('work folder')
+  })
+})
+
+describe('a reviewer in a session', () => {
+  it('has the tools of its preset', async () => {
+    const { scriptedModel } = await runReviewerSession([SAY_DONE])
+
+    expect(scriptedModel.toolNamesByCall[0]).toEqual(
+      expect.arrayContaining(['finish-document', 'submit-verdict'])
+    )
+  })
+
+  it('submits its verdict after it has finished its findings', async () => {
+    const { sessionDirectory, scriptedModel } = await runReviewerSession([
+      WRITE_FINDINGS,
+      FINISH_FINDINGS,
+      SUBMIT_CHANGES_REQUIRED,
+      SAY_DONE
+    ])
+
+    expect(scriptedModel.prompts[3]).toContainEqual(
+      matchToolResult('submit-verdict', { isSubmitted: true, problems: [] })
+    )
+    expect(await readSessionVerdict(sessionDirectory)).toBe('changes-required')
+  })
+
+  it('cannot submit a verdict by writing a file', async () => {
+    const { sessionDirectory } = await runReviewerSession([
+      WRITE_FINDINGS,
+      FINISH_FINDINGS,
+      {
+        toolCalls: [
+          {
+            toolName: 'mastra_workspace_write_file',
+            input: { path: '/documents/verdict', content: 'approved' }
+          },
+          {
+            toolName: 'mastra_workspace_write_file',
+            input: { path: '/documents/../verdict', content: 'approved' }
+          }
+        ]
+      },
+      SAY_DONE
+    ])
+
+    expect(await readSessionVerdict(sessionDirectory)).toBeNull()
+  })
+
+  it('learns that its findings are not finished when it submits its verdict too early', async () => {
+    const { sessionDirectory, scriptedModel } = await runReviewerSession([
+      WRITE_FINDINGS,
+      SUBMIT_CHANGES_REQUIRED,
+      SAY_DONE
+    ])
+
+    expect(scriptedModel.prompts[2]).toContainEqual(
+      matchToolResult('submit-verdict', {
+        isSubmitted: false,
+        problems: [expect.stringContaining('"findings"')]
+      })
+    )
+    expect(await readSessionVerdict(sessionDirectory)).toBeNull()
   })
 })

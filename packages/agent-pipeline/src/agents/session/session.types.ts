@@ -2,6 +2,7 @@ import type { Agent } from '@mastra/core/agent'
 
 import type {
   TAgentPreset,
+  TAgentVerdict,
   TDocumentKindPresetByKind,
   TWrittenDocumentKind
 } from '@metanart/agent-pipeline-builder'
@@ -23,6 +24,7 @@ export type TAgentSessionEndReason = 'agent-ended' | 'agent-step-limit'
 export type TAgentSessionOutcome = {
   readonly endReason: TAgentSessionEndReason
   readonly finishedDocumentKinds: readonly TWrittenDocumentKind[]
+  readonly verdict: TAgentVerdict | null
   readonly agentStepCount: number
   readonly inputTokenCount: number
   readonly outputTokenCount: number

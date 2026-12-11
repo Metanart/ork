@@ -11,6 +11,10 @@ export type TCreateFinishDocumentToolOptions = {
   readonly documentKindPresetByKind: TDocumentKindPresetByKind
 }
 
+export type TCreateSubmitVerdictToolOptions = {
+  readonly toolPreset: TAgentToolPreset
+}
+
 export type TCreateAgentToolsOptions = {
   readonly agentPresetName: string
   readonly agentPreset: TAgentPreset

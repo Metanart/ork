@@ -1,5 +1,6 @@
 import { openSessionDocuments } from '../documents/open-session-documents.js'
 import { readFinishedDocumentKinds } from '../documents/read-finished-document-kinds.js'
+import { readSessionVerdict } from '../verdict/read-session-verdict.js'
 
 import type { TAgentSessionOutcome, TRunAgentSessionOptions } from './session.types.js'
 import { createSessionRequestContext } from './session-request-context.js'
@@ -32,6 +33,7 @@ export async function runAgentSession({
       sessionDirectory,
       writtenDocumentKinds
     }),
+    verdict: await readSessionVerdict(sessionDirectory),
     agentStepCount: answer.steps.length,
     inputTokenCount: answer.totalUsage.inputTokens ?? 0,
     outputTokenCount: answer.totalUsage.outputTokens ?? 0
