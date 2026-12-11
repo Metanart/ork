@@ -2,15 +2,18 @@ import { access, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import type { TRoundTask } from '@/rounds'
+import type { TTaskRoundsInput } from '@/rounds'
 import { openTaskFolder, readTaskJournal } from '@/tasks'
 import {
+  createGitRepository,
   createReadGivenDocumentAnswer,
   createScriptedRoundAgent,
   createWriteDocumentAnswer,
   DEVELOPER_ANSWERS_WITH_REPORT,
   DOCUMENT_KIND_PRESET_BY_KIND,
   FINISH_FINDINGS,
+  GIT_REPOSITORY_BRANCH,
+  GIT_REPOSITORY_NOTES_TEXT,
   REVIEWER_ANSWERS_WITH_APPROVAL,
   REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
   SAY_DONE,
@@ -31,6 +34,15 @@ const SECOND_FINDINGS_TEXT = 'The findings of the second round.'
 const READ_NOTES: TScriptedAnswer = {
   toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/work/notes.txt' } }]
 }
+const WRITE_DRAFT: TScriptedAnswer = {
+  toolCalls: [
+    {
+      toolName: 'mastra_workspace_write_file',
+      input: { path: '/work/draft.txt', content: 'A draft of the developer.' }
+    }
+  ]
+}
+const TASK_BRANCH = 'pipeline/parse-duration'
 const READ_GIVEN_FINDINGS = createReadGivenDocumentAnswer('findings.md')
 const FIRST_REVIEWER_ANSWERS: readonly TScriptedAnswer[] = [
   createWriteDocumentAnswer('findings', FIRST_FINDINGS_TEXT),
@@ -54,6 +66,8 @@ type TWorkflowRunOptions = {
   readonly reviewerAnswers?: readonly TScriptedAnswer[]
   readonly taskId?: string
   readonly hasWorkDirectory?: boolean
+  readonly baseRef?: string
+  readonly hasRepository?: boolean
   readonly roundLimit?: number
 }
 
@@ -61,6 +75,9 @@ type TWorkflowRun = {
   readonly result: unknown
   readonly runId: string
   readonly tasksDirectory: string
+  readonly workDirectory: string
+  readonly repositoryDirectory: string
+  readonly worktreesDirectory: string
   readonly developerModel: TScriptedModel
   readonly reviewerModel: TScriptedModel
 }
@@ -71,11 +88,18 @@ async function runWorkflow({
   reviewerAnswers = REVIEWER_ANSWERS_WITH_APPROVAL,
   taskId = TASK_ID,
   hasWorkDirectory = false,
+  baseRef,
+  hasRepository = baseRef !== undefined,
   roundLimit = ROUND_LIMIT
 }: TWorkflowRunOptions = {}): Promise<TWorkflowRun> {
   const temporaryDirectory = await createTemporaryDirectory()
   const tasksDirectory = join(temporaryDirectory, 'tasks')
   const workDirectory = join(temporaryDirectory, 'work')
+  const repositoryDirectory = join(temporaryDirectory, 'repository')
+  const worktreesDirectory = join(temporaryDirectory, 'worktrees')
+  if (hasRepository) {
+    await createGitRepository(repositoryDirectory)
+  }
   await mkdir(workDirectory)
   await writeFile(join(workDirectory, 'notes.txt'), NOTES_TEXT)
   const developer = createScriptedRoundAgent(
@@ -89,16 +113,25 @@ async function runWorkflow({
     reviewer: reviewer.roundAgent,
     documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
     tasksDirectory,
-    roundLimit
+    roundLimit,
+    ...(hasRepository ? { worktreeSettings: { repositoryDirectory, worktreesDirectory } } : {})
   })
   const run = await workflow.createRun()
   const result: unknown = await run.start({
-    inputData: { taskId, task: TASK_TEXT, ...(hasWorkDirectory ? { workDirectory } : {}) }
+    inputData: {
+      taskId,
+      task: TASK_TEXT,
+      ...(hasWorkDirectory ? { workDirectory } : {}),
+      ...(baseRef === undefined ? {} : { baseRef })
+    }
   })
   return {
     result,
     runId: run.runId,
     tasksDirectory,
+    workDirectory,
+    repositoryDirectory,
+    worktreesDirectory,
     developerModel: developer.scriptedModel,
     reviewerModel: reviewer.scriptedModel
   }
@@ -115,15 +148,22 @@ async function isThere(path: string): Promise<boolean> {
 
 const NOTHING_STARTED = { developerCallCount: 0, hasTasksDirectory: false }
 
-async function startWithRefusedInput(inputData: TRoundTask): Promise<typeof NOTHING_STARTED> {
-  const tasksDirectory = join(await createTemporaryDirectory(), 'tasks')
+async function startWithRefusedInput(inputData: TTaskRoundsInput): Promise<typeof NOTHING_STARTED> {
+  const temporaryDirectory = await createTemporaryDirectory()
+  const tasksDirectory = join(temporaryDirectory, 'tasks')
+  const repositoryDirectory = join(temporaryDirectory, 'repository')
+  await createGitRepository(repositoryDirectory)
   const developer = createScriptedRoundAgent('developer', DEVELOPER_ANSWERS_WITH_REPORT)
   const workflow = createDevelopAndReviewWorkflow({
     developer: developer.roundAgent,
     reviewer: createScriptedRoundAgent('reviewer', REVIEWER_ANSWERS_WITH_APPROVAL).roundAgent,
     documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
     tasksDirectory,
-    roundLimit: ROUND_LIMIT
+    roundLimit: ROUND_LIMIT,
+    worktreeSettings: {
+      repositoryDirectory,
+      worktreesDirectory: join(temporaryDirectory, 'worktrees')
+    }
   })
   const run = await workflow.createRun()
   await run.start({ inputData }).catch(() => undefined)
@@ -214,6 +254,30 @@ describe('createDevelopAndReviewWorkflow', () => {
     expect(JSON.stringify(reviewerModel.prompts[1])).toContain(NOTES_TEXT)
   })
 
+  it('names the work folder of the task in its result when its input names none', async () => {
+    const { result, tasksDirectory } = await runWorkflow()
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: { workDirectory: join(tasksDirectory, TASK_ID, 'work') }
+    })
+  })
+
+  it('names the work folder of its input in its result', async () => {
+    const { result, workDirectory } = await runWorkflow({ hasWorkDirectory: true })
+
+    expect(result).toMatchObject({ status: 'success', result: { workDirectory } })
+  })
+
+  it('names no branch in its result for a task without a base ref', async () => {
+    const { result } = await runWorkflow({ hasRepository: true })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: expect.not.objectContaining({ branch: expect.anything() })
+    })
+  })
+
   it('records its id and the id of its run in the journal of the task', async () => {
     const { runId, tasksDirectory } = await runWorkflow()
 
@@ -246,6 +310,90 @@ describe('createDevelopAndReviewWorkflow', () => {
     expect(
       await startWithRefusedInput({ taskId: TASK_ID, task: TASK_TEXT, workDirectory: '' })
     ).toEqual(NOTHING_STARTED)
+  })
+})
+
+describe('createDevelopAndReviewWorkflow with a base ref', () => {
+  it('runs the developer in a worktree of the base ref', async () => {
+    const { developerModel } = await runWorkflow({
+      developerAnswers: [READ_NOTES, SAY_DONE],
+      baseRef: GIT_REPOSITORY_BRANCH
+    })
+
+    expect(JSON.stringify(developerModel.prompts[1])).toContain(GIT_REPOSITORY_NOTES_TEXT)
+  })
+
+  it('runs the reviewer in the worktree of the task', async () => {
+    const { reviewerModel } = await runWorkflow({
+      reviewerAnswers: [READ_NOTES, SAY_DONE],
+      baseRef: GIT_REPOSITORY_BRANCH
+    })
+
+    expect(JSON.stringify(reviewerModel.prompts[1])).toContain(GIT_REPOSITORY_NOTES_TEXT)
+  })
+
+  it('keeps the files of the developer in the worktree and out of the checkout of the repository', async () => {
+    const { repositoryDirectory, worktreesDirectory } = await runWorkflow({
+      developerAnswers: [WRITE_DRAFT, ...DEVELOPER_ANSWERS_WITH_REPORT],
+      baseRef: GIT_REPOSITORY_BRANCH
+    })
+
+    expect({
+      isInWorktree: await isThere(join(worktreesDirectory, TASK_ID, 'draft.txt')),
+      isInRepository: await isThere(join(repositoryDirectory, 'draft.txt'))
+    }).toEqual({ isInWorktree: true, isInRepository: false })
+  })
+
+  it('names the worktree of the task and its branch in its result', async () => {
+    const { result, worktreesDirectory } = await runWorkflow({ baseRef: GIT_REPOSITORY_BRANCH })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'approved',
+        workDirectory: join(worktreesDirectory, TASK_ID),
+        branch: TASK_BRANCH
+      }
+    })
+  })
+
+  it('fails for a base ref that the repository does not have', async () => {
+    const { result } = await runWorkflow({ baseRef: 'no-such-ref' })
+
+    expect(result).toMatchObject({ status: 'failed', error: { code: 'BASE_REF_NOT_FOUND' } })
+  })
+
+  it('starts no agent for a base ref that the repository does not have', async () => {
+    const { developerModel } = await runWorkflow({ baseRef: 'no-such-ref' })
+
+    expect(developerModel.prompts).toHaveLength(0)
+  })
+
+  it('fails for a base ref together with a work folder', async () => {
+    const { result } = await runWorkflow({
+      baseRef: GIT_REPOSITORY_BRANCH,
+      hasWorkDirectory: true
+    })
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      error: { code: 'ROUND_WORK_FOLDER_CONFLICT' }
+    })
+  })
+
+  it('fails for a base ref when it was given no repository', async () => {
+    const { result } = await runWorkflow({
+      baseRef: GIT_REPOSITORY_BRANCH,
+      hasRepository: false
+    })
+
+    expect(result).toMatchObject({ status: 'failed', error: { code: 'ROUND_REPOSITORY_MISSING' } })
+  })
+
+  it('starts nothing for a base ref without a name', async () => {
+    expect(await startWithRefusedInput({ taskId: TASK_ID, task: TASK_TEXT, baseRef: '' })).toEqual(
+      NOTHING_STARTED
+    )
   })
 })
 

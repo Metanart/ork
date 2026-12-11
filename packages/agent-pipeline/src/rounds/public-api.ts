@@ -7,6 +7,7 @@ export {
   roundSchema,
   roundSessionSchema,
   roundTaskSchema,
+  taskRoundsInputSchema,
   taskRoundsResultSchema,
   taskRoundsSchema
 } from './round.schemas.js'
@@ -29,7 +30,9 @@ export type {
   TSelectRoundAgentsOptions,
   TShouldRepeatRoundOptions,
   TTaskRounds,
-  TTaskRoundsResult
+  TTaskRoundsInput,
+  TTaskRoundsResult,
+  TWorktreeSettings
 } from './round.types.js'
 export { RoundError } from './round-error.js'
 export { ROUND_ROLES } from './round-roles.js'

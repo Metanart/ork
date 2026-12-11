@@ -4,9 +4,9 @@ import {
   concludeTaskRounds,
   openTaskRounds,
   reviewDeveloperSession,
-  roundTaskSchema,
   runDeveloperSession,
   shouldRepeatRound,
+  taskRoundsInputSchema,
   taskRoundsResultSchema,
   taskRoundsSchema
 } from '@/rounds'
@@ -24,7 +24,8 @@ export function createDevelopAndReviewWorkflow({
   reviewer,
   documentKindPresetByKind,
   tasksDirectory,
-  roundLimit
+  roundLimit,
+  worktreeSettings
 }: TCreateDevelopAndReviewWorkflowOptions): TDevelopAndReviewWorkflow {
   const roundSettings = {
     workflowId: DEVELOP_AND_REVIEW_WORKFLOW_ID,
@@ -33,9 +34,9 @@ export function createDevelopAndReviewWorkflow({
   }
   const openTaskStep = createStep({
     id: 'open-task',
-    inputSchema: roundTaskSchema,
+    inputSchema: taskRoundsInputSchema,
     outputSchema: taskRoundsSchema,
-    execute: ({ inputData }) => openTaskRounds({ ...inputData, tasksDirectory })
+    execute: ({ inputData }) => openTaskRounds({ ...inputData, tasksDirectory, worktreeSettings })
   })
   const developStep = createStep({
     id: 'develop',
@@ -87,7 +88,7 @@ export function createDevelopAndReviewWorkflow({
   })
   return createWorkflow({
     id: DEVELOP_AND_REVIEW_WORKFLOW_ID,
-    inputSchema: roundTaskSchema,
+    inputSchema: taskRoundsInputSchema,
     outputSchema: taskRoundsResultSchema
   })
     .then(openTaskStep)

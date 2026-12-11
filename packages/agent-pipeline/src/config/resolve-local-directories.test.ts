@@ -9,6 +9,7 @@ const PROJECTS_DIRECTORY = resolve('projects')
 const REPOSITORY_ROOT = join(PROJECTS_DIRECTORY, 'ork')
 const PACKAGE_ROOT = join(REPOSITORY_ROOT, 'packages', 'agent-pipeline')
 const DEFAULT_WORKSPACE = join(PROJECTS_DIRECTORY, 'ork-pipeline', 'workspace')
+const DEFAULT_WORKTREES = join(PROJECTS_DIRECTORY, 'ork-pipeline', 'worktrees')
 
 interface IResolveOptions {
   readonly startDirectory?: string
@@ -33,10 +34,12 @@ function resolveDirectories({
 }
 
 describe('resolveLocalDirectories', () => {
-  it('keeps the data in the package and the workspace next to the repository', () => {
+  it('keeps the data in the package and the workspace and the worktrees next to the repository', () => {
     expect(resolveDirectories()).toEqual({
       dataDirectory: join(PACKAGE_ROOT, '.data'),
       workspaceDirectory: DEFAULT_WORKSPACE,
+      worktreesDirectory: DEFAULT_WORKTREES,
+      repositoryDirectory: REPOSITORY_ROOT,
       rulesDirectory: join(REPOSITORY_ROOT, '.claude', 'rules')
     })
   })
@@ -70,6 +73,27 @@ describe('resolveLocalDirectories', () => {
     expect(directories.workspaceDirectory).toBe(DEFAULT_WORKSPACE)
   })
 
+  it('names the main repository and puts the worktrees next to it for a git worktree that holds the package', () => {
+    const worktreeRoot = join(REPOSITORY_ROOT, '.claude', 'worktrees', 'issue-107')
+    const worktreePackageRoot = join(worktreeRoot, 'packages', 'agent-pipeline')
+
+    const directories = resolveDirectories({
+      startDirectory: worktreePackageRoot,
+      packageNamesByDirectory: { [worktreePackageRoot]: PACKAGE_NAME },
+      gitEntriesByDirectory: {
+        [worktreeRoot]: {
+          kind: 'file',
+          gitDirectory: join(REPOSITORY_ROOT, '.git', 'worktrees', 'issue-107')
+        }
+      }
+    })
+
+    expect(directories).toMatchObject({
+      repositoryDirectory: REPOSITORY_ROOT,
+      worktreesDirectory: DEFAULT_WORKTREES
+    })
+  })
+
   it('reads the project rules from the git worktree that holds the package', () => {
     const worktreeRoot = join(REPOSITORY_ROOT, '.claude', 'worktrees', 'issue-107')
     const worktreePackageRoot = join(worktreeRoot, 'packages', 'agent-pipeline')
@@ -96,6 +120,22 @@ describe('resolveLocalDirectories', () => {
     expect(directories.workspaceDirectory).toBe(join(homeDirectory, 'workspace'))
   })
 
+  it('puts the worktrees into the home directory of the override', () => {
+    const homeDirectory = join(PROJECTS_DIRECTORY, 'pipeline-home')
+
+    const directories = resolveDirectories({ homeDirectoryOverride: homeDirectory })
+
+    expect(directories.worktreesDirectory).toBe(join(homeDirectory, 'worktrees'))
+  })
+
+  it('names the repository that holds the package although the home directory is overridden', () => {
+    const directories = resolveDirectories({
+      homeDirectoryOverride: join(PROJECTS_DIRECTORY, 'pipeline-home')
+    })
+
+    expect(directories.repositoryDirectory).toBe(REPOSITORY_ROOT)
+  })
+
   it('takes the override outside of any repository', () => {
     const homeDirectory = join(PROJECTS_DIRECTORY, 'pipeline-home')
 
@@ -105,6 +145,15 @@ describe('resolveLocalDirectories', () => {
     })
 
     expect(directories.workspaceDirectory).toBe(join(homeDirectory, 'workspace'))
+  })
+
+  it('names no repository outside of any repository', () => {
+    const directories = resolveDirectories({
+      gitEntriesByDirectory: {},
+      homeDirectoryOverride: join(PROJECTS_DIRECTORY, 'pipeline-home')
+    })
+
+    expect(directories).not.toHaveProperty('repositoryDirectory')
   })
 
   it('names no folder of project rules outside of any repository', () => {

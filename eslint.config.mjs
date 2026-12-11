@@ -25,9 +25,10 @@ const AGENT_PIPELINE_DOMAIN_IMPORTS = {
   contracts: [],
   github: [],
   config: [],
-  rounds: ['agents', 'tasks'],
+  worktrees: [],
+  rounds: ['agents', 'tasks', 'worktrees'],
   workflows: ['rounds'],
-  'test-fixtures': ['agents', 'rounds']
+  'test-fixtures': ['agents', 'rounds', 'worktrees']
 }
 
 function createPublicApiSelector(domains) {

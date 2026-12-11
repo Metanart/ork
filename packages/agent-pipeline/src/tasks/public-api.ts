@@ -2,6 +2,7 @@ export { openTaskFolder } from './task-folder.js'
 export type {
   TFinishTaskSessionOptions,
   TOpenTaskFolderOptions,
+  TRecordTaskWorktreeOptions,
   TSessionContractFile,
   TSessionFinishedRecord,
   TSessionLabels,
@@ -12,8 +13,10 @@ export type {
   TTaskFolderErrorCode,
   TTaskFolderErrorDetails,
   TTaskJournalRecord,
-  TTaskSession
+  TTaskSession,
+  TWorktreeOpenedRecord
 } from './task-folder.types.js'
 export { TaskFolderError } from './task-folder-error.js'
 export { readTaskJournal } from './task-journal.js'
 export { finishTaskSession, startTaskSession } from './task-session.js'
+export { recordTaskWorktree } from './task-worktree.js'

@@ -10,6 +10,7 @@ import type {
 
 const HOME_DIRECTORY_VARIABLE = 'AGENT_PIPELINE_HOME'
 const WORKSPACE_DIRECTORY_NAME = 'workspace'
+const WORKTREES_DIRECTORY_NAME = 'worktrees'
 const RULES_DIRECTORY_PATH = ['.claude', 'rules'] as const
 
 function findDirectoryUp(
@@ -117,6 +118,8 @@ export function resolveLocalDirectories({
   return {
     dataDirectory: join(packageRoot, '.data'),
     workspaceDirectory: join(homeDirectory, WORKSPACE_DIRECTORY_NAME),
+    worktreesDirectory: join(homeDirectory, WORKTREES_DIRECTORY_NAME),
+    ...(repositoryRoot === undefined ? {} : { repositoryDirectory: repositoryRoot }),
     ...(checkoutRoot === undefined
       ? {}
       : { rulesDirectory: join(checkoutRoot, ...RULES_DIRECTORY_PATH) })

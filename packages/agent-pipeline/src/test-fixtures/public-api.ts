@@ -1,5 +1,12 @@
 export { writeFilledDocumentText } from './document-texts.js'
 export {
+  commitGitFile,
+  createGitRepository,
+  GIT_REPOSITORY_BRANCH,
+  GIT_REPOSITORY_COMMIT_SUBJECT,
+  GIT_REPOSITORY_NOTES_TEXT
+} from './git-repository.js'
+export {
   createScriptedModel,
   type TScriptedAnswer,
   type TScriptedModel,
