@@ -1,0 +1,48 @@
+import { resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+import { pipelineRunResultSchema } from './pipeline-run.schemas.js'
+
+const PIPELINE_RUN_RESULT = {
+  outcome: 'not-finished',
+  workDirectory: resolve('work'),
+  taskDirectory: resolve('tasks', 'parse-duration'),
+  cycles: [{ name: 'develop', rounds: [] }]
+} as const
+
+describe('pipelineRunResultSchema', () => {
+  it.each([
+    { endName: 'a finish', end: { type: 'finish' } },
+    {
+      endName: 'a stop by a limit of a cycle',
+      end: { type: 'stop', scope: 'cycle', cycleName: 'develop', limit: 'round-count' }
+    },
+    {
+      endName: 'a stop by a limit of an agent session',
+      end: {
+        type: 'stop',
+        scope: 'agent-session',
+        cycleName: 'develop',
+        stepKind: 'work',
+        limit: 'agent-step-count'
+      }
+    },
+    {
+      endName: 'an incomplete end of an agent session',
+      end: {
+        type: 'incomplete-end',
+        scope: 'agent-session',
+        cycleName: 'develop',
+        stepKind: 'review'
+      }
+    },
+    {
+      endName: 'an incomplete end of the pipeline',
+      end: { type: 'incomplete-end', scope: 'pipeline' }
+    }
+  ])('keeps $endName as the end of a result', ({ end }) => {
+    const result = pipelineRunResultSchema.parse({ ...PIPELINE_RUN_RESULT, end })
+
+    expect(result).toEqual({ ...PIPELINE_RUN_RESULT, end })
+  })
+})

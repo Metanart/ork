@@ -268,6 +268,12 @@ describe('createPipelineWorkflow', () => {
     })
   })
 
+  it('ends with a finish when the review step approves the work', async () => {
+    const { result } = await runWorkflow()
+
+    expect(result).toMatchObject({ status: 'success', result: { end: { type: 'finish' } } })
+  })
+
   it('ends not finished with the work session alone when it finished no result', async () => {
     const { result } = await runWorkflow({ answersByAgentPresetName: { developer: [SAY_DONE] } })
 
@@ -665,6 +671,26 @@ describe('createPipelineWorkflow with several rounds', () => {
     })
   })
 
+  it('names the round count of its cycle as the stop that ended it', async () => {
+    const { result } = await runWorkflow({
+      pipelinePresetDefinition: limitCycleRounds(DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION, 2),
+      answersByAgentPresetName: {
+        developer: [...DEVELOPER_ANSWERS_WITH_REPORT, ...DEVELOPER_ANSWERS_WITH_REPORT],
+        reviewer: [
+          ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+          ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED
+        ]
+      }
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        end: { type: 'stop', scope: 'cycle', cycleName: 'develop', limit: 'round-count' }
+      }
+    })
+  })
+
   it('starts no round beyond the round limit of its cycle', async () => {
     const { scriptedAgents } = await runWorkflow({
       pipelinePresetDefinition: limitCycleRounds(DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION, 2),
@@ -886,6 +912,20 @@ describe('createPipelineWorkflow with several cycles', () => {
       result: {
         outcome: 'changes-required',
         cycles: [{ name: 'design', rounds: [{ outcome: 'changes-required' }] }]
+      }
+    })
+  })
+
+  it('names the cycle that was not approved in the stop that ended it', async () => {
+    const { result } = await runWorkflow({
+      pipelinePresetDefinition: limitCycleRounds(DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION, 1),
+      answersByAgentPresetName: { reviewer: REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED }
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        end: { type: 'stop', scope: 'cycle', cycleName: 'design', limit: 'round-count' }
       }
     })
   })

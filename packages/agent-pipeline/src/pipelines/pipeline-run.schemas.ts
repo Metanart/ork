@@ -6,6 +6,7 @@ import type { TPipelineStepKind } from '@metanart/agent-pipeline-builder'
 import { AGENT_SESSION_END_REASONS, AGENT_VERDICTS } from '@/agents'
 
 import { NOT_FINISHED_ROUND_OUTCOME } from './pipeline-round-outcomes.js'
+import { AGENT_SESSION_LIMIT_BY_END_REASON, CYCLE_STOP_LIMITS } from './pipeline-run-ends.js'
 
 const PIPELINE_STEP_KINDS = {
   work: 'work',
@@ -13,6 +14,10 @@ const PIPELINE_STEP_KINDS = {
 } as const satisfies { readonly [GStepKind in TPipelineStepKind]: GStepKind }
 
 const countSchema = z.number().int().nonnegative()
+
+const cycleNameSchema = z.string().min(1)
+
+const pipelineStepKindSchema = z.enum(PIPELINE_STEP_KINDS)
 
 const workDirectorySchema = z
   .string()
@@ -24,7 +29,7 @@ export const finishedDocumentSchema = z.object({
 })
 
 export const pipelineSessionSchema = z.object({
-  stepKind: z.enum(PIPELINE_STEP_KINDS),
+  stepKind: pipelineStepKindSchema,
   agentPresetName: z.string().min(1),
   sessionPath: z.string().min(1),
   endReason: z.enum(AGENT_SESSION_END_REASONS),
@@ -48,7 +53,7 @@ export const pipelineRoundSchema = z.object({
 })
 
 export const pipelineCycleRunSchema = z.object({
-  name: z.string().min(1),
+  name: cycleNameSchema,
   rounds: z.array(pipelineRoundSchema)
 })
 
@@ -66,6 +71,34 @@ export const pipelineRunInputSchema = pipelineRunSchema.pick({ taskId: true, tas
   baseRef: z.string().min(1).optional()
 })
 
+export const pipelineRunEndSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('finish') }),
+  z.discriminatedUnion('scope', [
+    z.object({
+      type: z.literal('stop'),
+      scope: z.literal('cycle'),
+      cycleName: cycleNameSchema,
+      limit: z.enum(CYCLE_STOP_LIMITS)
+    }),
+    z.object({
+      type: z.literal('stop'),
+      scope: z.literal('agent-session'),
+      cycleName: cycleNameSchema,
+      stepKind: pipelineStepKindSchema,
+      limit: z.enum(Object.values(AGENT_SESSION_LIMIT_BY_END_REASON))
+    })
+  ]),
+  z.discriminatedUnion('scope', [
+    z.object({ type: z.literal('incomplete-end'), scope: z.literal('pipeline') }),
+    z.object({
+      type: z.literal('incomplete-end'),
+      scope: z.literal('agent-session'),
+      cycleName: cycleNameSchema,
+      stepKind: pipelineStepKindSchema
+    })
+  ])
+])
+
 export const pipelineRunResultSchema = pipelineRunSchema
   .pick({ workDirectory: true, branch: true, taskDirectory: true, cycles: true })
-  .extend({ outcome: pipelineRoundOutcomeSchema })
+  .extend({ outcome: pipelineRoundOutcomeSchema, end: pipelineRunEndSchema })
