@@ -620,6 +620,113 @@ describe('createEventBus', () => {
     })
   })
 
+  describe('running handlers', () => {
+    it('waits until the running handlers of a module have finished', async () => {
+      const { eventBus, stateHolder } = createTestEventBus()
+      const handlerReleased = createDeferred()
+      const calls: string[] = []
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, async () => {
+        await handlerReleased.promise
+        calls.push('handler finished')
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+      const publishing = eventBus
+        .createModuleEventBus(billing)
+        .publish(invoicePaidKey, { invoiceId: 'inv-1' })
+
+      const waiting = eventBus.waitForModuleHandlers('notifications').then(() => {
+        calls.push('waiting finished')
+      })
+      handlerReleased.resolve()
+      await waiting
+      await publishing
+
+      expect(calls).toEqual(['handler finished', 'waiting finished'])
+    })
+
+    it('waits for a running handler of a module after the subscriptions of the module are removed', async () => {
+      const { eventBus, stateHolder } = createTestEventBus()
+      const handlerReleased = createDeferred()
+      const calls: string[] = []
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, async () => {
+        await handlerReleased.promise
+        calls.push('handler finished')
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+      const publishing = eventBus
+        .createModuleEventBus(billing)
+        .publish(invoicePaidKey, { invoiceId: 'inv-1' })
+
+      eventBus.unsubscribeModuleHandlers('notifications')
+      const waiting = eventBus.waitForModuleHandlers('notifications').then(() => {
+        calls.push('waiting finished')
+      })
+      handlerReleased.resolve()
+      await waiting
+      await publishing
+
+      expect(calls).toEqual(['handler finished', 'waiting finished'])
+    })
+
+    it('does not wait for the running handlers of other modules', async () => {
+      const { eventBus, stateHolder } = createTestEventBus()
+      const auditReleased = createDeferred()
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {})
+      eventBus.createModuleEventBus(audit).subscribe(invoicePaidKey, async () => {
+        await auditReleased.promise
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+      const publishing = eventBus
+        .createModuleEventBus(billing)
+        .publish(invoicePaidKey, { invoiceId: 'inv-1' })
+      let isWaitingFinished = false
+
+      const waiting = eventBus.waitForModuleHandlers('notifications').then(() => {
+        isWaitingFinished = true
+      })
+      await flushMicrotasks()
+      const isFinishedWhileAuditRuns = isWaitingFinished
+      auditReleased.resolve()
+      await waiting
+      await publishing
+
+      expect(isFinishedWhileAuditRuns).toBe(true)
+    })
+
+    it('finishes waiting at once when a module has no running handlers', async () => {
+      const { eventBus } = createTestEventBus()
+      let isWaitingFinished = false
+
+      const waiting = eventBus.waitForModuleHandlers('notifications').then(() => {
+        isWaitingFinished = true
+      })
+      await flushMicrotasks()
+      const isFinishedAtOnce = isWaitingFinished
+      await waiting
+
+      expect(isFinishedAtOnce).toBe(true)
+    })
+
+    it('finishes waiting when a running handler of the module fails', async () => {
+      const { eventBus, stateHolder } = createTestEventBus()
+      const handlerReleased = createDeferred()
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, async () => {
+        await handlerReleased.promise
+        throw new Error('notifications handler failed')
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+      const publishing = eventBus
+        .createModuleEventBus(billing)
+        .publish(invoicePaidKey, { invoiceId: 'inv-1' })
+
+      const waiting = eventBus.waitForModuleHandlers('notifications')
+      handlerReleased.resolve()
+
+      await expect(waiting).resolves.toBeUndefined()
+      await publishing
+    })
+  })
+
   describe('kernel events', () => {
     it('delivers a kernel event published by the host to a module without dependencies', async () => {
       const { eventBus, stateHolder } = createTestEventBus()

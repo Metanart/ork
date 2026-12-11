@@ -30,6 +30,7 @@ export interface IEventBus {
     payload: NoInfer<GPayload>
   ) => Promise<void>
   readonly unsubscribeModuleHandlers: (moduleId: string) => void
+  readonly waitForModuleHandlers: (moduleId: string) => Promise<void>
 }
 
 export interface IEventBusOptions {
@@ -45,6 +46,7 @@ interface ISubscription<GPayload> {
 export function createEventBus(options: IEventBusOptions): IEventBus {
   const { stateHolder, logger } = options
   const subscriptionsByKeyId = new Map<string, readonly ISubscription<never>[]>()
+  const runningHandlersByModuleId = new Map<string, Set<Promise<void>>>()
 
   function listSubscriptions(keyId: string): readonly ISubscription<never>[] {
     return subscriptionsByKeyId.get(keyId) ?? []
@@ -60,23 +62,46 @@ export function createEventBus(options: IEventBusOptions): IEventBus {
     )
   }
 
+  async function callHandler<GPayload>(
+    key: IEventKey<GPayload>,
+    payload: GPayload,
+    { moduleId, handler }: ISubscription<GPayload>
+  ): Promise<void> {
+    try {
+      await handler(payload)
+    } catch (cause) {
+      createModuleLogger(logger, moduleId).error('An event handler failed', {
+        keyId: key.id,
+        cause
+      })
+    }
+  }
+
+  function runHandler<GPayload>(
+    key: IEventKey<GPayload>,
+    payload: GPayload,
+    subscription: ISubscription<GPayload>
+  ): Promise<void> {
+    const running = callHandler(key, payload, subscription)
+    const runningHandlers =
+      runningHandlersByModuleId.get(subscription.moduleId) ?? new Set<Promise<void>>()
+    runningHandlersByModuleId.set(subscription.moduleId, runningHandlers)
+    runningHandlers.add(running)
+    return running.finally(() => {
+      runningHandlers.delete(running)
+    })
+  }
+
   async function deliverEvent<GPayload>(
     key: IEventKey<GPayload>,
     payload: GPayload
   ): Promise<void> {
     const subscriptions = listSubscriptions(key.id) as readonly ISubscription<GPayload>[]
-    await Promise.all(
-      subscriptions.map(async ({ moduleId, handler }) => {
-        try {
-          await handler(payload)
-        } catch (cause) {
-          createModuleLogger(logger, moduleId).error('An event handler failed', {
-            keyId: key.id,
-            cause
-          })
-        }
-      })
-    )
+    await Promise.all(subscriptions.map((subscription) => runHandler(key, payload, subscription)))
+  }
+
+  async function waitForModuleHandlers(moduleId: string): Promise<void> {
+    await Promise.allSettled([...(runningHandlersByModuleId.get(moduleId) ?? [])])
   }
 
   function subscribe<GPayload>(
@@ -130,6 +155,7 @@ export function createEventBus(options: IEventBusOptions): IEventBus {
       for (const keyId of subscriptionsByKeyId.keys()) {
         removeSubscriptions(keyId, (subscription) => subscription.moduleId === moduleId)
       }
-    }
+    },
+    waitForModuleHandlers
   })
 }

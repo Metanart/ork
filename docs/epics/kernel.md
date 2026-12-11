@@ -91,11 +91,11 @@ This is a summary of the rules that the stories below verify. If a story and the
 
 ### Errors and events
 
-- **A `register` or `start` failure of module N** — no further `register` or `start` is called; the kernel moves to "stopping", so the `stop` hooks of the rollback run under the same rules as when the kernel stops; first the subscriptions of every module that was not started, module N included, are removed, then every module whose `register` was called is stopped in reverse order, module N and the modules that were not started included, and the kernel goes to "failed". A started module keeps its subscriptions until its own `stop` has finished.
+- **A `register` or `start` failure of module N** — no further `register` or `start` is called; the kernel moves to "stopping", so the `stop` hooks of the rollback run under the same rules as when the kernel stops; first the subscriptions of every module that was not started, module N included, are removed, then every module whose `register` was called is stopped in reverse order, module N and the modules that were not started included, and the kernel goes to "failed". A started module keeps its subscriptions until its own turn to stop comes.
 - **Errors in `stop`** — the remaining modules are still stopped, the errors are collected into one aggregate error.
 - **Publishing an event** completes when all handlers have finished.
 - **An event handler error** goes to the logger and affects neither the publisher nor other subscribers.
-- **When a module stops**, all its subscriptions are removed automatically.
+- **When a module stops**, all its subscriptions are removed automatically, and the kernel waits for its handlers that are still running, before it calls its `stop` hook. Reason: a `stop` hook releases what its module holds, so no handler of the module may run while it does or after the kernel has stopped. A module does not receive the events published while its own `stop` hook runs.
 
 ### Error codes
 
@@ -345,7 +345,8 @@ The scoped access of a module takes the acting module as id and `dependsOn`, lik
 - **States:** publishing before the starting state → `INVALID_STATE`.
 - **Unsubscribing:**
   - the unsubscribe function removes the handler;
-  - removing all subscriptions of a module at once works.
+  - removing all subscriptions of a module at once works;
+  - waiting for the running handlers of a module finishes when they have finished, a failed one included, and does not wait for the handlers of other modules.
 - **Kernel events** (`kernel.*`) are published by the host, any module may subscribe to them.
 - **Type test:** the event payload type is inferred from the key.
 
@@ -379,7 +380,8 @@ The kernel is created from a static list of module definitions; K10 replaces it 
   - asynchronous hooks run strictly one after another.
 - **Stopping:**
   - `stop` is called in reverse order; the state is "stopped";
-  - module subscriptions are removed: an event published after a module has stopped does not reach its handler.
+  - module subscriptions are removed before its `stop`: an event published while a module is stopping or after it has stopped does not reach its handler;
+  - the `stop` of a module is called only after its running handlers have finished, also in the rollback of a failed start.
 - **Resolution errors** (K4) during start move the kernel to "failed".
 - **Hook failures:**
   - a `register` failure of module X → no further `register` and no `start` is called, `stop` of X and of every module registered before it is called in reverse order, the state is "failed", `LIFECYCLE_FAILED` with id X and the original cause;

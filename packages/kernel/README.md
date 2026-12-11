@@ -158,7 +158,7 @@ The module order is topological by `dependsOn`: a module comes after all its dep
 - **A `register` or `start` hook of module N fails.** The kernel calls no further `register` or `start` hook and rolls back, in this order:
   1. It moves to stopping, so the `stop` hooks of the rollback run under the same rules as when the kernel stops.
   2. It removes the subscriptions of every module that was not started, module N included.
-  3. It calls `stop` of every module whose `register` it called, in reverse module order: the modules that were not started, module N and the modules that were started.
+  3. It stops every module whose `register` it called, in reverse module order, the way [`stop`](#stop) stops a module: the modules that were not started, module N and the modules that were started.
   4. It moves to failed and rejects `start` with `LIFECYCLE_FAILED` with the id of module N and the original cause.
 
   A failing `stop` hook does not interrupt the rollback. The failures of the rollback are attached to the `LIFECYCLE_FAILED` error as a list of module ids and causes.
@@ -172,7 +172,9 @@ Any value thrown by a hook, or any rejection of an asynchronous hook, is the cau
 
 ### Stop
 
-`stop` is allowed in the running state only. It moves to stopping, calls `stop` of every module in reverse module order, one after another, and moves to stopped.
+`stop` is allowed in the running state only. It moves to stopping, stops every module in reverse module order, one after another, and moves to stopped.
+
+To stop a module, the kernel removes its subscriptions, waits until its event handlers that are still running have finished, and then calls its `stop` hook. So a `stop` hook runs when no handler of its module is running and no new one can start, and when `stop` completes, no handler of any module is running. A handler that never finishes blocks `stop`, because the kernel has no timeouts.
 
 An error in a `stop` hook does not prevent stopping the remaining modules. After the last one, `stop` rejects with `STOP_FAILED`, which lists the modules that failed with their causes. The kernel is in the stopped state also then.
 
@@ -201,7 +203,7 @@ An error in a `stop` hook does not prevent stopping the remaining modules. After
 - `publish` returns a promise. It completes when every handler has finished, asynchronous ones included. Publishing with no subscribers completes at once.
 - The kernel calls the handlers in the order of subscription. It does not wait for a handler to finish before it calls the next one, so asynchronous handlers run side by side. The handlers are those subscribed when the event is published.
 - An error of a handler, thrown or as a rejected promise, goes to the logger as an `error` record. It affects neither the publisher nor the other handlers, and the publishing completes successfully. The record carries the key id as `keyId`, the `cause` and the id of the subscriber as `moduleId`.
-- When a module stops, the kernel removes all its subscriptions, whether its `stop` hook succeeded or not. The subscriptions of a started module stay until its own `stop` has finished. After a failed start the kernel removes the subscriptions of modules that were not started before the rollback calls any `stop` hook.
+- When a module stops, the kernel removes all its subscriptions and waits for its handlers that are still running before it calls its `stop` hook. So a module does not receive the events published while its own `stop` hook runs, its own events included. After a failed start the kernel removes the subscriptions of modules that were not started before the rollback calls any `stop` hook.
 - Kernel events, under `kernel.` keys, are published by the host. Any module may subscribe to them.
 
 ## Logger
@@ -314,7 +316,7 @@ An element of `failures` is a failure: the `moduleId` and the `cause`.
 - **Not provided yet:**
   - optional dependencies (`optionalDependsOn`);
   - service factories: a service is provided as a ready object;
-  - hook timeouts, checks of the versions of modules against each other, loading of modules at run time and hot reload.
+  - timeouts of hooks and of event handlers, checks of the versions of modules against each other, loading of modules at run time and hot reload.
 
 ## Public API
 

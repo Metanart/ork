@@ -142,12 +142,13 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
   ): Promise<IStopFailure[]> {
     const failures: IStopFailure[] = []
     for (const [definition, context] of [...contextsToStopByDefinition].reverse()) {
+      eventBus.unsubscribeModuleHandlers(definition.id)
+      await eventBus.waitForModuleHandlers(definition.id)
       try {
         await definition.stop?.(context)
       } catch (cause) {
         failures.push({ moduleId: definition.id, cause })
       }
-      eventBus.unsubscribeModuleHandlers(definition.id)
     }
     return failures
   }
