@@ -10,8 +10,10 @@ import { repositoryDirectory, workspaceDirectory, worktreesDirectory } from '@/c
 import { selectDesignRoundAgents, selectRoundAgents } from '@/rounds'
 import {
   createDesignAndReviewWorkflow,
+  createDesignThenDevelopWorkflow,
   createDevelopAndReviewWorkflow,
   DESIGN_AND_REVIEW_WORKFLOW_ID,
+  DESIGN_THEN_DEVELOP_WORKFLOW_ID,
   DEVELOP_AND_REVIEW_WORKFLOW_ID
 } from '@/workflows'
 
@@ -41,6 +43,11 @@ export const mastra = new Mastra({
     }),
     [DESIGN_AND_REVIEW_WORKFLOW_ID]: createDesignAndReviewWorkflow({
       ...selectDesignRoundAgents({ agentByName, agentPresetByName }),
+      ...roundWorkflowSettings
+    }),
+    [DESIGN_THEN_DEVELOP_WORKFLOW_ID]: createDesignThenDevelopWorkflow({
+      ...selectDesignRoundAgents({ agentByName, agentPresetByName }),
+      ...selectRoundAgents({ agentByName, agentPresetByName }),
       ...roundWorkflowSettings
     })
   }

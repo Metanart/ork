@@ -30,6 +30,7 @@ const TASK_ID = 'parse-duration'
 const TASK_TEXT = 'Add the function parseDuration to the work folder.'
 const NOTES_TEXT = 'The notes of the work folder.'
 const FILLED_SECTION_TEXT = 'The text of this section.'
+const DESIGN_TEXT = 'The approved design of parseDuration.'
 const RUN = { runId: 'run-of-the-test', workflowId: 'workflow-of-the-test' }
 const READ_GIVEN_TASK: TScriptedAnswer = {
   toolCalls: [
@@ -51,6 +52,7 @@ type TRoundRunOptions = {
   readonly developerAnswers?: readonly TScriptedAnswer[]
   readonly developerStepLimit?: number
   readonly reviewerAnswers: readonly TScriptedAnswer[]
+  readonly hasDesign?: boolean
 }
 
 type TRoundRun = {
@@ -60,10 +62,17 @@ type TRoundRun = {
   readonly journal: readonly TTaskJournalRecord[]
 }
 
+async function writeDesign(directory: string): Promise<string> {
+  const designPath = join(directory, 'design.md')
+  await writeFile(designPath, DESIGN_TEXT)
+  return designPath
+}
+
 async function runRound({
   developerAnswers = DEVELOPER_ANSWERS_WITH_REPORT,
   developerStepLimit,
-  reviewerAnswers
+  reviewerAnswers,
+  hasDesign = false
 }: TRoundRunOptions): Promise<TRoundRun> {
   const temporaryDirectory = await createTemporaryDirectory()
   const workDirectory = join(temporaryDirectory, 'work')
@@ -88,6 +97,7 @@ async function runRound({
   const reviewer = createScriptedRoundAgent('reviewer', reviewerAnswers)
   const round = await reviewDeveloperSession({
     ...roundTask,
+    ...(hasDesign ? { designPath: await writeDesign(temporaryDirectory) } : {}),
     reviewer: reviewer.roundAgent,
     developerSession
   })
@@ -285,6 +295,45 @@ describe('reviewDeveloperSession', () => {
   })
 })
 
+describe('reviewDeveloperSession with an approved design', () => {
+  it('names the design in the message of the reviewer', async () => {
+    const { reviewerModel } = await runRound({ reviewerAnswers: [SAY_DONE], hasDesign: true })
+
+    expect(reviewerModel.prompts[0]).toContainEqual(
+      expect.objectContaining({
+        role: 'user',
+        content: [
+          expect.objectContaining({
+            type: 'text',
+            text:
+              'A developer did the task of the given document "task.md" and wrote the given document "report.md" about the work. ' +
+              'The approved design for the task is in the given document "design.md". ' +
+              'Review the work against the task and the design, write your findings and submit your verdict.'
+          })
+        ]
+      })
+    )
+  })
+
+  it('gives the design to the reviewer', async () => {
+    const { reviewerModel } = await runRound({
+      reviewerAnswers: [createReadGivenDocumentAnswer('design.md'), SAY_DONE],
+      hasDesign: true
+    })
+
+    expect(JSON.stringify(reviewerModel.prompts[1])).toContain(DESIGN_TEXT)
+  })
+
+  it('gives the report of the developer to the reviewer together with the design', async () => {
+    const { reviewerModel } = await runRound({
+      reviewerAnswers: [READ_GIVEN_REPORT, SAY_DONE],
+      hasDesign: true
+    })
+
+    expect(JSON.stringify(reviewerModel.prompts[1])).toContain(FILLED_SECTION_TEXT)
+  })
+})
+
 const FIRST_REPORT_TEXT = 'The report of the first round.'
 const SECOND_REPORT_TEXT = 'The report of the second round.'
 const FIRST_FINDINGS_TEXT = 'The findings of the first round.'
@@ -302,6 +351,7 @@ function createDeveloperAnswers(reportText: string): readonly TScriptedAnswer[] 
 type TLaterReviewOptions = {
   readonly reviewerAnswers: readonly TScriptedAnswer[]
   readonly firstReviewerAnswers?: readonly TScriptedAnswer[]
+  readonly hasDesign?: boolean
 }
 
 type TLaterReview = {
@@ -311,10 +361,12 @@ type TLaterReview = {
 
 async function prepareLaterReview({
   reviewerAnswers,
-  firstReviewerAnswers = FIRST_REVIEWER_ANSWERS
+  firstReviewerAnswers = FIRST_REVIEWER_ANSWERS,
+  hasDesign = false
 }: TLaterReviewOptions): Promise<TLaterReview> {
+  const temporaryDirectory = await createTemporaryDirectory()
   const roundTask = {
-    tasksDirectory: join(await createTemporaryDirectory(), 'tasks'),
+    tasksDirectory: join(temporaryDirectory, 'tasks'),
     taskId: TASK_ID,
     task: TASK_TEXT,
     ...RUN,
@@ -335,11 +387,13 @@ async function prepareLaterReview({
       .roundAgent
   })
   const reviewer = createScriptedRoundAgent('reviewer', reviewerAnswers)
+  const design = hasDesign ? { designPath: await writeDesign(temporaryDirectory) } : {}
   return {
     reviewerModel: reviewer.scriptedModel,
     runLaterReview: () =>
       reviewDeveloperSession({
         ...roundTask,
+        ...design,
         reviewer: reviewer.roundAgent,
         developerSession,
         previousRound
@@ -427,5 +481,43 @@ describe('reviewDeveloperSession after a round that required changes', () => {
     await runLaterReview().catch(() => undefined)
 
     expect(reviewerModel.prompts).toHaveLength(0)
+  })
+})
+
+describe('reviewDeveloperSession with an approved design after a round that required changes', () => {
+  it('names the design and the findings of the previous round in the message of the reviewer', async () => {
+    const { reviewerModel, runLaterReview } = await prepareLaterReview({
+      reviewerAnswers: [SAY_DONE],
+      hasDesign: true
+    })
+
+    await runLaterReview()
+
+    expect(reviewerModel.prompts[0]).toContainEqual(
+      expect.objectContaining({
+        role: 'user',
+        content: [
+          expect.objectContaining({
+            type: 'text',
+            text:
+              'A developer did the task of the given document "task.md" and wrote the given document "report.md" about the work. ' +
+              'The approved design for the task is in the given document "design.md". ' +
+              'The given document "findings.md" has the findings of the previous review: check that each is resolved. ' +
+              'Review the work against the task and the design, write your findings and submit your verdict.'
+          })
+        ]
+      })
+    )
+  })
+
+  it('gives the findings of the previous round to the reviewer together with the design', async () => {
+    const { reviewerModel, runLaterReview } = await prepareLaterReview({
+      reviewerAnswers: [createReadGivenDocumentAnswer('findings.md'), SAY_DONE],
+      hasDesign: true
+    })
+
+    await runLaterReview()
+
+    expect(JSON.stringify(reviewerModel.prompts[1])).toContain(FIRST_FINDINGS_TEXT)
   })
 })

@@ -1,8 +1,11 @@
+export { concludeDesignThenDevelop } from './conclude-design-then-develop.js'
 export { concludeTaskRounds } from './conclude-task-rounds.js'
+export { handOverDesign } from './hand-over-design.js'
 export { openTaskRounds } from './open-task-rounds.js'
 export { reviewArchitectSession } from './review-architect-session.js'
 export { reviewDeveloperSession } from './review-developer-session.js'
 export {
+  designThenDevelopResultSchema,
   finishedDocumentSchema,
   roundOutcomeSchema,
   roundSchema,
@@ -13,7 +16,9 @@ export {
   taskRoundsSchema
 } from './round.schemas.js'
 export type {
+  TConcludeDesignThenDevelopOptions,
   TDesignRoundAgents,
+  TDesignThenDevelopResult,
   TFinishedDocument,
   TOpenTaskRoundsOptions,
   TReviewArchitectSessionOptions,

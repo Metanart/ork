@@ -30,6 +30,7 @@ const TASK_ID = 'parse-duration'
 const TASK_TEXT = 'Add the function parseDuration to the work folder.'
 const NOTES_TEXT = 'The notes of the work folder.'
 const CREATED_TEXT = 'Created by the developer.'
+const DESIGN_TEXT = 'The approved design of parseDuration.'
 const RUN_ID = 'run-of-the-test'
 const WORKFLOW_ID = 'workflow-of-the-test'
 const READ_TASK: TScriptedAnswer = {
@@ -61,11 +62,19 @@ type TRun = {
 type TRunOptions = TScriptedRoundAgentOptions & {
   readonly answers: readonly TScriptedAnswer[]
   readonly hasWorkDirectory?: boolean
+  readonly hasDesign?: boolean
+}
+
+async function writeDesign(directory: string): Promise<string> {
+  const designPath = join(directory, 'design.md')
+  await writeFile(designPath, DESIGN_TEXT)
+  return designPath
 }
 
 async function runSession({
   answers,
   hasWorkDirectory = false,
+  hasDesign = false,
   ...agentOptions
 }: TRunOptions): Promise<TRun> {
   const temporaryDirectory = await createTemporaryDirectory()
@@ -82,7 +91,8 @@ async function runSession({
     runId: RUN_ID,
     workflowId: WORKFLOW_ID,
     developer: roundAgent,
-    documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND
+    documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
+    ...(hasDesign ? { designPath: await writeDesign(temporaryDirectory) } : {})
   })
   const taskFolder = await openTaskFolder({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
   return {
@@ -237,6 +247,42 @@ describe('runDeveloperSession', () => {
   })
 })
 
+describe('runDeveloperSession with an approved design', () => {
+  it('names the task and the design in the message of the developer', async () => {
+    const { scriptedModel } = await runSession({ answers: [SAY_DONE], hasDesign: true })
+
+    expect(scriptedModel.prompts[0]).toContainEqual(
+      expect.objectContaining({
+        role: 'user',
+        content: [
+          expect.objectContaining({
+            type: 'text',
+            text:
+              'Your task is in the given document "task.md". ' +
+              'The approved design for the task is in the given document "design.md". ' +
+              'Read them and do the task according to the design.'
+          })
+        ]
+      })
+    )
+  })
+
+  it('gives the design to the developer', async () => {
+    const { scriptedModel } = await runSession({
+      answers: [createReadGivenDocumentAnswer('design.md'), SAY_DONE],
+      hasDesign: true
+    })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(DESIGN_TEXT)
+  })
+
+  it('gives the task to the developer together with the design', async () => {
+    const { scriptedModel } = await runSession({ answers: [READ_TASK, SAY_DONE], hasDesign: true })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(TASK_TEXT)
+  })
+})
+
 const FIRST_REPORT_TEXT = 'The report of the first round.'
 const FIRST_FINDINGS_TEXT = 'The findings of the first round.'
 const FIRST_DEVELOPER_ANSWERS: readonly TScriptedAnswer[] = [
@@ -255,6 +301,7 @@ type TLaterSessionOptions = {
   readonly answers: readonly TScriptedAnswer[]
   readonly firstDeveloperAnswers?: readonly TScriptedAnswer[]
   readonly firstReviewerAnswers?: readonly TScriptedAnswer[]
+  readonly hasDesign?: boolean
 }
 
 type TLaterSession = {
@@ -266,10 +313,12 @@ type TLaterSession = {
 async function prepareLaterSession({
   answers,
   firstDeveloperAnswers = FIRST_DEVELOPER_ANSWERS,
-  firstReviewerAnswers = FIRST_REVIEWER_ANSWERS
+  firstReviewerAnswers = FIRST_REVIEWER_ANSWERS,
+  hasDesign = false
 }: TLaterSessionOptions): Promise<TLaterSession> {
+  const temporaryDirectory = await createTemporaryDirectory()
   const roundTask = {
-    tasksDirectory: join(await createTemporaryDirectory(), 'tasks'),
+    tasksDirectory: join(temporaryDirectory, 'tasks'),
     taskId: TASK_ID,
     task: TASK_TEXT,
     runId: RUN_ID,
@@ -286,11 +335,12 @@ async function prepareLaterSession({
     developerSession
   })
   const { roundAgent, scriptedModel } = createScriptedRoundAgent('developer', answers)
+  const design = hasDesign ? { designPath: await writeDesign(temporaryDirectory) } : {}
   return {
     scriptedModel,
     readJournal: async () => readTaskJournal(await openTaskFolder(roundTask)),
     runLaterSession: () =>
-      runDeveloperSession({ ...roundTask, developer: roundAgent, previousRound })
+      runDeveloperSession({ ...roundTask, ...design, developer: roundAgent, previousRound })
   }
 }
 
@@ -403,5 +453,55 @@ describe('runDeveloperSession after a round that required changes', () => {
       developerCallCount: scriptedModel.prompts.length,
       journalRecordCount: (await readJournal()).length
     }).toEqual({ developerCallCount: 0, journalRecordCount: 4 })
+  })
+})
+
+describe('runDeveloperSession with an approved design after a round that required changes', () => {
+  it('names the documents of the previous round and the design in the message of the developer', async () => {
+    const { scriptedModel, runLaterSession } = await prepareLaterSession({
+      answers: [SAY_DONE],
+      hasDesign: true
+    })
+
+    await runLaterSession()
+
+    expect(scriptedModel.prompts[0]).toContainEqual(
+      expect.objectContaining({
+        role: 'user',
+        content: [
+          expect.objectContaining({
+            type: 'text',
+            text:
+              'Your task is in the given document "task.md". ' +
+              'A developer worked on it before and wrote the given document "report.md". ' +
+              'A reviewer found problems in that work: they are in the given document "findings.md". ' +
+              'The approved design for the task is in the given document "design.md". ' +
+              'Fix the problems according to the design and write your report.'
+          })
+        ]
+      })
+    )
+  })
+
+  it('gives the design to the developer again', async () => {
+    const { scriptedModel, runLaterSession } = await prepareLaterSession({
+      answers: [createReadGivenDocumentAnswer('design.md'), SAY_DONE],
+      hasDesign: true
+    })
+
+    await runLaterSession()
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(DESIGN_TEXT)
+  })
+
+  it('gives the findings of the previous round to the developer together with the design', async () => {
+    const { scriptedModel, runLaterSession } = await prepareLaterSession({
+      answers: [createReadGivenDocumentAnswer('findings.md'), SAY_DONE],
+      hasDesign: true
+    })
+
+    await runLaterSession()
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(FIRST_FINDINGS_TEXT)
   })
 })

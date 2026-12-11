@@ -24,11 +24,14 @@ export async function runDeveloperSession({
   workflowId,
   developer,
   documentKindPresetByKind,
+  designPath,
   previousRound
 }: TRunDeveloperSessionOptions): Promise<TRoundSession> {
   const taskFolder = await openTaskFolder({ tasksDirectory, taskId, task })
   const { taskDirectory, taskFile } = taskFolder
   const taskFileName = basename(taskFile)
+  const designFileName = designPath === undefined ? undefined : basename(designPath)
+  const designPaths = designPath === undefined ? [] : [designPath]
   const developerSession: Omit<TRunRoundSessionOptions, 'sessionTask' | 'givenDocumentPaths'> = {
     taskFolder,
     workDirectory,
@@ -41,8 +44,8 @@ export async function runDeveloperSession({
   if (previousRound === undefined) {
     return runRoundSession({
       ...developerSession,
-      sessionTask: formatDeveloperSessionTask(taskFileName),
-      givenDocumentPaths: [taskFile]
+      sessionTask: formatDeveloperSessionTask({ taskFileName, designFileName }),
+      givenDocumentPaths: [taskFile, ...designPaths]
     })
   }
   const reportPath = resolveRoundDocumentPath({
@@ -62,8 +65,9 @@ export async function runDeveloperSession({
     sessionTask: formatRepeatedDeveloperSessionTask({
       taskFileName,
       reportFileName: basename(reportPath),
-      findingsFileName: basename(findingsPath)
+      findingsFileName: basename(findingsPath),
+      designFileName
     }),
-    givenDocumentPaths: [taskFile, reportPath, findingsPath]
+    givenDocumentPaths: [taskFile, ...designPaths, reportPath, findingsPath]
   })
 }
