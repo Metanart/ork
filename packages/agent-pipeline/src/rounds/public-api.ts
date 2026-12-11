@@ -1,7 +1,6 @@
 export { concludeDesignThenDevelop } from './conclude-design-then-develop.js'
 export { concludeTaskRounds } from './conclude-task-rounds.js'
 export { handOverDesign } from './hand-over-design.js'
-export { openTaskRounds } from './open-task-rounds.js'
 export { reviewArchitectSession } from './review-architect-session.js'
 export { reviewDeveloperSession } from './review-developer-session.js'
 export {
@@ -11,7 +10,6 @@ export {
   roundSchema,
   roundSessionSchema,
   roundTaskSchema,
-  taskRoundsInputSchema,
   taskRoundsResultSchema,
   taskRoundsSchema
 } from './round.schemas.js'
@@ -20,7 +18,6 @@ export type {
   TDesignRoundAgents,
   TDesignThenDevelopResult,
   TFinishedDocument,
-  TOpenTaskRoundsOptions,
   TReviewArchitectSessionOptions,
   TReviewDeveloperSessionOptions,
   TRound,
@@ -39,9 +36,7 @@ export type {
   TSelectRoundAgentsOptions,
   TShouldRepeatRoundOptions,
   TTaskRounds,
-  TTaskRoundsInput,
-  TTaskRoundsResult,
-  TWorktreeSettings
+  TTaskRoundsResult
 } from './round.types.js'
 export { RoundError } from './round-error.js'
 export { ROUND_ROLES } from './round-roles.js'

@@ -1,0 +1,916 @@
+import { access, mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+import {
+  buildPipelinePreset,
+  type TPipelinePresetDefinition
+} from '@metanart/agent-pipeline-builder'
+
+import type { TPipelineRunInput } from '@/pipelines'
+import { openTaskFolder, readTaskJournal } from '@/tasks'
+import {
+  createGitRepository,
+  createReadGivenDocumentAnswer,
+  createScriptedPipelineAgents,
+  createWriteDocumentAnswer,
+  DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+  DEVELOPER_ANSWERS_WITH_REPORT,
+  DOCUMENT_KIND_PRESET_BY_KIND,
+  FINISH_DESIGN,
+  FINISH_FINDINGS,
+  FINISH_REPORT,
+  GIT_REPOSITORY_BRANCH,
+  GIT_REPOSITORY_NOTES_TEXT,
+  REVIEWER_ANSWERS_WITH_APPROVAL,
+  REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+  SAY_DONE,
+  SUBMIT_CHANGES_REQUIRED,
+  type TScriptedAnswer,
+  type TScriptedAnswersByAgentPresetName,
+  type TScriptedPipelineAgents,
+  useTemporaryDirectories,
+  WRITE_REPORT
+} from '@/test-fixtures'
+
+import { createPipelineWorkflow } from './create-pipeline-workflow.js'
+
+const WORKFLOW_ID = 'pipeline-of-the-test'
+const TASK_ID = 'parse-duration'
+const TASK_TEXT = 'Add the function parseDuration to the work folder.'
+const TASK_BRANCH = 'pipeline/parse-duration'
+const NOTES_TEXT = 'The notes of the work folder.'
+const FIRST_FINDINGS_TEXT = 'The findings of the first round.'
+const SECOND_FINDINGS_TEXT = 'The findings of the second round.'
+const FIRST_DESIGN_TEXT = 'The design of the first round.'
+const SECOND_DESIGN_TEXT = 'The design of the second round.'
+const READ_NOTES: TScriptedAnswer = {
+  toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/work/notes.txt' } }]
+}
+const WRITE_DRAFT: TScriptedAnswer = {
+  toolCalls: [
+    {
+      toolName: 'mastra_workspace_write_file',
+      input: { path: '/work/draft.txt', content: 'A draft of the developer.' }
+    }
+  ]
+}
+const READ_GIVEN_FINDINGS = createReadGivenDocumentAnswer('findings.md')
+const READ_GIVEN_DESIGN = createReadGivenDocumentAnswer('design.md')
+const FIRST_REVIEWER_ANSWERS: readonly TScriptedAnswer[] = [
+  createWriteDocumentAnswer('findings', FIRST_FINDINGS_TEXT),
+  FINISH_FINDINGS,
+  SUBMIT_CHANGES_REQUIRED,
+  SAY_DONE
+]
+const SECOND_REVIEWER_ANSWERS: readonly TScriptedAnswer[] = [
+  createWriteDocumentAnswer('findings', SECOND_FINDINGS_TEXT),
+  FINISH_FINDINGS,
+  SUBMIT_CHANGES_REQUIRED,
+  SAY_DONE
+]
+const DESIGN_REVIEW_CALL_COUNT = REVIEWER_ANSWERS_WITH_APPROVAL.length
+const DEVELOPER_ROUND_CALL_COUNT = DEVELOPER_ANSWERS_WITH_REPORT.length
+
+const DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION = {
+  cycles: [
+    {
+      name: 'develop',
+      round: {
+        steps: {
+          work: { agentPresetName: 'developer', resultDocumentKind: 'report' },
+          review: { agentPresetName: 'reviewer' }
+        }
+      }
+    }
+  ]
+} as const satisfies TPipelinePresetDefinition
+
+function createArchitectAnswers(designText: string): readonly TScriptedAnswer[] {
+  return [createWriteDocumentAnswer('design', designText), FINISH_DESIGN, SAY_DONE]
+}
+
+const DEFAULT_ANSWERS_BY_AGENT_PRESET_NAME: TScriptedAnswersByAgentPresetName = {
+  architect: createArchitectAnswers(FIRST_DESIGN_TEXT),
+  developer: DEVELOPER_ANSWERS_WITH_REPORT,
+  reviewer: [...REVIEWER_ANSWERS_WITH_APPROVAL, ...REVIEWER_ANSWERS_WITH_APPROVAL]
+}
+
+function limitCycleRounds(
+  pipelinePresetDefinition: TPipelinePresetDefinition,
+  roundCount: number
+): TPipelinePresetDefinition {
+  return {
+    ...pipelinePresetDefinition,
+    cycles: pipelinePresetDefinition.cycles.map((cycleDefinition) => ({
+      ...cycleDefinition,
+      limits: { 'round-count': roundCount }
+    }))
+  }
+}
+
+const createTemporaryDirectory = useTemporaryDirectories()
+
+type TWorkflowRunOptions = {
+  readonly pipelinePresetDefinition?: TPipelinePresetDefinition
+  readonly answersByAgentPresetName?: TScriptedAnswersByAgentPresetName
+  readonly taskId?: string
+  readonly hasWorkDirectory?: boolean
+  readonly baseRef?: string
+  readonly hasRepository?: boolean
+}
+
+type TWorkflowRun = {
+  readonly result: unknown
+  readonly runId: string
+  readonly tasksDirectory: string
+  readonly workDirectory: string
+  readonly repositoryDirectory: string
+  readonly worktreesDirectory: string
+  readonly scriptedAgents: TScriptedPipelineAgents
+}
+
+async function runWorkflow({
+  pipelinePresetDefinition = DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION,
+  answersByAgentPresetName = {},
+  taskId = TASK_ID,
+  hasWorkDirectory = false,
+  baseRef,
+  hasRepository = baseRef !== undefined
+}: TWorkflowRunOptions = {}): Promise<TWorkflowRun> {
+  const temporaryDirectory = await createTemporaryDirectory()
+  const tasksDirectory = join(temporaryDirectory, 'tasks')
+  const workDirectory = join(temporaryDirectory, 'work')
+  const repositoryDirectory = join(temporaryDirectory, 'repository')
+  const worktreesDirectory = join(temporaryDirectory, 'worktrees')
+  if (hasRepository) {
+    await createGitRepository(repositoryDirectory)
+  }
+  await mkdir(workDirectory)
+  await writeFile(join(workDirectory, 'notes.txt'), NOTES_TEXT)
+  const scriptedAgents = createScriptedPipelineAgents({
+    ...DEFAULT_ANSWERS_BY_AGENT_PRESET_NAME,
+    ...answersByAgentPresetName
+  })
+  const { agentByName, agentPresetByName } = scriptedAgents
+  const workflow = createPipelineWorkflow({
+    workflowId: WORKFLOW_ID,
+    pipelinePreset: buildPipelinePreset(pipelinePresetDefinition, agentPresetByName),
+    agentByName,
+    agentPresetByName,
+    documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
+    tasksDirectory,
+    ...(hasRepository ? { worktreeSettings: { repositoryDirectory, worktreesDirectory } } : {})
+  })
+  const run = await workflow.createRun()
+  const result: unknown = await run.start({
+    inputData: {
+      taskId,
+      task: TASK_TEXT,
+      ...(hasWorkDirectory ? { workDirectory } : {}),
+      ...(baseRef === undefined ? {} : { baseRef })
+    }
+  })
+  return {
+    result,
+    runId: run.runId,
+    tasksDirectory,
+    workDirectory,
+    repositoryDirectory,
+    worktreesDirectory,
+    scriptedAgents
+  }
+}
+
+async function readSessionStartedRecords(tasksDirectory: string): Promise<unknown[]> {
+  const journal = await readTaskJournal(
+    await openTaskFolder({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
+  )
+  return journal.filter((record) => record.type === 'session-started')
+}
+
+async function isThere(path: string): Promise<boolean> {
+  try {
+    await access(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const NOTHING_STARTED = { developerCallCount: 0, hasTasksDirectory: false }
+
+async function startWithRefusedInput(
+  inputData: TPipelineRunInput
+): Promise<typeof NOTHING_STARTED> {
+  const temporaryDirectory = await createTemporaryDirectory()
+  const tasksDirectory = join(temporaryDirectory, 'tasks')
+  const repositoryDirectory = join(temporaryDirectory, 'repository')
+  await createGitRepository(repositoryDirectory)
+  const scriptedAgents = createScriptedPipelineAgents(DEFAULT_ANSWERS_BY_AGENT_PRESET_NAME)
+  const { agentByName, agentPresetByName } = scriptedAgents
+  const workflow = createPipelineWorkflow({
+    workflowId: WORKFLOW_ID,
+    pipelinePreset: buildPipelinePreset(
+      DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION,
+      agentPresetByName
+    ),
+    agentByName,
+    agentPresetByName,
+    documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
+    tasksDirectory,
+    worktreeSettings: {
+      repositoryDirectory,
+      worktreesDirectory: join(temporaryDirectory, 'worktrees')
+    }
+  })
+  const run = await workflow.createRun()
+  await run.start({ inputData }).catch(() => undefined)
+  return {
+    developerCallCount: scriptedAgents.scriptedModelByName.developer.prompts.length,
+    hasTasksDirectory: await isThere(tasksDirectory)
+  }
+}
+
+describe('createPipelineWorkflow', () => {
+  it('ends approved after one round when the review step approves the work', async () => {
+    const { result, tasksDirectory } = await runWorkflow()
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'approved',
+        taskDirectory: join(tasksDirectory, TASK_ID),
+        cycles: [
+          {
+            name: 'develop',
+            rounds: [
+              {
+                outcome: 'approved',
+                sessions: [
+                  {
+                    stepKind: 'work',
+                    agentPresetName: 'developer',
+                    sessionPath: 'sessions/001-developer'
+                  },
+                  {
+                    stepKind: 'review',
+                    agentPresetName: 'reviewer',
+                    sessionPath: 'sessions/002-reviewer',
+                    verdict: 'approved'
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    })
+  })
+
+  it('ends not finished with the work session alone when it finished no result', async () => {
+    const { result } = await runWorkflow({ answersByAgentPresetName: { developer: [SAY_DONE] } })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'not-finished',
+        cycles: [{ rounds: [{ outcome: 'not-finished', sessions: [{ stepKind: 'work' }] }] }]
+      }
+    })
+  })
+
+  it('ends not finished when its same steps in a row stopped the work step after its result', async () => {
+    const { result } = await runWorkflow({
+      answersByAgentPresetName: {
+        developer: [WRITE_REPORT, FINISH_REPORT, READ_NOTES, READ_NOTES, READ_NOTES]
+      },
+      hasWorkDirectory: true
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'not-finished',
+        cycles: [
+          {
+            rounds: [
+              {
+                outcome: 'not-finished',
+                sessions: [{ stepKind: 'work', endReason: 'repeated-agent-step-limit' }]
+              }
+            ]
+          }
+        ]
+      }
+    })
+  })
+
+  it('gives the work folder of its input to the work step', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      answersByAgentPresetName: { developer: [READ_NOTES, SAY_DONE] },
+      hasWorkDirectory: true
+    })
+
+    expect(JSON.stringify(scriptedAgents.scriptedModelByName.developer.prompts[1])).toContain(
+      NOTES_TEXT
+    )
+  })
+
+  it('gives the work folder of its input to the review step', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      answersByAgentPresetName: { reviewer: [READ_NOTES, SAY_DONE] },
+      hasWorkDirectory: true
+    })
+
+    expect(JSON.stringify(scriptedAgents.scriptedModelByName.reviewer.prompts[1])).toContain(
+      NOTES_TEXT
+    )
+  })
+
+  it('names the work folder of the task in its result when its input names none', async () => {
+    const { result, tasksDirectory } = await runWorkflow()
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: { workDirectory: join(tasksDirectory, TASK_ID, 'work') }
+    })
+  })
+
+  it('names the work folder of its input in its result', async () => {
+    const { result, workDirectory } = await runWorkflow({ hasWorkDirectory: true })
+
+    expect(result).toMatchObject({ status: 'success', result: { workDirectory } })
+  })
+
+  it('names no branch in its result for a task without a base ref', async () => {
+    const { result } = await runWorkflow({ hasRepository: true })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: expect.not.objectContaining({ branch: expect.anything() })
+    })
+  })
+
+  it('records its id and the id of its run in the journal of the task', async () => {
+    const { runId, tasksDirectory } = await runWorkflow()
+
+    expect(await readSessionStartedRecords(tasksDirectory)).toMatchObject([
+      { runId, workflowId: WORKFLOW_ID, agentId: 'developer', role: 'developer' },
+      { runId, workflowId: WORKFLOW_ID, agentId: 'reviewer', role: 'reviewer' }
+    ])
+  })
+
+  it('fails for a task id that is not a slug', async () => {
+    const { result } = await runWorkflow({ taskId: 'Not a slug' })
+
+    expect(result).toMatchObject({ status: 'failed', error: { code: 'INVALID_TASK_ID' } })
+  })
+
+  it('starts nothing for a task without a text', async () => {
+    expect(await startWithRefusedInput({ taskId: TASK_ID, task: '' })).toEqual(NOTHING_STARTED)
+  })
+
+  it('starts nothing for a work folder that is not an absolute path', async () => {
+    expect(
+      await startWithRefusedInput({ taskId: TASK_ID, task: TASK_TEXT, workDirectory: 'work' })
+    ).toEqual(NOTHING_STARTED)
+  })
+
+  it('starts nothing for a work folder without a path', async () => {
+    expect(
+      await startWithRefusedInput({ taskId: TASK_ID, task: TASK_TEXT, workDirectory: '' })
+    ).toEqual(NOTHING_STARTED)
+  })
+
+  it.each(['open-task', 'conclude'])(
+    'refuses a cycle named %s like a step of the workflow',
+    (cycleName) => {
+      const { agentByName, agentPresetByName } = createScriptedPipelineAgents()
+      const [developCycleDefinition] = DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION.cycles
+      const pipelinePreset = buildPipelinePreset(
+        { cycles: [{ ...developCycleDefinition, name: cycleName }] },
+        agentPresetByName
+      )
+
+      expect(() =>
+        createPipelineWorkflow({
+          workflowId: WORKFLOW_ID,
+          pipelinePreset,
+          agentByName,
+          agentPresetByName,
+          documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
+          tasksDirectory: 'tasks'
+        })
+      ).toThrow(expect.objectContaining({ code: 'WORKFLOW_STEP_ID_TAKEN', details: { cycleName } }))
+    }
+  )
+})
+
+describe('createPipelineWorkflow with a base ref', () => {
+  it('runs the work step in a worktree of the base ref', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      answersByAgentPresetName: { developer: [READ_NOTES, SAY_DONE] },
+      baseRef: GIT_REPOSITORY_BRANCH
+    })
+
+    expect(JSON.stringify(scriptedAgents.scriptedModelByName.developer.prompts[1])).toContain(
+      GIT_REPOSITORY_NOTES_TEXT
+    )
+  })
+
+  it('runs the review step in the worktree of the task', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      answersByAgentPresetName: { reviewer: [READ_NOTES, SAY_DONE] },
+      baseRef: GIT_REPOSITORY_BRANCH
+    })
+
+    expect(JSON.stringify(scriptedAgents.scriptedModelByName.reviewer.prompts[1])).toContain(
+      GIT_REPOSITORY_NOTES_TEXT
+    )
+  })
+
+  it('runs the work step of a later cycle in the worktree of the task', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+      answersByAgentPresetName: { developer: [READ_NOTES, ...DEVELOPER_ANSWERS_WITH_REPORT] },
+      baseRef: GIT_REPOSITORY_BRANCH
+    })
+
+    expect(JSON.stringify(scriptedAgents.scriptedModelByName.developer.prompts[1])).toContain(
+      GIT_REPOSITORY_NOTES_TEXT
+    )
+  })
+
+  it('keeps the files of the work step in the worktree and out of the checkout of the repository', async () => {
+    const { repositoryDirectory, worktreesDirectory } = await runWorkflow({
+      answersByAgentPresetName: { developer: [WRITE_DRAFT, ...DEVELOPER_ANSWERS_WITH_REPORT] },
+      baseRef: GIT_REPOSITORY_BRANCH
+    })
+
+    expect({
+      isInWorktree: await isThere(join(worktreesDirectory, TASK_ID, 'draft.txt')),
+      isInRepository: await isThere(join(repositoryDirectory, 'draft.txt'))
+    }).toEqual({ isInWorktree: true, isInRepository: false })
+  })
+
+  it('names the worktree of the task and its branch in its result', async () => {
+    const { result, worktreesDirectory } = await runWorkflow({ baseRef: GIT_REPOSITORY_BRANCH })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'approved',
+        workDirectory: join(worktreesDirectory, TASK_ID),
+        branch: TASK_BRANCH
+      }
+    })
+  })
+
+  it('fails for a base ref that the repository does not have', async () => {
+    const { result } = await runWorkflow({ baseRef: 'no-such-ref' })
+
+    expect(result).toMatchObject({ status: 'failed', error: { code: 'BASE_REF_NOT_FOUND' } })
+  })
+
+  it('starts no agent for a base ref that the repository does not have', async () => {
+    const { scriptedAgents } = await runWorkflow({ baseRef: 'no-such-ref' })
+
+    expect(scriptedAgents.scriptedModelByName.developer.prompts).toHaveLength(0)
+  })
+
+  it('fails for a base ref together with a work folder', async () => {
+    const { result } = await runWorkflow({
+      baseRef: GIT_REPOSITORY_BRANCH,
+      hasWorkDirectory: true
+    })
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      error: { code: 'PIPELINE_WORK_FOLDER_CONFLICT' }
+    })
+  })
+
+  it('fails for a base ref when it was given no repository', async () => {
+    const { result } = await runWorkflow({
+      baseRef: GIT_REPOSITORY_BRANCH,
+      hasRepository: false
+    })
+
+    expect(result).toMatchObject({
+      status: 'failed',
+      error: { code: 'PIPELINE_REPOSITORY_MISSING' }
+    })
+  })
+
+  it('starts nothing for a base ref without a name', async () => {
+    expect(await startWithRefusedInput({ taskId: TASK_ID, task: TASK_TEXT, baseRef: '' })).toEqual(
+      NOTHING_STARTED
+    )
+  })
+})
+
+describe('createPipelineWorkflow with several rounds', () => {
+  it('runs another round after the review step required changes', async () => {
+    const { result } = await runWorkflow({
+      answersByAgentPresetName: {
+        developer: [...DEVELOPER_ANSWERS_WITH_REPORT, ...DEVELOPER_ANSWERS_WITH_REPORT],
+        reviewer: [...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED, ...REVIEWER_ANSWERS_WITH_APPROVAL]
+      }
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'approved',
+        cycles: [
+          {
+            rounds: [
+              {
+                outcome: 'changes-required',
+                sessions: [
+                  { sessionPath: 'sessions/001-developer' },
+                  { sessionPath: 'sessions/002-reviewer' }
+                ]
+              },
+              {
+                outcome: 'approved',
+                sessions: [
+                  { sessionPath: 'sessions/003-developer' },
+                  { sessionPath: 'sessions/004-reviewer' }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    })
+  })
+
+  it('gives the findings of a round to the work step of the next round', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      answersByAgentPresetName: {
+        developer: [...DEVELOPER_ANSWERS_WITH_REPORT, READ_GIVEN_FINDINGS, SAY_DONE],
+        reviewer: FIRST_REVIEWER_ANSWERS
+      }
+    })
+
+    expect(
+      JSON.stringify(
+        scriptedAgents.scriptedModelByName.developer.prompts[DEVELOPER_ROUND_CALL_COUNT + 1]
+      )
+    ).toContain(FIRST_FINDINGS_TEXT)
+  })
+
+  it('gives the findings of a round to the review step of the next round', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      answersByAgentPresetName: {
+        developer: [...DEVELOPER_ANSWERS_WITH_REPORT, ...DEVELOPER_ANSWERS_WITH_REPORT],
+        reviewer: [...FIRST_REVIEWER_ANSWERS, READ_GIVEN_FINDINGS, SAY_DONE]
+      }
+    })
+
+    expect(
+      JSON.stringify(
+        scriptedAgents.scriptedModelByName.reviewer.prompts[FIRST_REVIEWER_ANSWERS.length + 1]
+      )
+    ).toContain(FIRST_FINDINGS_TEXT)
+  })
+
+  it('gives the findings of the latest round to the work step', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      answersByAgentPresetName: {
+        developer: [
+          ...DEVELOPER_ANSWERS_WITH_REPORT,
+          ...DEVELOPER_ANSWERS_WITH_REPORT,
+          READ_GIVEN_FINDINGS,
+          SAY_DONE
+        ],
+        reviewer: [...FIRST_REVIEWER_ANSWERS, ...SECOND_REVIEWER_ANSWERS]
+      }
+    })
+
+    const promptText = JSON.stringify(
+      scriptedAgents.scriptedModelByName.developer.prompts[2 * DEVELOPER_ROUND_CALL_COUNT + 1]
+    )
+    expect(promptText).toContain(SECOND_FINDINGS_TEXT)
+    expect(promptText).not.toContain(FIRST_FINDINGS_TEXT)
+  })
+
+  it('gives the findings of the latest round to the review step', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      answersByAgentPresetName: {
+        developer: [
+          ...DEVELOPER_ANSWERS_WITH_REPORT,
+          ...DEVELOPER_ANSWERS_WITH_REPORT,
+          ...DEVELOPER_ANSWERS_WITH_REPORT
+        ],
+        reviewer: [
+          ...FIRST_REVIEWER_ANSWERS,
+          ...SECOND_REVIEWER_ANSWERS,
+          READ_GIVEN_FINDINGS,
+          SAY_DONE
+        ]
+      }
+    })
+
+    const promptText = JSON.stringify(
+      scriptedAgents.scriptedModelByName.reviewer.prompts[
+        FIRST_REVIEWER_ANSWERS.length + SECOND_REVIEWER_ANSWERS.length + 1
+      ]
+    )
+    expect(promptText).toContain(SECOND_FINDINGS_TEXT)
+    expect(promptText).not.toContain(FIRST_FINDINGS_TEXT)
+  })
+
+  it('runs the work step of the next round in the work folder of its input', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      answersByAgentPresetName: {
+        developer: [...DEVELOPER_ANSWERS_WITH_REPORT, READ_NOTES, SAY_DONE],
+        reviewer: REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED
+      },
+      hasWorkDirectory: true
+    })
+
+    expect(
+      JSON.stringify(
+        scriptedAgents.scriptedModelByName.developer.prompts[DEVELOPER_ROUND_CALL_COUNT + 1]
+      )
+    ).toContain(NOTES_TEXT)
+  })
+
+  it('ends with changes required at the round limit of its cycle', async () => {
+    const { result } = await runWorkflow({
+      pipelinePresetDefinition: limitCycleRounds(DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION, 2),
+      answersByAgentPresetName: {
+        developer: [
+          ...DEVELOPER_ANSWERS_WITH_REPORT,
+          ...DEVELOPER_ANSWERS_WITH_REPORT,
+          ...DEVELOPER_ANSWERS_WITH_REPORT
+        ],
+        reviewer: [
+          ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+          ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+          ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED
+        ]
+      }
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'changes-required',
+        cycles: [{ rounds: [{ outcome: 'changes-required' }, { outcome: 'changes-required' }] }]
+      }
+    })
+  })
+
+  it('starts no round beyond the round limit of its cycle', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitCycleRounds(DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION, 2),
+      answersByAgentPresetName: {
+        developer: [
+          ...DEVELOPER_ANSWERS_WITH_REPORT,
+          ...DEVELOPER_ANSWERS_WITH_REPORT,
+          ...DEVELOPER_ANSWERS_WITH_REPORT
+        ],
+        reviewer: [
+          ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+          ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+          ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED
+        ]
+      }
+    })
+
+    expect(scriptedAgents.scriptedModelByName.developer.prompts).toHaveLength(
+      2 * DEVELOPER_ROUND_CALL_COUNT
+    )
+  })
+
+  it('ends not finished when a later round is not finished', async () => {
+    const { result } = await runWorkflow({
+      answersByAgentPresetName: {
+        developer: [...DEVELOPER_ANSWERS_WITH_REPORT, SAY_DONE],
+        reviewer: [...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED, ...REVIEWER_ANSWERS_WITH_APPROVAL]
+      }
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'not-finished',
+        cycles: [
+          {
+            rounds: [
+              { outcome: 'changes-required' },
+              { outcome: 'not-finished', sessions: [{ stepKind: 'work' }] }
+            ]
+          }
+        ]
+      }
+    })
+  })
+
+  it('starts no round after a round that was not finished', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      answersByAgentPresetName: { developer: [SAY_DONE, ...DEVELOPER_ANSWERS_WITH_REPORT] }
+    })
+
+    expect(scriptedAgents.scriptedModelByName.developer.prompts).toHaveLength(1)
+  })
+
+  it('records the sessions of all rounds under the id of its run', async () => {
+    const { runId, tasksDirectory } = await runWorkflow({
+      answersByAgentPresetName: {
+        developer: [...DEVELOPER_ANSWERS_WITH_REPORT, ...DEVELOPER_ANSWERS_WITH_REPORT],
+        reviewer: [...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED, ...REVIEWER_ANSWERS_WITH_APPROVAL]
+      }
+    })
+
+    expect(await readSessionStartedRecords(tasksDirectory)).toMatchObject([
+      { runId, number: 1, agentId: 'developer' },
+      { runId, number: 2, agentId: 'reviewer' },
+      { runId, number: 3, agentId: 'developer' },
+      { runId, number: 4, agentId: 'reviewer' }
+    ])
+  })
+})
+
+describe('createPipelineWorkflow with several cycles', () => {
+  it('runs the next cycle after the review step approved the last round of the cycle before it', async () => {
+    const { result } = await runWorkflow({
+      pipelinePresetDefinition: DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'approved',
+        cycles: [
+          {
+            name: 'design',
+            rounds: [
+              {
+                outcome: 'approved',
+                sessions: [
+                  { agentPresetName: 'architect', sessionPath: 'sessions/001-architect' },
+                  { agentPresetName: 'reviewer', sessionPath: 'sessions/002-reviewer' }
+                ]
+              }
+            ]
+          },
+          {
+            name: 'develop',
+            rounds: [
+              {
+                outcome: 'approved',
+                sessions: [
+                  { agentPresetName: 'developer', sessionPath: 'sessions/003-developer' },
+                  { agentPresetName: 'reviewer', sessionPath: 'sessions/004-reviewer' }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    })
+  })
+
+  it('gives the result of the cycle before it to the work step of a later cycle', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+      answersByAgentPresetName: {
+        developer: [READ_GIVEN_DESIGN, ...DEVELOPER_ANSWERS_WITH_REPORT]
+      }
+    })
+
+    expect(JSON.stringify(scriptedAgents.scriptedModelByName.developer.prompts[1])).toContain(
+      FIRST_DESIGN_TEXT
+    )
+  })
+
+  it('gives the result of the cycle before it to the review step of a later cycle', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+      answersByAgentPresetName: {
+        reviewer: [
+          ...REVIEWER_ANSWERS_WITH_APPROVAL,
+          READ_GIVEN_DESIGN,
+          ...REVIEWER_ANSWERS_WITH_APPROVAL
+        ]
+      }
+    })
+
+    expect(
+      JSON.stringify(
+        scriptedAgents.scriptedModelByName.reviewer.prompts[DESIGN_REVIEW_CALL_COUNT + 1]
+      )
+    ).toContain(FIRST_DESIGN_TEXT)
+  })
+
+  it('gives the result of the cycle before it to the work step of a repeated round', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+      answersByAgentPresetName: {
+        developer: [
+          ...DEVELOPER_ANSWERS_WITH_REPORT,
+          READ_GIVEN_DESIGN,
+          ...DEVELOPER_ANSWERS_WITH_REPORT
+        ],
+        reviewer: [
+          ...REVIEWER_ANSWERS_WITH_APPROVAL,
+          ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+          ...REVIEWER_ANSWERS_WITH_APPROVAL
+        ]
+      }
+    })
+
+    expect(
+      JSON.stringify(
+        scriptedAgents.scriptedModelByName.developer.prompts[DEVELOPER_ROUND_CALL_COUNT + 1]
+      )
+    ).toContain(FIRST_DESIGN_TEXT)
+  })
+
+  it('records the sessions of all cycles with its id in the journal of the task', async () => {
+    const { runId, tasksDirectory } = await runWorkflow({
+      pipelinePresetDefinition: DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION
+    })
+
+    expect(await readSessionStartedRecords(tasksDirectory)).toMatchObject([
+      { runId, workflowId: WORKFLOW_ID, agentId: 'architect' },
+      { runId, workflowId: WORKFLOW_ID, agentId: 'reviewer' },
+      { runId, workflowId: WORKFLOW_ID, agentId: 'developer' },
+      { runId, workflowId: WORKFLOW_ID, agentId: 'reviewer' }
+    ])
+  })
+
+  it('limits the rounds of each cycle on its own', async () => {
+    const { result } = await runWorkflow({
+      pipelinePresetDefinition: limitCycleRounds(DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION, 2),
+      answersByAgentPresetName: {
+        architect: [
+          ...createArchitectAnswers(FIRST_DESIGN_TEXT),
+          ...createArchitectAnswers(SECOND_DESIGN_TEXT)
+        ],
+        developer: [...DEVELOPER_ANSWERS_WITH_REPORT, ...DEVELOPER_ANSWERS_WITH_REPORT],
+        reviewer: [
+          ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+          ...REVIEWER_ANSWERS_WITH_APPROVAL,
+          ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+          ...REVIEWER_ANSWERS_WITH_APPROVAL
+        ]
+      }
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'approved',
+        cycles: [
+          { name: 'design', rounds: [{ outcome: 'changes-required' }, { outcome: 'approved' }] },
+          { name: 'develop', rounds: [{ outcome: 'changes-required' }, { outcome: 'approved' }] }
+        ]
+      }
+    })
+  })
+
+  it('ends with the outcome of a cycle that was not approved and without the cycles after it', async () => {
+    const { result } = await runWorkflow({
+      pipelinePresetDefinition: limitCycleRounds(DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION, 1),
+      answersByAgentPresetName: { reviewer: REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED }
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'changes-required',
+        cycles: [{ name: 'design', rounds: [{ outcome: 'changes-required' }] }]
+      }
+    })
+  })
+
+  it('ends not finished without the cycles after a cycle that was not finished', async () => {
+    const { result } = await runWorkflow({
+      pipelinePresetDefinition: DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+      answersByAgentPresetName: { architect: [SAY_DONE] }
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'not-finished',
+        cycles: [{ name: 'design', rounds: [{ outcome: 'not-finished' }] }]
+      }
+    })
+  })
+
+  it('starts no work step of a later cycle after a cycle that was not approved', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitCycleRounds(DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION, 1),
+      answersByAgentPresetName: { reviewer: REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED }
+    })
+
+    expect(scriptedAgents.scriptedModelByName.developer.prompts).toHaveLength(0)
+  })
+})

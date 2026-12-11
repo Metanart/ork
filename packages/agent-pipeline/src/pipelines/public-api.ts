@@ -1,10 +1,12 @@
 export { concludePipelineRun } from './conclude-pipeline-run.js'
+export { openPipelineRun } from './open-pipeline-run.js'
 export { PipelineError } from './pipeline-error.js'
 export {
   finishedDocumentSchema,
   pipelineCycleRunSchema,
   pipelineRoundOutcomeSchema,
   pipelineRoundSchema,
+  pipelineRunInputSchema,
   pipelineRunResultSchema,
   pipelineRunSchema,
   pipelineSessionSchema
@@ -18,6 +20,7 @@ export type {
   TPipelineRound,
   TPipelineRoundOutcome,
   TPipelineRun,
+  TPipelineRunInput,
   TPipelineRunResult,
   TPipelineSession,
   TPipelineSettings,
@@ -25,7 +28,8 @@ export type {
   TRunPipelineWorkStepOptions,
   TShouldRepeatPipelineRoundOptions,
   TStartPipelineCycleOptions,
-  TWorkflowRunIds
+  TWorkflowRunIds,
+  TWorktreeSettings
 } from './pipeline-run.types.js'
 export { reviewPipelineWorkStep } from './review-pipeline-work-step.js'
 export { runPipelineWorkStep } from './run-pipeline-work-step.js'
