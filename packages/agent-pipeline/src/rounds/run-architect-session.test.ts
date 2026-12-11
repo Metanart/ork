@@ -26,6 +26,8 @@ const TASK_ID = 'parse-duration'
 const TASK_TEXT = 'Add the function parseDuration to the work folder.'
 const NOTES_TEXT = 'The notes of the work folder.'
 const RUN = { runId: 'run-of-the-test', workflowId: 'workflow-of-the-test' }
+const GIVEN_DOCUMENTS_HEADER =
+  'Documents given to you are files that you can read and cannot change:'
 const READ_TASK = createReadGivenDocumentAnswer('task.md')
 const READ_NOTES: TScriptedAnswer = {
   toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/work/notes.txt' } }]
@@ -209,6 +211,21 @@ describe('runArchitectSession after a round that required changes', () => {
     await runLaterSession()
 
     expect(JSON.stringify(scriptedModel.prompts[1])).toContain(FIRST_FINDINGS_TEXT)
+  })
+
+  it('tells the architect what the given documents of the previous round are', async () => {
+    const { scriptedModel, runLaterSession } = await prepareLaterSession({ answers: [SAY_DONE] })
+
+    await runLaterSession()
+
+    expect(scriptedModel.prompts[0]).toContainEqual({
+      role: 'system',
+      content:
+        GIVEN_DOCUMENTS_HEADER +
+        '\n- /given-documents/task.md: The task.' +
+        '\n- /given-documents/design.md: The design that the work step wrote in the previous round.' +
+        '\n- /given-documents/findings.md: The findings that the review step wrote in the previous round.'
+    })
   })
 
   it('opens the next session of the task for the architect', async () => {

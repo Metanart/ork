@@ -20,7 +20,7 @@ export async function runRoundSession({
   roundAgent,
   documentKindPresetByKind,
   sessionTask,
-  givenDocumentPaths
+  givenDocuments
 }: TRunRoundSessionOptions): Promise<TRoundSession> {
   const { number, sessionDirectory, sessionPath } = await startTaskSession(taskFolder, {
     runId,
@@ -34,7 +34,7 @@ export async function runRoundSession({
     task: sessionTask,
     sessionDirectory,
     workDirectory: workDirectory ?? taskFolder.workDirectory,
-    givenDocumentPaths
+    givenDocuments
   })
   const contractFiles = sessionOutcome.finishedDocumentKinds.map((documentKind) => ({
     kind: documentKind,

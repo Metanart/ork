@@ -13,6 +13,11 @@ import type {
   TRunRoundSessionOptions
 } from './round.types.js'
 import { DESIGN_DOCUMENT_KIND, FINDINGS_DOCUMENT_KIND } from './round-document-kinds.js'
+import {
+  PREVIOUS_DESIGN_DOCUMENT_DESCRIPTION,
+  PREVIOUS_FINDINGS_DOCUMENT_DESCRIPTION,
+  TASK_DOCUMENT_DESCRIPTION
+} from './round-given-document-descriptions.js'
 import { runRoundSession } from './run-round-session.js'
 
 export async function runArchitectSession({
@@ -29,7 +34,8 @@ export async function runArchitectSession({
   const taskFolder = await openTaskFolder({ tasksDirectory, taskId, task })
   const { taskDirectory, taskFile } = taskFolder
   const taskFileName = basename(taskFile)
-  const architectSession: Omit<TRunRoundSessionOptions, 'sessionTask' | 'givenDocumentPaths'> = {
+  const taskDocument = { path: taskFile, description: TASK_DOCUMENT_DESCRIPTION }
+  const architectSession: Omit<TRunRoundSessionOptions, 'sessionTask' | 'givenDocuments'> = {
     taskFolder,
     workDirectory,
     runId,
@@ -42,7 +48,7 @@ export async function runArchitectSession({
     return runRoundSession({
       ...architectSession,
       sessionTask: formatArchitectSessionTask(taskFileName),
-      givenDocumentPaths: [taskFile]
+      givenDocuments: [taskDocument]
     })
   }
   const designPath = resolveRoundDocumentPath({
@@ -64,6 +70,10 @@ export async function runArchitectSession({
       designFileName: basename(designPath),
       findingsFileName: basename(findingsPath)
     }),
-    givenDocumentPaths: [taskFile, designPath, findingsPath]
+    givenDocuments: [
+      taskDocument,
+      { path: designPath, description: PREVIOUS_DESIGN_DOCUMENT_DESCRIPTION },
+      { path: findingsPath, description: PREVIOUS_FINDINGS_DOCUMENT_DESCRIPTION }
+    ]
   })
 }

@@ -7,6 +7,8 @@ import type {
   TWrittenDocumentKind
 } from '@metanart/agent-pipeline-builder'
 
+import type { TGivenDocument } from '../given-documents/given-documents.types.js'
+
 import type { AGENT_SESSION_END_REASONS } from './agent-session-end-reasons.js'
 
 export type TSessionDirectories = {
@@ -19,7 +21,10 @@ export type TRunAgentSessionOptions = TSessionDirectories & {
   readonly agentPreset: TAgentPreset
   readonly documentKindPresetByKind: TDocumentKindPresetByKind
   readonly task: string
-  readonly givenDocumentPaths?: readonly string[]
+  /** The documents that the session gets to read, in the order in which the agent is told about them. */
+  readonly givenDocuments?: readonly TGivenDocument[]
+  /** Texts about the limits of the scopes that the session runs in, such as a step of a pipeline. The agent gets them after its instructions. */
+  readonly limitInstructions?: readonly string[]
 }
 
 export type TAgentSessionEndReason = (typeof AGENT_SESSION_END_REASONS)[number]

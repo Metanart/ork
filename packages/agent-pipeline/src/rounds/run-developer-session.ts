@@ -10,6 +10,12 @@ import type {
 } from './round.types.js'
 import { FINDINGS_DOCUMENT_KIND, REPORT_DOCUMENT_KIND } from './round-document-kinds.js'
 import {
+  APPROVED_DESIGN_DOCUMENT_DESCRIPTION,
+  PREVIOUS_FINDINGS_DOCUMENT_DESCRIPTION,
+  PREVIOUS_REPORT_DOCUMENT_DESCRIPTION,
+  TASK_DOCUMENT_DESCRIPTION
+} from './round-given-document-descriptions.js'
+import {
   formatDeveloperSessionTask,
   formatRepeatedDeveloperSessionTask
 } from './round-session-tasks.js'
@@ -31,8 +37,12 @@ export async function runDeveloperSession({
   const { taskDirectory, taskFile } = taskFolder
   const taskFileName = basename(taskFile)
   const designFileName = designPath === undefined ? undefined : basename(designPath)
-  const designPaths = designPath === undefined ? [] : [designPath]
-  const developerSession: Omit<TRunRoundSessionOptions, 'sessionTask' | 'givenDocumentPaths'> = {
+  const taskDocument = { path: taskFile, description: TASK_DOCUMENT_DESCRIPTION }
+  const designDocuments =
+    designPath === undefined
+      ? []
+      : [{ path: designPath, description: APPROVED_DESIGN_DOCUMENT_DESCRIPTION }]
+  const developerSession: Omit<TRunRoundSessionOptions, 'sessionTask' | 'givenDocuments'> = {
     taskFolder,
     workDirectory,
     runId,
@@ -45,7 +55,7 @@ export async function runDeveloperSession({
     return runRoundSession({
       ...developerSession,
       sessionTask: formatDeveloperSessionTask({ taskFileName, designFileName }),
-      givenDocumentPaths: [taskFile, ...designPaths]
+      givenDocuments: [taskDocument, ...designDocuments]
     })
   }
   const reportPath = resolveRoundDocumentPath({
@@ -68,6 +78,11 @@ export async function runDeveloperSession({
       findingsFileName: basename(findingsPath),
       designFileName
     }),
-    givenDocumentPaths: [taskFile, ...designPaths, reportPath, findingsPath]
+    givenDocuments: [
+      taskDocument,
+      ...designDocuments,
+      { path: reportPath, description: PREVIOUS_REPORT_DOCUMENT_DESCRIPTION },
+      { path: findingsPath, description: PREVIOUS_FINDINGS_DOCUMENT_DESCRIPTION }
+    ]
   })
 }

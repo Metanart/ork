@@ -14,12 +14,6 @@ const TOOL_CALL_CONCURRENCY = 1
 
 const resolveModelByName: TAgentModelResolver = (modelName) => modelName
 
-async function readSessionGivenDocumentNames(
-  sessionDirectory: string | undefined
-): Promise<string[]> {
-  return sessionDirectory === undefined ? [] : readGivenDocumentNames(sessionDirectory)
-}
-
 export function createAgentFromPreset({
   agentPresetName,
   agentPreset,
@@ -44,9 +38,6 @@ export function createAgentFromPreset({
       return buildAgentInstructions({
         agentPreset,
         hasWorkDirectory: workDirectory !== undefined,
-        givenDocumentNames: await readSessionGivenDocumentNames(
-          findSessionDirectory(requestContext)
-        ),
         commandShell: resolveCommandShell(platform),
         isWorkDirectoryGitRepository:
           workDirectory !== undefined && (await isGitRepository(workDirectory))

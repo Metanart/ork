@@ -32,6 +32,8 @@ const NOTES_TEXT = 'The notes of the work folder.'
 const FILLED_SECTION_TEXT = 'The text of this section.'
 const DESIGN_TEXT = 'The approved design of parseDuration.'
 const RUN = { runId: 'run-of-the-test', workflowId: 'workflow-of-the-test' }
+const GIVEN_DOCUMENTS_HEADER =
+  'Documents given to you are files that you can read and cannot change:'
 const READ_GIVEN_TASK: TScriptedAnswer = {
   toolCalls: [
     { toolName: 'mastra_workspace_read_file', input: { path: '/given-documents/task.md' } }
@@ -148,6 +150,18 @@ describe('reviewDeveloperSession', () => {
     const { reviewerModel } = await runRound({ reviewerAnswers: [READ_GIVEN_REPORT, SAY_DONE] })
 
     expect(JSON.stringify(reviewerModel.prompts[1])).toContain(FILLED_SECTION_TEXT)
+  })
+
+  it('tells the reviewer what the given task and the given report are', async () => {
+    const { reviewerModel } = await runRound({ reviewerAnswers: [SAY_DONE] })
+
+    expect(reviewerModel.prompts[0]).toContainEqual({
+      role: 'system',
+      content:
+        GIVEN_DOCUMENTS_HEADER +
+        '\n- /given-documents/task.md: The task.' +
+        '\n- /given-documents/report.md: The report that the work step wrote in this round.'
+    })
   })
 
   it('runs the reviewer in the work folder of the developer', async () => {
@@ -519,5 +533,24 @@ describe('reviewDeveloperSession with an approved design after a round that requ
     await runLaterReview()
 
     expect(JSON.stringify(reviewerModel.prompts[1])).toContain(FIRST_FINDINGS_TEXT)
+  })
+
+  it('tells the reviewer what the given design and the given findings of the previous round are', async () => {
+    const { reviewerModel, runLaterReview } = await prepareLaterReview({
+      reviewerAnswers: [SAY_DONE],
+      hasDesign: true
+    })
+
+    await runLaterReview()
+
+    expect(reviewerModel.prompts[0]).toContainEqual({
+      role: 'system',
+      content:
+        GIVEN_DOCUMENTS_HEADER +
+        '\n- /given-documents/task.md: The task.' +
+        '\n- /given-documents/design.md: The design that the work step of the cycle "design" wrote in its last round.' +
+        '\n- /given-documents/report.md: The report that the work step wrote in this round.' +
+        '\n- /given-documents/findings.md: The findings that the review step wrote in the previous round.'
+    })
   })
 })
