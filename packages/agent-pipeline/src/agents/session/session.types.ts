@@ -24,6 +24,19 @@ export type TRunAgentSessionOptions = TSessionDirectories & {
 
 export type TAgentSessionEndReason = (typeof AGENT_SESSION_END_REASONS)[number]
 
+export type TSessionPreset = TAgentPreset['session']
+
+export type TAgentStepNotice = {
+  readonly agentStepCount: number
+  readonly instructions: string
+}
+
+export type TAgentStepPlan = {
+  readonly agentStepLimit: number
+  readonly agentStepAllowance: number
+  readonly notices: readonly TAgentStepNotice[]
+}
+
 export type TAgentSessionOutcome = {
   readonly endReason: TAgentSessionEndReason
   readonly finishedDocumentKinds: readonly TWrittenDocumentKind[]

@@ -3,10 +3,11 @@ import { readFinishedDocumentKinds } from '../documents/read-finished-document-k
 import { openGivenDocuments } from '../given-documents/open-given-documents.js'
 import { readSessionVerdict } from '../verdict/read-session-verdict.js'
 
+import { createAgentStepNoticeProcessor } from './create-agent-step-notice-processor.js'
+import { planAgentSteps } from './plan-agent-steps.js'
 import type { TAgentSessionOutcome, TRunAgentSessionOptions } from './session.types.js'
 import { createSessionRequestContext } from './session-request-context.js'
 
-const NO_AGENT_STEP_LIMIT = Number.MAX_SAFE_INTEGER
 const STEP_LIMIT_FINISH_REASON = 'tool-calls'
 
 export async function runAgentSession({
@@ -19,7 +20,7 @@ export async function runAgentSession({
   givenDocumentPaths = []
 }: TRunAgentSessionOptions): Promise<TAgentSessionOutcome> {
   const { writtenDocumentKinds, session } = agentPreset
-  const agentStepLimit = session.limits['agent-step-count']?.maximum ?? NO_AGENT_STEP_LIMIT
+  const { agentStepLimit, agentStepAllowance, notices } = planAgentSteps(session)
   await openGivenDocuments({ sessionDirectory, givenDocumentPaths })
   await openSessionDocuments({ sessionDirectory, writtenDocumentKinds, documentKindPresetByKind })
   const answer = await agent.generate(task, {
@@ -27,11 +28,13 @@ export async function runAgentSession({
       sessionDirectory,
       ...(workDirectory === undefined ? {} : { workDirectory })
     }),
-    maxSteps: agentStepLimit
+    maxSteps: agentStepAllowance,
+    inputProcessors: [createAgentStepNoticeProcessor(notices)]
   })
+  const isStoppedByStepLimit =
+    answer.steps.length > agentStepLimit || answer.finishReason === STEP_LIMIT_FINISH_REASON
   return {
-    endReason:
-      answer.finishReason === STEP_LIMIT_FINISH_REASON ? 'agent-step-limit' : 'agent-ended',
+    endReason: isStoppedByStepLimit ? 'agent-step-limit' : 'agent-ended',
     finishedDocumentKinds: await readFinishedDocumentKinds({
       sessionDirectory,
       writtenDocumentKinds

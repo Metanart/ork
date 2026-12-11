@@ -5,15 +5,18 @@ import { describe, expect, it } from 'vitest'
 import {
   buildAgentPreset,
   buildDocumentKindPresets,
-  type TAgentPreset
+  type TAgentPreset,
+  type TAgentPresetBuildOptions
 } from '@metanart/agent-pipeline-builder'
 
 import {
   createScriptedModel,
+  FINISH_HANDOVER,
   type TScriptedAnswer,
   type TScriptedModel,
   type TScriptedUsage,
   useTemporaryDirectories,
+  WRITE_HANDOVER,
   writeFilledDocumentText
 } from '@/test-fixtures'
 
@@ -48,9 +51,16 @@ const SAY_DONE: TScriptedAnswer = { text: 'The work is done.' }
 
 const createTemporaryDirectory = useTemporaryDirectories()
 
+type TSessionNotices = {
+  readonly warningThresholdRatio?: number
+  readonly reservedAgentStepCount?: number
+}
+
 type TRunOptions = {
   readonly answers: readonly TScriptedAnswer[]
   readonly agentStepLimit?: number | null
+  readonly notices?: TSessionNotices
+  readonly buildOptions?: Partial<TAgentPresetBuildOptions>
   readonly hasWorkDirectory?: boolean
   readonly givenDocumentPaths?: readonly string[]
   readonly usage?: TScriptedUsage
@@ -62,7 +72,16 @@ type TRun = {
   readonly sessionDirectory: string
 }
 
-function buildDeveloperPreset(agentStepLimit: number | null | undefined): TAgentPreset {
+type TUserMessage = {
+  readonly role: 'user'
+  readonly content: readonly { readonly type: string; readonly text?: unknown }[]
+}
+
+function buildDeveloperPreset(
+  agentStepLimit: number | null | undefined,
+  { warningThresholdRatio, reservedAgentStepCount }: TSessionNotices = {},
+  buildOptions: Partial<TAgentPresetBuildOptions> = {}
+): TAgentPreset {
   return buildAgentPreset(
     {
       role: 'developer',
@@ -71,17 +90,80 @@ function buildDeveloperPreset(agentStepLimit: number | null | undefined): TAgent
         : {
             session: {
               limits: { 'agent-step-count': agentStepLimit },
-              notices: { 'warn-before-stop': null }
+              notices: {
+                'warn-before-stop':
+                  warningThresholdRatio === undefined
+                    ? null
+                    : { thresholdRatio: warningThresholdRatio },
+                'write-handover':
+                  reservedAgentStepCount === undefined ? null : { reservedAgentStepCount }
+              }
             }
           })
     },
-    { modelNameByTier: { balanced: 'test-provider/test-model' } }
+    { modelNameByTier: { balanced: 'test-provider/test-model' }, ...buildOptions }
   )
+}
+
+function readNoticeTexts(agentPreset: TAgentPreset): {
+  readonly warningText: string
+  readonly stopText: string
+} {
+  const { notices } = agentPreset.session
+  const warningText = notices['warn-before-stop']?.instructionsBySessionLimit['agent-step-count']
+  const stopText = notices['write-handover']?.instructions
+  if (typeof warningText !== 'string' || typeof stopText !== 'string') {
+    throw new Error('The preset of the test has no texts of its notices')
+  }
+  return { warningText, stopText }
+}
+
+const NOTIFIED_STEP_LIMIT = 5
+const NOTICES: TSessionNotices = { warningThresholdRatio: 0.6, reservedAgentStepCount: 2 }
+const { warningText: WARNING_TEXT, stopText: STOP_TEXT } = readNoticeTexts(
+  buildDeveloperPreset(NOTIFIED_STEP_LIMIT, NOTICES)
+)
+
+function hasRole(message: unknown): message is { readonly role: string } {
+  return (
+    typeof message === 'object' &&
+    message !== null &&
+    'role' in message &&
+    typeof message.role === 'string'
+  )
+}
+
+function isUserMessage(message: unknown): message is TUserMessage {
+  return (
+    hasRole(message) &&
+    message.role === 'user' &&
+    'content' in message &&
+    Array.isArray(message.content)
+  )
+}
+
+function readUserTexts(prompt: readonly unknown[] = []): string[] {
+  return prompt
+    .filter(isUserMessage)
+    .flatMap((message) =>
+      message.content.flatMap((part) =>
+        part.type === 'text' && typeof part.text === 'string' ? [part.text] : []
+      )
+    )
+}
+
+function readConversationRoles(prompt: readonly unknown[] = []): string[] {
+  return prompt
+    .filter(hasRole)
+    .map((message) => message.role)
+    .filter((role) => role !== 'system')
 }
 
 async function runDeveloperSession({
   answers,
   agentStepLimit,
+  notices,
+  buildOptions,
   hasWorkDirectory = false,
   givenDocumentPaths,
   usage
@@ -92,7 +174,7 @@ async function runDeveloperSession({
   await mkdir(workDirectory)
   await writeFile(join(workDirectory, 'notes.txt'), NOTES_TEXT)
   const scriptedModel = createScriptedModel(answers, usage)
-  const agentPreset = buildDeveloperPreset(agentStepLimit)
+  const agentPreset = buildDeveloperPreset(agentStepLimit, notices, buildOptions)
   const outcome = await runAgentSession({
     agent: createAgentFromPreset({
       agentPresetName: 'developer',
@@ -378,5 +460,223 @@ describe('runAgentSession', () => {
       modelCallCount: 9,
       endReason: 'agent-ended'
     })
+  })
+})
+
+describe('runAgentSession with a warning before the stop', () => {
+  it('warns the agent when the count of its steps reaches the threshold', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 4),
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: NOTICES
+    })
+
+    expect(readUserTexts(scriptedModel.prompts[3])).toEqual([TASK, WARNING_TEXT])
+  })
+
+  it('does not warn the agent before the threshold', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 4),
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: NOTICES
+    })
+
+    expect(readUserTexts(scriptedModel.prompts[2])).toEqual([TASK])
+  })
+
+  it('warns the agent once', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 4),
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: NOTICES
+    })
+
+    expect(readUserTexts(scriptedModel.prompts[4])).toEqual([TASK, WARNING_TEXT])
+  })
+
+  it('keeps the warning at its place in the conversation', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 4),
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: NOTICES
+    })
+
+    expect(readConversationRoles(scriptedModel.prompts[4])).toEqual([
+      'user',
+      'assistant',
+      'tool',
+      'assistant',
+      'tool',
+      'assistant',
+      'tool',
+      'user',
+      'assistant',
+      'tool'
+    ])
+  })
+
+  it('warns an agent whose stop notice is off', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 4),
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: { warningThresholdRatio: 0.6 }
+    })
+
+    expect(readUserTexts(scriptedModel.prompts[3])).toEqual([TASK, WARNING_TEXT])
+  })
+
+  it('sends the warning and the stop notice that fall on one step', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 6),
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: { warningThresholdRatio: 1, reservedAgentStepCount: 2 }
+    })
+
+    expect(readUserTexts(scriptedModel.prompts[5])).toEqual([TASK, WARNING_TEXT, STOP_TEXT])
+  })
+
+  it('does not warn an agent whose warning is off', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 4),
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: { reservedAgentStepCount: 2 }
+    })
+
+    expect(readUserTexts(scriptedModel.prompts[3])).toEqual([TASK])
+  })
+
+  it('does not warn an agent whose warning has no text', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 4),
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: NOTICES,
+      buildOptions: { sessionStopEffectInstructions: { 'end-after-agent-step': null } }
+    })
+
+    expect(readUserTexts(scriptedModel.prompts[3])).toEqual([TASK])
+  })
+})
+
+describe('runAgentSession with a stop notice', () => {
+  it('tells the agent that its session is stopped when the count of its steps reaches the limit', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 6),
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: NOTICES
+    })
+
+    expect(readUserTexts(scriptedModel.prompts[5])).toEqual([TASK, WARNING_TEXT, STOP_TEXT])
+  })
+
+  it('does not tell the agent that its session is stopped before the limit', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 6),
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: { reservedAgentStepCount: 2 }
+    })
+
+    expect(readUserTexts(scriptedModel.prompts[4])).toEqual([TASK])
+  })
+
+  it('gives the stopped agent its reserved steps over the limit', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 12),
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: NOTICES
+    })
+
+    expect(scriptedModel.prompts).toHaveLength(7)
+  })
+
+  it('keeps the stop notice at its place in the conversation', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 12),
+      agentStepLimit: 2,
+      notices: { reservedAgentStepCount: 2 }
+    })
+
+    expect(readConversationRoles(scriptedModel.prompts[3])).toEqual([
+      'user',
+      'assistant',
+      'tool',
+      'assistant',
+      'tool',
+      'user',
+      'assistant',
+      'tool'
+    ])
+  })
+
+  it('says that the step limit ended the session when the agent ends within its reserved steps', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: [...repeatAnswer(READ_HANDOVER, 5), SAY_DONE],
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: NOTICES
+    })
+
+    expect({ endReason: outcome.endReason, agentStepCount: outcome.agentStepCount }).toEqual({
+      endReason: 'agent-step-limit',
+      agentStepCount: 6
+    })
+  })
+
+  it('says that the step limit ended the session when the reserved steps run out', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 12),
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: NOTICES
+    })
+
+    expect({ endReason: outcome.endReason, agentStepCount: outcome.agentStepCount }).toEqual({
+      endReason: 'agent-step-limit',
+      agentStepCount: 7
+    })
+  })
+
+  it('names the documents that the agent finished in its reserved steps', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: [...repeatAnswer(READ_HANDOVER, 5), WRITE_HANDOVER, FINISH_HANDOVER, SAY_DONE],
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: NOTICES
+    })
+
+    expect(outcome.finishedDocumentKinds).toEqual(['handover'])
+  })
+
+  it('does not stop an agent that ends its session at the limit', async () => {
+    const { scriptedModel, outcome } = await runDeveloperSession({
+      answers: [...repeatAnswer(READ_HANDOVER, 4), SAY_DONE],
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: NOTICES
+    })
+
+    expect({ modelCallCount: scriptedModel.prompts.length, endReason: outcome.endReason }).toEqual({
+      modelCallCount: 5,
+      endReason: 'agent-ended'
+    })
+  })
+
+  it('gives no reserved steps to an agent whose stop notice has no text', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: repeatAnswer(READ_HANDOVER, 12),
+      agentStepLimit: NOTIFIED_STEP_LIMIT,
+      notices: NOTICES,
+      buildOptions: { sessionNoticeInstructions: { 'write-handover': null } }
+    })
+
+    expect(scriptedModel.prompts).toHaveLength(5)
+  })
+
+  it('does not stop an agent without a step limit whose stop notice is on', async () => {
+    const { scriptedModel, outcome } = await runDeveloperSession({
+      answers: [...repeatAnswer(READ_HANDOVER, 8), SAY_DONE],
+      agentStepLimit: null,
+      notices: { reservedAgentStepCount: 2 }
+    })
+
+    expect({
+      userTexts: readUserTexts(scriptedModel.prompts[8]),
+      endReason: outcome.endReason
+    }).toEqual({ userTexts: [TASK], endReason: 'agent-ended' })
   })
 })

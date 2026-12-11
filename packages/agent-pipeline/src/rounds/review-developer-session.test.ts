@@ -49,6 +49,7 @@ const createTemporaryDirectory = useTemporaryDirectories()
 
 type TRoundRunOptions = {
   readonly developerAnswers?: readonly TScriptedAnswer[]
+  readonly developerStepLimit?: number
   readonly reviewerAnswers: readonly TScriptedAnswer[]
 }
 
@@ -61,6 +62,7 @@ type TRoundRun = {
 
 async function runRound({
   developerAnswers = DEVELOPER_ANSWERS_WITH_REPORT,
+  developerStepLimit,
   reviewerAnswers
 }: TRoundRunOptions): Promise<TRoundRun> {
   const temporaryDirectory = await createTemporaryDirectory()
@@ -77,7 +79,11 @@ async function runRound({
   }
   const developerSession = await runDeveloperSession({
     ...roundTask,
-    developer: createScriptedRoundAgent('developer', developerAnswers).roundAgent
+    developer: createScriptedRoundAgent(
+      'developer',
+      developerAnswers,
+      developerStepLimit === undefined ? {} : { agentStepLimit: developerStepLimit }
+    ).roundAgent
   })
   const reviewer = createScriptedRoundAgent('reviewer', reviewerAnswers)
   const round = await reviewDeveloperSession({
@@ -219,6 +225,51 @@ describe('reviewDeveloperSession', () => {
       hasReviewerFolder: await isThere(join(taskDirectory, 'sessions', '002-reviewer')),
       journalRecordCount: journal.length
     }).toEqual({ hasReviewerFolder: false, journalRecordCount: 2 })
+  })
+
+  it('ends not finished when the step limit stopped the developer after its report', async () => {
+    const { round } = await runRound({
+      developerStepLimit: 2,
+      reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL
+    })
+
+    expect(round).toMatchObject({
+      outcome: 'not-finished',
+      sessions: [
+        {
+          role: 'developer',
+          endReason: 'agent-step-limit',
+          finishedDocuments: [{ kind: 'report' }]
+        }
+      ]
+    })
+  })
+
+  it('names the session of the developer alone when the step limit stopped it', async () => {
+    const { round } = await runRound({
+      developerStepLimit: 2,
+      reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL
+    })
+
+    expect(round.sessions).toHaveLength(1)
+  })
+
+  it('does not start the reviewer when the step limit stopped the developer', async () => {
+    const { reviewerModel } = await runRound({
+      developerStepLimit: 2,
+      reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL
+    })
+
+    expect(reviewerModel.prompts).toHaveLength(0)
+  })
+
+  it('starts the reviewer when the developer ends its session at the step limit', async () => {
+    const { round } = await runRound({
+      developerStepLimit: 3,
+      reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL
+    })
+
+    expect(round.outcome).toBe('approved')
   })
 
   it('ends not finished with the session of the developer alone when it finished no report', async () => {
