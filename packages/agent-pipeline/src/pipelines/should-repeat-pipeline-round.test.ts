@@ -57,6 +57,15 @@ describe('shouldRepeatPipelineRound', () => {
     expect(isRepeated).toBe(true)
   })
 
+  it('repeats a round that required changes when the cycle has one round left', () => {
+    const isRepeated = shouldRepeatPipelineRound({
+      pipelineRun: runDevelopCycle(['changes-required', 'changes-required']),
+      cyclePreset: buildDevelopCyclePreset(3)
+    })
+
+    expect(isRepeated).toBe(true)
+  })
+
   it('repeats no round when the rounds of the cycle reached its round count limit', () => {
     const isRepeated = shouldRepeatPipelineRound({
       pipelineRun: runDevelopCycle(['changes-required', 'changes-required']),
@@ -78,6 +87,15 @@ describe('shouldRepeatPipelineRound', () => {
   it('repeats no round that did not finish', () => {
     const isRepeated = shouldRepeatPipelineRound({
       pipelineRun: runDevelopCycle(['not-finished']),
+      cyclePreset: buildDevelopCyclePreset(3)
+    })
+
+    expect(isRepeated).toBe(false)
+  })
+
+  it('repeats no round in a cycle that ran no round', () => {
+    const isRepeated = shouldRepeatPipelineRound({
+      pipelineRun: runDevelopCycle([]),
       cyclePreset: buildDevelopCyclePreset(3)
     })
 
