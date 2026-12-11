@@ -166,6 +166,7 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
     registeredContextsByDefinition: TContextsByDefinition,
     startedContextsByDefinition: TContextsByDefinition
   ): Promise<IStopFailure[]> {
+    stateHolder.transitionTo('stopping')
     unsubscribeUnstartedModuleHandlers(startedContextsByDefinition)
     return stopModules(registeredContextsByDefinition)
   }

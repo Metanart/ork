@@ -66,7 +66,7 @@ This is a summary of the rules that the stories below verify. If a story and the
 
 ### States
 
-- **Kernel states:** created → registering → starting → running → stopping → stopped, plus "failed".
+- **Kernel states:** created → registering → starting → running → stopping → stopped, plus "failed". The rollback of a failed hook runs in "stopping" and ends in "failed".
 - **A kernel instance is single-use:** after stopping or failing it cannot be started again.
 - **Services:**
   - modules provide services only in the registering state;
@@ -91,7 +91,7 @@ This is a summary of the rules that the stories below verify. If a story and the
 
 ### Errors and events
 
-- **A `register` or `start` failure of module N** — no further `register` or `start` is called; first the subscriptions of every module that was not started, module N included, are removed, then every module whose `register` was called is stopped in reverse order, module N and the modules that were not started included, and the kernel goes to "failed". A started module keeps its subscriptions until its own `stop` has finished.
+- **A `register` or `start` failure of module N** — no further `register` or `start` is called; the kernel moves to "stopping", so the `stop` hooks of the rollback run under the same rules as when the kernel stops; first the subscriptions of every module that was not started, module N included, are removed, then every module whose `register` was called is stopped in reverse order, module N and the modules that were not started included, and the kernel goes to "failed". A started module keeps its subscriptions until its own `stop` has finished.
 - **Errors in `stop`** — the remaining modules are still stopped, the errors are collected into one aggregate error.
 - **Publishing an event** completes when all handlers have finished.
 - **An event handler error** goes to the logger and affects neither the publisher nor other subscribers.
@@ -470,7 +470,8 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 - **States:** created, registering, starting, running, stopping, stopped, failed. A new state holder is in "created".
 - **Allowed transitions:**
   - created → registering → starting → running → stopping → stopped;
-  - to "failed" from created, registering and starting.
+  - to "failed" from created, registering and starting;
+  - for the rollback of a failed hook: registering → stopping and starting → stopping, then stopping → failed.
 - **Any other transition → `INVALID_STATE`**, including moving back, skipping a state and leaving "stopped" or "failed": a kernel instance is single-use.
 - **States of actions.** An action outside its states → `INVALID_STATE`:
 

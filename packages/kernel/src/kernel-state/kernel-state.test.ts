@@ -39,7 +39,10 @@ const allowedTransitions: readonly ITransition[] = [
   { from: 'stopping', to: 'stopped' },
   { from: 'created', to: 'failed' },
   { from: 'registering', to: 'failed' },
-  { from: 'starting', to: 'failed' }
+  { from: 'starting', to: 'failed' },
+  { from: 'registering', to: 'stopping' },
+  { from: 'starting', to: 'stopping' },
+  { from: 'stopping', to: 'failed' }
 ]
 
 const rejectedTransitions: readonly ITransition[] = states.flatMap((from) =>
@@ -116,6 +119,16 @@ describe('createKernelStateHolder', () => {
 
       expect(holder.getState()).toBe('stopped')
     })
+
+    it('goes through a rollback from registering through stopping to failed', () => {
+      const holder = createKernelStateHolder()
+
+      holder.transitionTo('registering')
+      holder.transitionTo('stopping')
+      holder.transitionTo('failed')
+
+      expect(holder.getState()).toBe('failed')
+    })
   })
 
   describe('allowed transitions', () => {
@@ -183,16 +196,13 @@ describe('createKernelStateHolder', () => {
       expect(isKernelError(error, 'INVALID_STATE')).toBe(true)
     })
 
-    it.each(['running', 'stopping'] as const)(
-      'rejects failing from the %s state with INVALID_STATE',
-      (from) => {
-        const holder = holderIn(from)
+    it('rejects failing from the running state with INVALID_STATE', () => {
+      const holder = holderIn('running')
 
-        const error = captureError(() => holder.transitionTo('failed'))
+      const error = captureError(() => holder.transitionTo('failed'))
 
-        expect(isKernelError(error, 'INVALID_STATE')).toBe(true)
-      }
-    )
+      expect(isKernelError(error, 'INVALID_STATE')).toBe(true)
+    })
   })
 
   describe('states of actions', () => {

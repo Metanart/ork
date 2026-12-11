@@ -22,10 +22,10 @@ export interface IKernelStateHolder {
 
 const allowedNextStatesByState: Readonly<Record<TKernelState, readonly TKernelState[]>> = {
   created: ['registering', 'failed'],
-  registering: ['starting', 'failed'],
-  starting: ['running', 'failed'],
+  registering: ['starting', 'stopping', 'failed'],
+  starting: ['running', 'stopping', 'failed'],
   running: ['stopping'],
-  stopping: ['stopped'],
+  stopping: ['stopped', 'failed'],
   stopped: [],
   failed: []
 }

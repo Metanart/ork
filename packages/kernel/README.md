@@ -110,7 +110,7 @@ A kernel moves through these states, in this order and without skipping or going
 
 created, registering, starting, running, stopping, stopped
 
-The kernel moves to **failed** from registering or starting, when `start` fails. A kernel instance is single-use: from stopped or failed it cannot be started again. Any other move fails with `INVALID_STATE`.
+When `start` fails before any hook is called, the kernel moves to **failed** from registering. When a `register` or `start` hook fails, it moves from registering or starting to stopping for the rollback, and from stopping to failed. A kernel instance is single-use: from stopped or failed it cannot be started again. Any other move fails with `INVALID_STATE`.
 
 All modules pass through each kernel state together. The kernel allows a kernel action by the state of the whole kernel, not by the hook of the module that acts, and it does not track which hook of which module is running. A module is trusted to act only from its own hooks. Adding a module to a started kernel, or switching one module off, would need a state for each module, and so it is a change of the kernel. See [Limits](#limits).
 
@@ -145,7 +145,7 @@ An action outside its states fails with `INVALID_STATE`. The state is checked fi
 
 Hooks run one after another: an asynchronous hook finishes before the next hook is called. A hook that never finishes blocks `start`, because the kernel has no hook timeouts.
 
-If step 2 or a later step fails, the kernel moves to failed and `start` rejects. A failure of the module source in step 2 rejects with `MODULE_SOURCE_FAILED`. The errors of the checks in steps 3 to 5 reach the caller as they are: `INVALID_ID`, `INVALID_MANIFEST`, `DUPLICATE_MODULE`, `MISSING_DEPENDENCY`, `DEPENDENCY_CYCLE` and `DUPLICATE_CONTEXT_FIELD`. No hook is called for any of them, not even for the valid modules. An error from a hook, or from the context extension, becomes `LIFECYCLE_FAILED`.
+If step 2 or a later step fails, the kernel moves to failed, after the [rollback](#failures-of-hooks) when a hook failed, and `start` rejects. A failure of the module source in step 2 rejects with `MODULE_SOURCE_FAILED`. The errors of the checks in steps 3 to 5 reach the caller as they are: `INVALID_ID`, `INVALID_MANIFEST`, `DUPLICATE_MODULE`, `MISSING_DEPENDENCY`, `DEPENDENCY_CYCLE` and `DUPLICATE_CONTEXT_FIELD`. No hook is called for any of them, not even for the valid modules. An error from a hook, or from the context extension, becomes `LIFECYCLE_FAILED`.
 
 ### Module order
 
@@ -156,9 +156,10 @@ The module order is topological by `dependsOn`: a module comes after all its dep
 ### Failures of hooks
 
 - **A `register` or `start` hook of module N fails.** The kernel calls no further `register` or `start` hook and rolls back, in this order:
-  1. It removes the subscriptions of every module that was not started, module N included.
-  2. It calls `stop` of every module whose `register` it called, in reverse module order: the modules that were not started, module N and the modules that were started. The kernel is still in the registering or the starting state while these hooks run.
-  3. It moves to failed and rejects `start` with `LIFECYCLE_FAILED` with the id of module N and the original cause.
+  1. It moves to stopping, so the `stop` hooks of the rollback run under the same rules as when the kernel stops.
+  2. It removes the subscriptions of every module that was not started, module N included.
+  3. It calls `stop` of every module whose `register` it called, in reverse module order: the modules that were not started, module N and the modules that were started.
+  4. It moves to failed and rejects `start` with `LIFECYCLE_FAILED` with the id of module N and the original cause.
 
   A failing `stop` hook does not interrupt the rollback. The failures of the rollback are attached to the `LIFECYCLE_FAILED` error as a list of module ids and causes.
 
