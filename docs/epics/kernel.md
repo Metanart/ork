@@ -122,7 +122,7 @@ Every kernel error has a code, a module id (where applicable) and the original c
 | `INVALID_STATE`                 | an action in the wrong state: providing a service outside registering, a repeated `start`, etc.                                                                                                 |
 | `LIFECYCLE_FAILED`              | a `register` or `start` hook failed, or the context extension threw; contains the module id and the cause                                                                                       |
 | `STOP_FAILED`                   | errors during stopping; contains a list of modules and causes                                                                                                                                   |
-| `MODULE_SOURCE_FAILED`          | the module source failed to return the module list                                                                                                                                              |
+| `MODULE_SOURCE_FAILED`          | the module source failed to return the module list, or the static list or the returned value is not an array                                                                                    |
 | `DUPLICATE_CONTEXT_FIELD`       | the context extension of the environment returns a field the base module context already has; contains the module id                                                                            |
 | `INVALID_CONTEXT_EXTENSION`     | the context extension of the environment returns a result that is not a plain object with enumerable data fields; contains the module id                                                        |
 
@@ -415,13 +415,15 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 
 - the kernel accepts a static list and preserves module order;
 - the kernel accepts an asynchronous source;
-- a source failure → `MODULE_SOURCE_FAILED` with the cause, the state is "failed".
+- a source failure → `MODULE_SOURCE_FAILED` with the cause, the state is "failed";
+- a static source or a returned value that is not an array → `MODULE_SOURCE_FAILED` with no cause at start, the state is "failed"; creating the kernel with a static source that is not an array does not throw.
 
 **Decisions made during delivery, pinned by the tests of the kernel unit:**
 
 - **The option keeps the name `modules`.** It takes a static list or an asynchronous function that returns the list. Reason: by the naming rule a field that holds a module source would be `moduleSource`, but the rename would touch about 90 calls of `createKernel`, and code that passes a list compiles and behaves as before.
 - **The source is called once, when the kernel starts, not when it is created.** A second `start` while the source has not returned is rejected with `INVALID_STATE`, and the source is not called again. Reason: the story left both points open, and the tests derived them from the kernel rules.
 - **Any failure of the source is `MODULE_SOURCE_FAILED`.** A source that throws synchronously fails like one that rejects. Any error of the source, a kernel error included, becomes the cause of `MODULE_SOURCE_FAILED`, which carries no module id. Reason: the story left it open, and the tests read the meaning of `MODULE_SOURCE_FAILED`, "the module source failed to return the module list", as covering both.
+- **A source that gives something other than an array is `MODULE_SOURCE_FAILED` at start.** It has no cause, because nothing was thrown. A static source that is not an array is kept as it is when the kernel is created, so that creating the kernel still checks nothing. Reason: before, a function that returned a module namespace object or `undefined` failed `start` with a raw `TypeError`, a static source that is not iterable made `createKernel` throw a raw `TypeError`, and a string was split into characters that failed as definitions.
 - **The errors of the returned list are reported as themselves.** An error of the list, such as `DUPLICATE_MODULE` or `INVALID_MANIFEST`, and a hook failure are not wrapped in `MODULE_SOURCE_FAILED`. No reason was recorded at delivery: the pull request lists it among the changes only.
 
 ### K11. Host API

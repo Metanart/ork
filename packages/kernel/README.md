@@ -287,6 +287,7 @@ The module source is what the kernel receives its module definitions from: a sta
 
 - A static list is copied when the kernel is created.
 - A function is called once, at the start of `start`. If it throws or rejects, `start` rejects with `MODULE_SOURCE_FAILED` and the original cause, and the kernel moves to failed. The errors that checking and resolving the list raise are not wrapped in it.
+- The list, static or returned, is an array. A static source that is not an array is kept as it is when the kernel is created, so that creating the kernel checks nothing. If the static source, or what the function returns, is not an array, such as a module namespace object, `undefined` or a `Set`, `start` rejects with `MODULE_SOURCE_FAILED` with no cause, and the kernel moves to failed.
 
 ## Errors
 
@@ -318,7 +319,7 @@ Every kernel error is an instance of `KernelError`, which extends `Error`. It ha
 | `INVALID_STATE`                 | a kernel action or a move of the kernel state in a state that does not allow it                                                | no                                    |                                                                            |
 | `LIFECYCLE_FAILED`              | a `register` or `start` hook failed, or the context extension threw                                                            | yes                                   | `failures`: the failures of the rollback                                   |
 | `STOP_FAILED`                   | one or more `stop` hooks failed                                                                                                | no                                    | `failures`: every failed module with its `cause`                           |
-| `MODULE_SOURCE_FAILED`          | the module source failed to return the module list                                                                             | no                                    |                                                                            |
+| `MODULE_SOURCE_FAILED`          | the module source failed to return the module list, or the static list or the returned value is not an array                   | no                                    |                                                                            |
 | `DUPLICATE_CONTEXT_FIELD`       | the context extension returns a base field                                                                                     | yes                                   |                                                                            |
 | `INVALID_CONTEXT_EXTENSION`     | the context extension returns a result that is not a plain object with enumerable data fields                                  | yes                                   |                                                                            |
 

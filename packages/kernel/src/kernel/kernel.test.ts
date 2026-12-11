@@ -17,7 +17,7 @@ import type { IModuleContext } from '../module-context/module-context.js'
 import { defineModule } from '../module-definition/module-definition.js'
 import type { IModuleManifest } from '../module-manifest/module-manifest.js'
 
-import type { IKernel } from './kernel.js'
+import type { IKernel, IKernelOptions } from './kernel.js'
 import { createKernel } from './kernel.js'
 
 interface IUsersService {
@@ -88,6 +88,12 @@ function listReachableValues(context: object): readonly unknown[] {
   return Object.values(context).flatMap((field: unknown) =>
     typeof field === 'object' && field !== null ? [field, ...Object.values(field)] : [field]
   )
+}
+
+function createKernelWithUntypedModules(modules: unknown): IKernel {
+  const options: IKernelOptions = { modules: [] }
+  Reflect.set(options, 'modules', modules)
+  return createKernel(options)
 }
 
 function createDeferred(): IDeferred {
@@ -857,6 +863,47 @@ describe('createKernel', () => {
       await expect(kernel.start()).rejects.toThrow()
 
       expect(moduleSource).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([[{ default: [] }], [undefined], ['users'], [new Set()]])(
+      'rejects start with MODULE_SOURCE_FAILED carrying no cause when the asynchronous module source returns %s, which is not a list',
+      async (returnedModules) => {
+        const kernel = createKernelWithUntypedModules(async () => returnedModules)
+
+        const starting = kernel.start()
+
+        await expectKernelErrorRejection(starting, 'MODULE_SOURCE_FAILED')
+        await expect(starting).rejects.not.toHaveProperty('cause')
+      }
+    )
+
+    it.each([[{ default: [] }], [null], ['users'], [new Set()]])(
+      'creates a kernel in the created state when the static module source %s is not a list',
+      (modules) => {
+        const kernel = createKernelWithUntypedModules(modules)
+
+        expect(kernel.getState()).toBe('created')
+      }
+    )
+
+    it.each([[{ default: [] }], [null], ['users'], [new Set()]])(
+      'rejects start with MODULE_SOURCE_FAILED carrying no cause when the static module source %s is not a list',
+      async (modules) => {
+        const kernel = createKernelWithUntypedModules(modules)
+
+        const starting = kernel.start()
+
+        await expectKernelErrorRejection(starting, 'MODULE_SOURCE_FAILED')
+        await expect(starting).rejects.not.toHaveProperty('cause')
+      }
+    )
+
+    it('is in the failed state after the module source returns something that is not a list', async () => {
+      const kernel = createKernelWithUntypedModules(async () => ({ default: [] }))
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(kernel.getState()).toBe('failed')
     })
 
     it('rejects start with DUPLICATE_MODULE, not MODULE_SOURCE_FAILED, when the asynchronous module source returns two modules with the same id', async () => {

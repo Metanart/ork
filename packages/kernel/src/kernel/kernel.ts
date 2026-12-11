@@ -55,13 +55,19 @@ type TContextsByDefinition = ReadonlyMap<IModuleDefinition<IModuleContext>, IMod
 
 type TStartHookName = 'register' | 'start'
 
+function isList(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value)
+}
+
 export function createKernel<GEnvironmentContext extends object>(
   options: IEnvironmentKernelOptions<GEnvironmentContext>
 ): IKernel
 export function createKernel(options: IKernelOptions): IKernel
 export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions<object>): IKernel {
   const moduleSource =
-    typeof options.modules === 'function' ? options.modules : [...options.modules]
+    typeof options.modules === 'function' || !isList(options.modules)
+      ? options.modules
+      : [...options.modules]
   const contextExtension = 'contextExtension' in options ? options.contextExtension : undefined
   const logger = options.logger ?? createConsoleLogger()
   const stateHolder = createKernelStateHolder()
@@ -188,7 +194,7 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
     }
   }
 
-  async function getModules(): Promise<readonly IModuleDefinition<IModuleContext>[]> {
+  async function readModuleSource(): Promise<readonly IModuleDefinition<IModuleContext>[]> {
     if (typeof moduleSource !== 'function') {
       return moduleSource
     }
@@ -200,6 +206,16 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
         cause
       })
     }
+  }
+
+  async function getModules(): Promise<readonly IModuleDefinition<IModuleContext>[]> {
+    const modules = await readModuleSource()
+    if (!isList(modules)) {
+      throw new KernelError('MODULE_SOURCE_FAILED', {
+        message: 'The module source did not give a list of modules'
+      })
+    }
+    return modules
   }
 
   async function runStart(): Promise<void> {
