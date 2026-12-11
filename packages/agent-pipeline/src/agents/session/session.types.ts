@@ -17,6 +17,7 @@ export type TRunAgentSessionOptions = TSessionDirectories & {
   readonly agentPreset: TAgentPreset
   readonly documentKindPresetByKind: TDocumentKindPresetByKind
   readonly task: string
+  readonly givenDocumentPaths?: readonly string[]
 }
 
 export type TAgentSessionEndReason = 'agent-ended' | 'agent-step-limit'

@@ -1,5 +1,6 @@
 import { openSessionDocuments } from '../documents/open-session-documents.js'
 import { readFinishedDocumentKinds } from '../documents/read-finished-document-kinds.js'
+import { openGivenDocuments } from '../given-documents/open-given-documents.js'
 import { readSessionVerdict } from '../verdict/read-session-verdict.js'
 
 import type { TAgentSessionOutcome, TRunAgentSessionOptions } from './session.types.js'
@@ -14,10 +15,12 @@ export async function runAgentSession({
   documentKindPresetByKind,
   task,
   sessionDirectory,
-  workDirectory
+  workDirectory,
+  givenDocumentPaths = []
 }: TRunAgentSessionOptions): Promise<TAgentSessionOutcome> {
   const { writtenDocumentKinds, session } = agentPreset
   const agentStepLimit = session.limits['agent-step-count']?.maximum ?? NO_AGENT_STEP_LIMIT
+  await openGivenDocuments({ sessionDirectory, givenDocumentPaths })
   await openSessionDocuments({ sessionDirectory, writtenDocumentKinds, documentKindPresetByKind })
   const answer = await agent.generate(task, {
     requestContext: createSessionRequestContext({

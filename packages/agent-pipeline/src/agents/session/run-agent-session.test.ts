@@ -50,6 +50,7 @@ type TRunOptions = {
   readonly answers: readonly TScriptedAnswer[]
   readonly agentStepLimit?: number | null
   readonly hasWorkDirectory?: boolean
+  readonly givenDocumentPaths?: readonly string[]
 }
 
 type TRun = {
@@ -78,7 +79,8 @@ function buildDeveloperPreset(agentStepLimit: number | null | undefined): TAgent
 async function runDeveloperSession({
   answers,
   agentStepLimit,
-  hasWorkDirectory = false
+  hasWorkDirectory = false,
+  givenDocumentPaths
 }: TRunOptions): Promise<TRun> {
   const temporaryDirectory = await createTemporaryDirectory()
   const sessionDirectory = join(temporaryDirectory, 'tasks', 'session')
@@ -98,7 +100,8 @@ async function runDeveloperSession({
     documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
     task: TASK,
     sessionDirectory,
-    ...(hasWorkDirectory ? { workDirectory } : {})
+    ...(hasWorkDirectory ? { workDirectory } : {}),
+    ...(givenDocumentPaths === undefined ? {} : { givenDocumentPaths })
   })
   return { outcome, scriptedModel, sessionDirectory }
 }
@@ -146,6 +149,51 @@ describe('runAgentSession', () => {
     const { scriptedModel } = await runDeveloperSession({ answers: [READ_NOTES, SAY_DONE] })
 
     expect(JSON.stringify(scriptedModel.prompts[1])).not.toContain(NOTES_TEXT)
+  })
+
+  it('gives the given documents to the agent', async () => {
+    const givenReportPath = join(await createTemporaryDirectory(), 'report.md')
+    await writeFile(givenReportPath, 'The report of another agent.')
+
+    const { scriptedModel } = await runDeveloperSession({
+      answers: [
+        {
+          toolCalls: [
+            {
+              toolName: 'mastra_workspace_read_file',
+              input: { path: '/given-documents/report.md' }
+            }
+          ]
+        },
+        SAY_DONE
+      ],
+      givenDocumentPaths: [givenReportPath]
+    })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain('The report of another agent.')
+  })
+
+  it('does not start the agent when a given document is not there', async () => {
+    const missingPath = join(await createTemporaryDirectory(), 'report.md')
+    const scriptedModel = createScriptedModel([SAY_DONE])
+    const agentPreset = buildDeveloperPreset(undefined)
+
+    const session = runAgentSession({
+      agent: createAgentFromPreset({
+        agentPresetName: 'developer',
+        agentPreset,
+        documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
+        resolveModel: () => scriptedModel.model
+      }),
+      agentPreset,
+      documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
+      task: TASK,
+      sessionDirectory: join(await createTemporaryDirectory(), 'session'),
+      givenDocumentPaths: [missingPath]
+    })
+
+    await expect(session).rejects.toMatchObject({ code: 'GIVEN_DOCUMENT_MISSING' })
+    expect(scriptedModel.prompts).toHaveLength(0)
   })
 
   it('names the documents that the agent finished', async () => {

@@ -11,10 +11,13 @@ export { createAgentFromPreset } from './create-agent-from-preset.js'
 export { createAgentsFromPresets } from './create-agents-from-presets.js'
 export { openSessionDocuments } from './documents/open-session-documents.js'
 export { readFinishedDocumentKinds } from './documents/read-finished-document-kinds.js'
+export { resolveDocumentFilePath } from './documents/session-document-paths.js'
 export type {
   TOpenSessionDocumentsOptions,
   TReadFinishedDocumentKindsOptions
 } from './documents/session-documents.types.js'
+export type { TOpenGivenDocumentsOptions } from './given-documents/given-documents.types.js'
+export { openGivenDocuments } from './given-documents/open-given-documents.js'
 export { runAgentSession } from './session/run-agent-session.js'
 export type {
   TAgentSessionEndReason,
