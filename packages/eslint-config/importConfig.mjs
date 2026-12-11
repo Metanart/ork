@@ -7,7 +7,7 @@ export const importConfig = {
     'import/extensions': ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'],
     'import/resolver': {
       typescript: {
-        project: ['./packages/*/tsconfig.json']
+        project: ['./packages/*/tsconfig.json', './modules/*/tsconfig.json']
       }
     }
   },
