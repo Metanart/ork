@@ -1,6 +1,6 @@
-import type { TCommonStopEffect } from '../../../../shared/stops/stops.types.js'
+import type { TAgentSessionStopEffect } from '../../../../agent/scopes/session/stops/agent-session-stop-effects.types.js'
 
 export type TPipelineStepStopEffect =
-  | TCommonStopEffect
+  | TAgentSessionStopEffect
   /** Lets the running agent session of the step finish and starts no next one. */
   | 'end-after-agent-session'

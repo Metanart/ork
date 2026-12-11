@@ -1,8 +1,6 @@
-import type { TCommonStopEffect } from '../../../../shared/stops/stops.types.js'
+import type { TPipelineCycleStopEffect } from '../../cycle/stops/pipeline-cycle-stop-effects.types.js'
 
 export type TPipelineStopEffect =
-  | TCommonStopEffect
-  /** Lets the running step of the pipeline finish and starts no next one. */
-  | 'end-after-pipeline-step'
-  /** Does not start the next step of the pipeline and lets the steps after it go on. */
-  | 'skip-pipeline-step'
+  | TPipelineCycleStopEffect
+  /** Lets the running cycle finish and starts no next one. */
+  | 'end-after-cycle'
