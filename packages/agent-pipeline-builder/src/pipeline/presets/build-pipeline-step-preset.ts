@@ -12,6 +12,7 @@ import type {
 } from '../scopes/step/documents/pipeline-given-documents.types.js'
 import { ROUND_GIVEN_DOCUMENTS_BY_PIPELINE_STEP_KIND } from '../scopes/step/documents/round-given-documents-by-pipeline-step-kind.js'
 import { AGENT_TOOLS_BY_PIPELINE_STEP_KIND } from '../scopes/step/kinds/agent-tools-by-pipeline-step-kind.js'
+import { DEFAULT_PIPELINE_STEP_LIMIT_INSTRUCTIONS } from '../scopes/step/limits/pipeline-step-limit-instructions.js'
 import { DEFAULT_PIPELINE_STEP_LIMIT_MAXIMUMS } from '../scopes/step/limits/pipeline-step-limit-maximums.js'
 import { DEFAULT_PIPELINE_STEP_LIMIT_STOP_EFFECTS } from '../scopes/step/limits/pipeline-step-limit-stop-effects.js'
 import { PIPELINE_STEP_LIMIT_UNIT_BY_LIMIT } from '../scopes/step/limits/pipeline-step-limit-unit-by-limit.js'
@@ -24,6 +25,7 @@ import type {
   TPipelineStepPreset,
   TPipelineStepPresetBuildParameters
 } from './pipeline-presets.types.js'
+import { resolvePipelineScopeLimitInstructions } from './resolve-pipeline-scope-limit-instructions.js'
 
 function findStepAgentPreset(parameters: TPipelineStepPresetBuildParameters): TAgentPreset {
   const { cycleName, stepKind, stepDefinition, agentPresetByName } = parameters
@@ -109,6 +111,15 @@ export function buildPipelineStepPreset(
   assertStepAgentTools(agentPreset, parameters)
   assertStepAgentResultDocument(agentPreset, parameters)
 
+  const limitSettings = buildLimitSettings<TPipelineStepLimit, TPipelineStepStopEffect>({
+    limits: PIPELINE_STEP_LIMITS,
+    unitByLimit: PIPELINE_STEP_LIMIT_UNIT_BY_LIMIT,
+    defaultMaximums: DEFAULT_PIPELINE_STEP_LIMIT_MAXIMUMS,
+    defaultStopEffects: DEFAULT_PIPELINE_STEP_LIMIT_STOP_EFFECTS,
+    customMaximums: parameters.stepDefinition.limits ?? {},
+    customStopEffects: parameters.stepDefinition.limitStopEffects ?? {}
+  })
+
   return {
     agentPresetName: parameters.stepDefinition.agentPresetName,
     resultDocumentKind: parameters.resultDocumentKindByStepKind[parameters.stepKind],
@@ -118,13 +129,14 @@ export function buildPipelineStepPreset(
       ...parameters.cycleGivenDocuments,
       ...buildRoundGivenDocuments(parameters)
     ],
-    limits: buildLimitSettings<TPipelineStepLimit, TPipelineStepStopEffect>({
-      limits: PIPELINE_STEP_LIMITS,
-      unitByLimit: PIPELINE_STEP_LIMIT_UNIT_BY_LIMIT,
-      defaultMaximums: DEFAULT_PIPELINE_STEP_LIMIT_MAXIMUMS,
-      defaultStopEffects: DEFAULT_PIPELINE_STEP_LIMIT_STOP_EFFECTS,
-      customMaximums: parameters.stepDefinition.limits ?? {},
-      customStopEffects: parameters.stepDefinition.limitStopEffects ?? {}
-    })
+    limitInstructions: [
+      ...parameters.upperScopeLimitInstructions,
+      ...resolvePipelineScopeLimitInstructions<TPipelineStepLimit>({
+        limits: PIPELINE_STEP_LIMITS,
+        limitSettings,
+        defaultInstructions: DEFAULT_PIPELINE_STEP_LIMIT_INSTRUCTIONS
+      })
+    ],
+    limits: limitSettings
   }
 }

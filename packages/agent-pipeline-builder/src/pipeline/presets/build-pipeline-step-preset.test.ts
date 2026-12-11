@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { buildAgentPreset } from '../../agent/presets/build-agent-preset.js'
+import { DEFAULT_PIPELINE_CYCLE_LIMIT_INSTRUCTIONS } from '../scopes/cycle/limits/pipeline-cycle-limit-instructions.js'
+import { DEFAULT_PIPELINE_LIMIT_INSTRUCTIONS } from '../scopes/pipeline/limits/pipeline-limit-instructions.js'
+import { DEFAULT_PIPELINE_ROUND_LIMIT_INSTRUCTIONS } from '../scopes/round/limits/pipeline-round-limit-instructions.js'
+import { DEFAULT_PIPELINE_STEP_LIMIT_INSTRUCTIONS } from '../scopes/step/limits/pipeline-step-limit-instructions.js'
 
 import { buildPipelinePreset } from './build-pipeline-preset.js'
 import type {
@@ -332,6 +336,100 @@ describe('buildPipelinePreset', () => {
         laterRound:
           'The review of the previous round found problems in the work. Read the given documents and fix each problem. Finish your report when the work is done.'
       }
+    ])
+  })
+
+  it('gives the sessions of a step the instructions of the switched on limits of the pipeline, its cycle, its round and the step, in this order', () => {
+    const pipelinePreset = buildPipelinePreset(
+      {
+        limits: { 'agent-session-count': 12, duration: 7_200_000 },
+        cycles: [
+          {
+            ...DEVELOP_CYCLE_DEFINITION,
+            limits: { cost: 10_000_000 },
+            round: {
+              limits: { 'token-count': 1_000_000 },
+              steps: {
+                work: { ...WORK_STEP_DEFINITION, limits: { 'agent-session-count': 2 } },
+                review: REVIEW_STEP_DEFINITION
+              }
+            }
+          }
+        ]
+      },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.map((cyclePreset) => cyclePreset.round.steps.work.limitInstructions)
+    ).toStrictEqual([
+      [
+        DEFAULT_PIPELINE_LIMIT_INSTRUCTIONS.duration,
+        DEFAULT_PIPELINE_LIMIT_INSTRUCTIONS['agent-session-count'],
+        DEFAULT_PIPELINE_CYCLE_LIMIT_INSTRUCTIONS.cost,
+        DEFAULT_PIPELINE_CYCLE_LIMIT_INSTRUCTIONS['round-count'],
+        DEFAULT_PIPELINE_ROUND_LIMIT_INSTRUCTIONS['token-count'],
+        DEFAULT_PIPELINE_STEP_LIMIT_INSTRUCTIONS['agent-session-count']
+      ]
+    ])
+  })
+
+  it('gives the sessions of the steps no limit instructions when every limit is switched off', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { cycles: [{ ...DEVELOP_CYCLE_DEFINITION, limits: { 'round-count': null } }] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.flatMap((cyclePreset) => [
+        cyclePreset.round.steps.work.limitInstructions,
+        cyclePreset.round.steps.review.limitInstructions
+      ])
+    ).toStrictEqual([[], []])
+  })
+
+  it('gives the instructions of the limits of a step only to the sessions of that step', () => {
+    const pipelinePreset = buildPipelinePreset(
+      {
+        cycles: [
+          {
+            name: 'develop',
+            round: {
+              steps: {
+                work: { ...WORK_STEP_DEFINITION, limits: { duration: 600_000 } },
+                review: REVIEW_STEP_DEFINITION
+              }
+            }
+          }
+        ]
+      },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.map((cyclePreset) => cyclePreset.round.steps.review.limitInstructions)
+    ).toStrictEqual([[DEFAULT_PIPELINE_CYCLE_LIMIT_INSTRUCTIONS['round-count']]])
+  })
+
+  it('gives the instructions of the limits of a cycle only to the sessions of that cycle', () => {
+    const pipelinePreset = buildPipelinePreset(
+      {
+        cycles: [
+          { ...DESIGN_CYCLE_DEFINITION, limits: { cost: 5_000_000 } },
+          DEVELOP_AFTER_DESIGN_CYCLE_DEFINITION
+        ]
+      },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.map((cyclePreset) => cyclePreset.round.steps.work.limitInstructions)
+    ).toStrictEqual([
+      [
+        DEFAULT_PIPELINE_CYCLE_LIMIT_INSTRUCTIONS.cost,
+        DEFAULT_PIPELINE_CYCLE_LIMIT_INSTRUCTIONS['round-count']
+      ],
+      [DEFAULT_PIPELINE_CYCLE_LIMIT_INSTRUCTIONS['round-count']]
     ])
   })
 })

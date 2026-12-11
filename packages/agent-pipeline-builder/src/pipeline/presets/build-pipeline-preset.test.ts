@@ -290,6 +290,9 @@ const WORKFLOW_CYCLE_NAMES = [
   { pipelineName: 'design-then-develop', cycleNames: ['design', 'develop'] }
 ] as const
 
+const WORKFLOW_ROUND_LIMIT_INSTRUCTIONS =
+  'The cycle of the pipeline you work in has a limit on its rounds, and the first round counts too. Leave nothing for a later round that you can finish in this one.'
+
 function catchError(run: () => unknown): unknown {
   try {
     run()
@@ -853,6 +856,28 @@ describe('buildPipelinePreset for the workflows of agent-pipeline', () => {
 
       expect(listSwitchedOnPipelineLimits(pipelinePreset)).toStrictEqual(
         cycleNames.map((cycleName) => 'round-count of the cycle ' + cycleName)
+      )
+    }
+  )
+
+  it.each(WORKFLOW_CYCLE_NAMES)(
+    'tells every session of $pipelineName about the round limit of its cycle and about no other limit',
+    ({ pipelineName, cycleNames }) => {
+      const pipelinePreset = buildPipelinePreset(
+        WORKFLOW_PIPELINE_PRESET_DEFINITION_BY_NAME[pipelineName],
+        AGENT_PRESET_BY_NAME
+      )
+
+      expect(
+        pipelinePreset.cycles.flatMap((cyclePreset) => [
+          cyclePreset.round.steps.work.limitInstructions,
+          cyclePreset.round.steps.review.limitInstructions
+        ])
+      ).toStrictEqual(
+        cycleNames.flatMap(() => [
+          [WORKFLOW_ROUND_LIMIT_INSTRUCTIONS],
+          [WORKFLOW_ROUND_LIMIT_INSTRUCTIONS]
+        ])
       )
     }
   )

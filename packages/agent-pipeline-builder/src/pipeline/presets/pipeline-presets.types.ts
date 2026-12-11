@@ -88,6 +88,8 @@ export type TPipelineStepPreset = {
   sessionTask: TPipelineStepSessionTask
   /** The documents that a session of the step gets, in the order of the list. */
   givenDocuments: readonly TPipelineGivenDocument[]
+  /** Texts about the switched on limits of the pipeline, the cycle, the round and the step, in this order. An adapter gives them to every session of the step next to the instructions of its agent. */
+  limitInstructions: readonly string[]
   limits: TPipelineStepLimitSettings
 }
 
@@ -113,6 +115,7 @@ export type TPipelinePresetByName = Readonly<Record<string, TPipelinePreset>>
 export type TPipelineCyclePresetBuildParameters = {
   cycleDefinition: TPipelineCyclePresetDefinition
   earlierCycleDefinitions: readonly TPipelineCyclePresetDefinition[]
+  upperScopeLimitInstructions: readonly string[]
   agentPresetByName: TAgentPresetByName
 }
 
@@ -120,6 +123,7 @@ export type TPipelineRoundPresetBuildParameters = {
   cycleName: string
   roundDefinition: TPipelineRoundPresetDefinition
   cycleGivenDocuments: readonly TPipelineCycleGivenDocument[]
+  upperScopeLimitInstructions: readonly string[]
   agentPresetByName: TAgentPresetByName
 }
 
@@ -129,5 +133,6 @@ export type TPipelineStepPresetBuildParameters = {
   stepDefinition: TPipelineStepPresetDefinition
   resultDocumentKindByStepKind: TPipelineResultDocumentKindByStepKind
   cycleGivenDocuments: readonly TPipelineCycleGivenDocument[]
+  upperScopeLimitInstructions: readonly string[]
   agentPresetByName: TAgentPresetByName
 }
