@@ -50,6 +50,7 @@ const createTemporaryDirectory = useTemporaryDirectories()
 
 type TWorkflowRunOptions = {
   readonly developerAnswers?: readonly TScriptedAnswer[]
+  readonly developerStepLimit?: number
   readonly reviewerAnswers?: readonly TScriptedAnswer[]
   readonly taskId?: string
   readonly hasWorkDirectory?: boolean
@@ -66,6 +67,7 @@ type TWorkflowRun = {
 
 async function runWorkflow({
   developerAnswers = DEVELOPER_ANSWERS_WITH_REPORT,
+  developerStepLimit,
   reviewerAnswers = REVIEWER_ANSWERS_WITH_APPROVAL,
   taskId = TASK_ID,
   hasWorkDirectory = false,
@@ -76,7 +78,11 @@ async function runWorkflow({
   const workDirectory = join(temporaryDirectory, 'work')
   await mkdir(workDirectory)
   await writeFile(join(workDirectory, 'notes.txt'), NOTES_TEXT)
-  const developer = createScriptedRoundAgent('developer', developerAnswers)
+  const developer = createScriptedRoundAgent(
+    'developer',
+    developerAnswers,
+    developerStepLimit === undefined ? {} : { agentStepLimit: developerStepLimit }
+  )
   const reviewer = createScriptedRoundAgent('reviewer', reviewerAnswers)
   const workflow = createDevelopAndReviewWorkflow({
     developer: developer.roundAgent,
@@ -163,6 +169,29 @@ describe('createDevelopAndReviewWorkflow', () => {
 
   it('does not start the reviewer when the developer finished no report', async () => {
     const { reviewerModel } = await runWorkflow({ developerAnswers: [SAY_DONE] })
+
+    expect(reviewerModel.prompts).toHaveLength(0)
+  })
+
+  it('ends not finished when the step limit stopped the developer after its report', async () => {
+    const { result } = await runWorkflow({ developerStepLimit: 2 })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'not-finished',
+        rounds: [
+          {
+            outcome: 'not-finished',
+            sessions: [{ role: 'developer', endReason: 'agent-step-limit' }]
+          }
+        ]
+      }
+    })
+  })
+
+  it('does not start the reviewer when the step limit stopped the developer', async () => {
+    const { reviewerModel } = await runWorkflow({ developerStepLimit: 2 })
 
     expect(reviewerModel.prompts).toHaveLength(0)
   })

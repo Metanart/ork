@@ -1,5 +1,6 @@
 import { basename, join } from 'node:path'
 
+import type { TAgentSessionEndReason } from '@/agents'
 import { openTaskFolder } from '@/tasks'
 
 import { resolveRoundDocumentPath } from './resolve-round-document-path.js'
@@ -11,6 +12,8 @@ import {
   formatReviewerSessionTask
 } from './round-session-tasks.js'
 import { runRoundSession } from './run-round-session.js'
+
+const AGENT_ENDED_SESSION_END_REASON: TAgentSessionEndReason = 'agent-ended'
 
 export async function reviewDeveloperSession({
   tasksDirectory,
@@ -29,7 +32,7 @@ export async function reviewDeveloperSession({
   const report = developerSession.finishedDocuments.find(
     (finishedDocument) => finishedDocument.kind === REPORT_DOCUMENT_KIND
   )
-  if (report === undefined) {
+  if (report === undefined || developerSession.endReason !== AGENT_ENDED_SESSION_END_REASON) {
     return { outcome: NOT_FINISHED_ROUND_OUTCOME, sessions: [developerSession] }
   }
   const reportPath = join(taskDirectory, report.path)
