@@ -155,13 +155,14 @@ The module order is topological by `dependsOn`: a module comes after all its dep
 
 ### Failures of hooks
 
-- **A `register` hook fails.** The start stops. No further hook is called, no module is started, nothing is rolled back. `start` rejects with `LIFECYCLE_FAILED` with the id of the module and the original cause.
-- **A `start` hook of module N fails.** The kernel rolls back, in this order:
-  1. It removes the subscriptions of module N and of every module that was not started.
-  2. It stops the modules that were started, in reverse order. The `stop` hook of module N is not called. The kernel is still in the starting state while these hooks run.
+- **A `register` or `start` hook of module N fails.** The kernel calls no further `register` or `start` hook and rolls back, in this order:
+  1. It removes the subscriptions of every module that was not started, module N included.
+  2. It calls `stop` of every module whose `register` it called, in reverse module order: the modules that were not started, module N and the modules that were started. The kernel is still in the registering or the starting state while these hooks run.
   3. It moves to failed and rejects `start` with `LIFECYCLE_FAILED` with the id of module N and the original cause.
 
   A failing `stop` hook does not interrupt the rollback. The failures of the rollback are attached to the `LIFECYCLE_FAILED` error as a list of module ids and causes.
+
+  So the kernel calls `stop` of a module once if it called its `register`, whether the hooks of the module finished or not. A `stop` hook releases what its module holds and does not rely on its `start` or `register` having finished.
 
 - **A context extension throws for module X.** It is a failure of X before any hook has run: `LIFECYCLE_FAILED` with the id of X and the original cause, and no hook is called.
 - **A context extension returns a base field.** `DUPLICATE_CONTEXT_FIELD`, not wrapped in `LIFECYCLE_FAILED`. It is a mistake in how the kernel is set up, like an invalid manifest, not a failure of a hook.
@@ -293,7 +294,7 @@ Every kernel error is an instance of `KernelError`, which extends `Error`. It ha
 | `EXTENSION_POINT_ACCESS_DENIED` | a module contributes to or reads an extension point whose key it may not use                                                   | yes                                   |                                                                            |
 | `EVENT_ACCESS_DENIED`           | a module subscribes to an event whose key it may not use                                                                       | yes                                   |                                                                            |
 | `INVALID_STATE`                 | a kernel action or a move of the kernel state in a state that does not allow it                                                | no                                    |                                                                            |
-| `LIFECYCLE_FAILED`              | a `register` or `start` hook failed, or the context extension threw                                                            | yes                                   | `failures`: the failures of the rollback, empty after a `register` failure |
+| `LIFECYCLE_FAILED`              | a `register` or `start` hook failed, or the context extension threw                                                            | yes                                   | `failures`: the failures of the rollback                                   |
 | `STOP_FAILED`                   | one or more `stop` hooks failed                                                                                                | no                                    | `failures`: every failed module with its `cause`                           |
 | `MODULE_SOURCE_FAILED`          | the module source failed to return the module list                                                                             | no                                    |                                                                            |
 | `DUPLICATE_CONTEXT_FIELD`       | the context extension returns a base field                                                                                     | yes                                   |                                                                            |

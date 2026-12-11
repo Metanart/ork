@@ -85,14 +85,13 @@ This is a summary of the rules that the stories below verify. If a story and the
 
 - **Module order** is topological by `dependsOn`. Ties keep the order in which modules were passed in, so the result is deterministic.
 - **Start:** first `register` of all modules, then `start` of all modules, both in this order.
-- **Stop:** `stop` is called in reverse order and only for started modules.
+- **Stop:** `stop` is called in reverse order for every module whose `register` was called: when the kernel stops, and in the rollback of a failed start.
 - **Contributions to an extension point** keep the order in which they were added. `register` hooks run in module order, so this is module order first, then contribution order within a module.
 - **Event subscribers** are called in subscription order. The kernel does not wait for a handler to finish before it calls the next one, so asynchronous handlers run side by side, and publishing completes when all of them have finished.
 
 ### Errors and events
 
-- **A `register` failure** aborts the start: no module is started, the kernel goes to "failed".
-- **A `start` failure of module N** — first the subscriptions of module N and of every module that was not started are removed, then the already started modules are stopped in reverse order, the kernel goes to "failed". A started module keeps its subscriptions until its own `stop` has finished.
+- **A `register` or `start` failure of module N** — no further `register` or `start` is called; first the subscriptions of every module that was not started, module N included, are removed, then every module whose `register` was called is stopped in reverse order, module N and the modules that were not started included, and the kernel goes to "failed". A started module keeps its subscriptions until its own `stop` has finished.
 - **Errors in `stop`** — the remaining modules are still stopped, the errors are collected into one aggregate error.
 - **Publishing an event** completes when all handlers have finished.
 - **An event handler error** goes to the logger and affects neither the publisher nor other subscribers.
@@ -381,8 +380,8 @@ The kernel is created from a static list of module definitions; K10 replaces it 
   - module subscriptions are removed: an event published after a module has stopped does not reach its handler.
 - **Resolution errors** (K4) during start move the kernel to "failed".
 - **Hook failures:**
-  - a `register` failure of module X → no `start` is called, the state is "failed", `LIFECYCLE_FAILED` with id X and the original cause;
-  - a `start` failure of module N → the subscriptions of module N and of every module that was not started are removed before the first `stop` of the rollback, then previously started modules are stopped in reverse order, `stop` of module N is not called, the state is "failed", `LIFECYCLE_FAILED`;
+  - a `register` failure of module X → no further `register` and no `start` is called, `stop` of X and of every module registered before it is called in reverse order, the state is "failed", `LIFECYCLE_FAILED` with id X and the original cause;
+  - a `start` failure of module N → the subscriptions of module N and of every module that was not started are removed before the first `stop` of the rollback, then every registered module is stopped in reverse order, module N and the modules that were not started included, the state is "failed", `LIFECYCLE_FAILED`;
   - if the rollback also fails, its failures are attached to `LIFECYCLE_FAILED` as typed details: a list of module ids and causes, like the one of `STOP_FAILED`.
 - **Stop errors:** errors in `stop` do not prevent stopping the remaining modules, `STOP_FAILED` with the list of modules is thrown, the state is "stopped".
 - **Invalid state** — `INVALID_STATE`:

@@ -1097,7 +1097,7 @@ describe('createKernel', () => {
   })
 
   describe('register failures', () => {
-    it('calls no further hook after a register hook fails', async () => {
+    it('calls the stop hooks of the failed module and of the modules registered before it in reverse module order and no other hook', async () => {
       const journal = createCallJournal()
       const kernel = createKernel({
         modules: [
@@ -1115,7 +1115,12 @@ describe('createKernel', () => {
 
       await expect(kernel.start()).rejects.toThrow()
 
-      expect(journal.entries).toEqual(['register users', 'register billing'])
+      expect(journal.entries).toEqual([
+        'register users',
+        'register billing',
+        'stop billing',
+        'stop users'
+      ])
     })
 
     it('rejects start with LIFECYCLE_FAILED carrying the id of the failed module and the original cause', async () => {
@@ -1164,10 +1169,15 @@ describe('createKernel', () => {
       await expectKernelErrorRejection(starting, 'LIFECYCLE_FAILED')
       await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
       await expect(starting).rejects.toHaveProperty('cause', cause)
-      expect(journal.entries).toEqual(['register users', 'register billing'])
+      expect(journal.entries).toEqual([
+        'register users',
+        'register billing',
+        'stop billing',
+        'stop users'
+      ])
     })
 
-    it('attaches no rollback failures to a register failure', async () => {
+    it('attaches no rollback failures when the rollback after a register failure succeeds', async () => {
       const journal = createCallJournal()
       const kernel = createKernel({
         modules: [
@@ -1181,6 +1191,45 @@ describe('createKernel', () => {
       })
 
       await expect(kernel.start()).rejects.toHaveProperty('details.failures', [])
+    })
+
+    it('keeps stopping the registered modules and attaches the rollback failures with module ids and causes to LIFECYCLE_FAILED after a register failure', async () => {
+      const journal = createCallJournal()
+      const registerCause = new Error('billing register failed')
+      const billingCause = new Error('billing stop failed')
+      const usersCause = new Error('users stop rejected')
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            stop: async () => {
+              await Promise.resolve()
+              throw usersCause
+            }
+          }),
+          journal.defineModule({
+            id: 'billing',
+            dependsOn: ['users'],
+            register: () => {
+              throw registerCause
+            },
+            stop: () => {
+              throw billingCause
+            }
+          })
+        ]
+      })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'LIFECYCLE_FAILED')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
+      await expect(starting).rejects.toHaveProperty('cause', registerCause)
+      await expect(starting).rejects.toHaveProperty('details.failures', [
+        { moduleId: 'billing', cause: billingCause },
+        { moduleId: 'users', cause: usersCause }
+      ])
+      expect(journal.entries.slice(2)).toEqual(['stop billing', 'stop users'])
     })
 
     it('is in the failed state after a register hook fails', async () => {
@@ -1203,7 +1252,7 @@ describe('createKernel', () => {
   })
 
   describe('start failures', () => {
-    it('stops the previously started modules in reverse order and starts no further module', async () => {
+    it('stops every registered module in reverse module order, the failed and the not started ones included, and starts no further module', async () => {
       const journal = createCallJournal()
       const kernel = createKernel({
         modules: [
@@ -1230,6 +1279,8 @@ describe('createKernel', () => {
         'start users',
         'start billing',
         'start app',
+        'stop reports',
+        'stop app',
         'stop billing',
         'stop users'
       ])
@@ -1297,7 +1348,7 @@ describe('createKernel', () => {
       expect(kernel.getState()).toBe('failed')
     })
 
-    it('keeps stopping the started modules when a stop hook fails during the rollback', async () => {
+    it('keeps stopping the registered modules when a stop hook fails during the rollback', async () => {
       const journal = createCallJournal()
       const kernel = createKernel({
         modules: [
@@ -1321,7 +1372,44 @@ describe('createKernel', () => {
 
       await expect(kernel.start()).rejects.toThrow()
 
-      expect(journal.entries.slice(6)).toEqual(['stop billing', 'stop users'])
+      expect(journal.entries.slice(6)).toEqual(['stop app', 'stop billing', 'stop users'])
+    })
+
+    it('attaches the stop failures of the failed module and of a module that was not started to LIFECYCLE_FAILED', async () => {
+      const journal = createCallJournal()
+      const appStopCause = new Error('app stop failed')
+      const reportsStopCause = new Error('reports stop failed')
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({ id: 'users' }),
+          journal.defineModule({
+            id: 'app',
+            dependsOn: ['users'],
+            start: () => {
+              throw new Error('app start failed')
+            },
+            stop: () => {
+              throw appStopCause
+            }
+          }),
+          journal.defineModule({
+            id: 'reports',
+            dependsOn: ['app'],
+            stop: () => {
+              throw reportsStopCause
+            }
+          })
+        ]
+      })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'LIFECYCLE_FAILED')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'app')
+      await expect(starting).rejects.toHaveProperty('details.failures', [
+        { moduleId: 'reports', cause: reportsStopCause },
+        { moduleId: 'app', cause: appStopCause }
+      ])
     })
 
     it('attaches the rollback failures with module ids and causes to LIFECYCLE_FAILED', async () => {
