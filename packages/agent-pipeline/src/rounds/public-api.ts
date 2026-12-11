@@ -1,13 +1,18 @@
+export { concludeTaskRounds } from './conclude-task-rounds.js'
+export { openTaskRounds } from './open-task-rounds.js'
 export { reviewDeveloperSession } from './review-developer-session.js'
 export {
   finishedDocumentSchema,
   roundOutcomeSchema,
   roundSchema,
   roundSessionSchema,
-  roundTaskSchema
+  roundTaskSchema,
+  taskRoundsResultSchema,
+  taskRoundsSchema
 } from './round.schemas.js'
 export type {
   TFinishedDocument,
+  TOpenTaskRoundsOptions,
   TReviewDeveloperSessionOptions,
   TRound,
   TRoundAgent,
@@ -21,9 +26,13 @@ export type {
   TRoundSettings,
   TRoundTask,
   TRunDeveloperSessionOptions,
-  TSelectRoundAgentsOptions
+  TSelectRoundAgentsOptions,
+  TShouldRepeatRoundOptions,
+  TTaskRounds,
+  TTaskRoundsResult
 } from './round.types.js'
 export { RoundError } from './round-error.js'
 export { ROUND_ROLES } from './round-roles.js'
 export { runDeveloperSession } from './run-developer-session.js'
 export { selectRoundAgents } from './select-round-agents.js'
+export { shouldRepeatRound } from './should-repeat-round.js'

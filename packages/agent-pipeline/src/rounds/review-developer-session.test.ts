@@ -4,11 +4,14 @@ import { describe, expect, it } from 'vitest'
 
 import { openTaskFolder, readTaskJournal, type TTaskJournalRecord } from '@/tasks'
 import {
+  createReadGivenDocumentAnswer,
   createScriptedRoundAgent,
+  createWriteDocumentAnswer,
   DEVELOPER_ANSWERS_WITH_REPORT,
   DOCUMENT_KIND_PRESET_BY_KIND,
   FINISH_FINDINGS,
   FINISH_HANDOVER,
+  FINISH_REPORT,
   REVIEWER_ANSWERS_WITH_APPROVAL,
   SAY_DONE,
   SUBMIT_CHANGES_REQUIRED,
@@ -179,12 +182,6 @@ describe('reviewDeveloperSession', () => {
     })
   })
 
-  it('names the folder of the task', async () => {
-    const { round, taskDirectory } = await runRound({ reviewerAnswers: [SAY_DONE] })
-
-    expect(round.taskDirectory).toBe(taskDirectory)
-  })
-
   it('records the session of the reviewer in the journal of the task', async () => {
     const { journal } = await runRound({ reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL })
 
@@ -234,5 +231,150 @@ describe('reviewDeveloperSession', () => {
       outcome: round.outcome,
       roles: round.sessions.map((session) => session.role)
     }).toEqual({ outcome: 'not-finished', roles: ['developer'] })
+  })
+})
+
+const FIRST_REPORT_TEXT = 'The report of the first round.'
+const SECOND_REPORT_TEXT = 'The report of the second round.'
+const FIRST_FINDINGS_TEXT = 'The findings of the first round.'
+const FIRST_REVIEWER_ANSWERS: readonly TScriptedAnswer[] = [
+  createWriteDocumentAnswer('findings', FIRST_FINDINGS_TEXT),
+  FINISH_FINDINGS,
+  SUBMIT_CHANGES_REQUIRED,
+  SAY_DONE
+]
+
+function createDeveloperAnswers(reportText: string): readonly TScriptedAnswer[] {
+  return [createWriteDocumentAnswer('report', reportText), FINISH_REPORT, SAY_DONE]
+}
+
+type TLaterReviewOptions = {
+  readonly reviewerAnswers: readonly TScriptedAnswer[]
+  readonly firstReviewerAnswers?: readonly TScriptedAnswer[]
+}
+
+type TLaterReview = {
+  readonly reviewerModel: TScriptedModel
+  readonly runLaterReview: () => Promise<TRound>
+}
+
+async function prepareLaterReview({
+  reviewerAnswers,
+  firstReviewerAnswers = FIRST_REVIEWER_ANSWERS
+}: TLaterReviewOptions): Promise<TLaterReview> {
+  const roundTask = {
+    tasksDirectory: join(await createTemporaryDirectory(), 'tasks'),
+    taskId: TASK_ID,
+    task: TASK_TEXT,
+    ...RUN,
+    documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND
+  }
+  const previousRound = await reviewDeveloperSession({
+    ...roundTask,
+    reviewer: createScriptedRoundAgent('reviewer', firstReviewerAnswers).roundAgent,
+    developerSession: await runDeveloperSession({
+      ...roundTask,
+      developer: createScriptedRoundAgent('developer', createDeveloperAnswers(FIRST_REPORT_TEXT))
+        .roundAgent
+    })
+  })
+  const developerSession = await runDeveloperSession({
+    ...roundTask,
+    developer: createScriptedRoundAgent('developer', createDeveloperAnswers(SECOND_REPORT_TEXT))
+      .roundAgent
+  })
+  const reviewer = createScriptedRoundAgent('reviewer', reviewerAnswers)
+  return {
+    reviewerModel: reviewer.scriptedModel,
+    runLaterReview: () =>
+      reviewDeveloperSession({
+        ...roundTask,
+        reviewer: reviewer.roundAgent,
+        developerSession,
+        previousRound
+      })
+  }
+}
+
+describe('reviewDeveloperSession after a round that required changes', () => {
+  it('names the findings of the previous round in the message of the reviewer', async () => {
+    const { reviewerModel, runLaterReview } = await prepareLaterReview({
+      reviewerAnswers: [SAY_DONE]
+    })
+
+    await runLaterReview()
+
+    expect(reviewerModel.prompts[0]).toContainEqual(
+      expect.objectContaining({
+        role: 'user',
+        content: [
+          expect.objectContaining({
+            type: 'text',
+            text:
+              'A developer did the task of the given document "task.md" and wrote the given document "report.md" about the work. ' +
+              'The given document "findings.md" has the findings of the previous review: check that each is resolved. ' +
+              'Review the work against the task, write your findings and submit your verdict.'
+          })
+        ]
+      })
+    )
+  })
+
+  it('gives the findings of the previous round to the reviewer', async () => {
+    const { reviewerModel, runLaterReview } = await prepareLaterReview({
+      reviewerAnswers: [createReadGivenDocumentAnswer('findings.md'), SAY_DONE]
+    })
+
+    await runLaterReview()
+
+    expect(JSON.stringify(reviewerModel.prompts[1])).toContain(FIRST_FINDINGS_TEXT)
+  })
+
+  it('gives the report of this round to the reviewer, not the report of the previous round', async () => {
+    const { reviewerModel, runLaterReview } = await prepareLaterReview({
+      reviewerAnswers: [createReadGivenDocumentAnswer('report.md'), SAY_DONE]
+    })
+
+    await runLaterReview()
+
+    const promptText = JSON.stringify(reviewerModel.prompts[1])
+    expect(promptText).toContain(SECOND_REPORT_TEXT)
+    expect(promptText).not.toContain(FIRST_REPORT_TEXT)
+  })
+
+  it('names the sessions of this round alone', async () => {
+    const { runLaterReview } = await prepareLaterReview({
+      reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL
+    })
+
+    const round = await runLaterReview()
+
+    expect(round.sessions.map((session) => session.sessionPath)).toEqual([
+      'sessions/003-developer',
+      'sessions/004-reviewer'
+    ])
+  })
+
+  it('refuses a previous round in which the reviewer finished no findings', async () => {
+    const { runLaterReview } = await prepareLaterReview({
+      reviewerAnswers: [SAY_DONE],
+      firstReviewerAnswers: [SAY_DONE]
+    })
+
+    await expect(runLaterReview()).rejects.toMatchObject({
+      code: 'ROUND_DOCUMENT_MISSING',
+      details: { role: 'reviewer', documentKind: 'findings' }
+    })
+  })
+
+  it('does not start the reviewer for a previous round that it refuses', async () => {
+    const { reviewerModel, runLaterReview } = await prepareLaterReview({
+      reviewerAnswers: [SAY_DONE],
+      firstReviewerAnswers: [SAY_DONE]
+    })
+
+    await runLaterReview().catch(() => undefined)
+
+    expect(reviewerModel.prompts).toHaveLength(0)
   })
 })

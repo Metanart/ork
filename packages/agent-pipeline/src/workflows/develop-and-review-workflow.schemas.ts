@@ -1,5 +1,5 @@
-import { roundSessionSchema, roundTaskSchema } from '@/rounds'
+import { roundSessionSchema, taskRoundsSchema } from '@/rounds'
 
-export const developedRoundTaskSchema = roundTaskSchema.extend({
+export const developedTaskRoundsSchema = taskRoundsSchema.extend({
   developerSession: roundSessionSchema
 })

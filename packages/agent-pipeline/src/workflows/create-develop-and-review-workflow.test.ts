@@ -5,11 +5,16 @@ import { describe, expect, it } from 'vitest'
 import type { TRoundTask } from '@/rounds'
 import { openTaskFolder, readTaskJournal } from '@/tasks'
 import {
+  createReadGivenDocumentAnswer,
   createScriptedRoundAgent,
+  createWriteDocumentAnswer,
   DEVELOPER_ANSWERS_WITH_REPORT,
   DOCUMENT_KIND_PRESET_BY_KIND,
+  FINISH_FINDINGS,
   REVIEWER_ANSWERS_WITH_APPROVAL,
+  REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
   SAY_DONE,
+  SUBMIT_CHANGES_REQUIRED,
   type TScriptedAnswer,
   type TScriptedModel,
   useTemporaryDirectories
@@ -20,9 +25,26 @@ import { createDevelopAndReviewWorkflow } from './create-develop-and-review-work
 const TASK_ID = 'parse-duration'
 const TASK_TEXT = 'Add the function parseDuration to the work folder.'
 const NOTES_TEXT = 'The notes of the work folder.'
+const ROUND_LIMIT = 3
+const FIRST_FINDINGS_TEXT = 'The findings of the first round.'
+const SECOND_FINDINGS_TEXT = 'The findings of the second round.'
 const READ_NOTES: TScriptedAnswer = {
   toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/work/notes.txt' } }]
 }
+const READ_GIVEN_FINDINGS = createReadGivenDocumentAnswer('findings.md')
+const FIRST_REVIEWER_ANSWERS: readonly TScriptedAnswer[] = [
+  createWriteDocumentAnswer('findings', FIRST_FINDINGS_TEXT),
+  FINISH_FINDINGS,
+  SUBMIT_CHANGES_REQUIRED,
+  SAY_DONE
+]
+
+const SECOND_REVIEWER_ANSWERS: readonly TScriptedAnswer[] = [
+  createWriteDocumentAnswer('findings', SECOND_FINDINGS_TEXT),
+  FINISH_FINDINGS,
+  SUBMIT_CHANGES_REQUIRED,
+  SAY_DONE
+]
 
 const createTemporaryDirectory = useTemporaryDirectories()
 
@@ -31,6 +53,7 @@ type TWorkflowRunOptions = {
   readonly reviewerAnswers?: readonly TScriptedAnswer[]
   readonly taskId?: string
   readonly hasWorkDirectory?: boolean
+  readonly roundLimit?: number
 }
 
 type TWorkflowRun = {
@@ -45,7 +68,8 @@ async function runWorkflow({
   developerAnswers = DEVELOPER_ANSWERS_WITH_REPORT,
   reviewerAnswers = REVIEWER_ANSWERS_WITH_APPROVAL,
   taskId = TASK_ID,
-  hasWorkDirectory = false
+  hasWorkDirectory = false,
+  roundLimit = ROUND_LIMIT
 }: TWorkflowRunOptions = {}): Promise<TWorkflowRun> {
   const temporaryDirectory = await createTemporaryDirectory()
   const tasksDirectory = join(temporaryDirectory, 'tasks')
@@ -58,7 +82,8 @@ async function runWorkflow({
     developer: developer.roundAgent,
     reviewer: reviewer.roundAgent,
     documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
-    tasksDirectory
+    tasksDirectory,
+    roundLimit
   })
   const run = await workflow.createRun()
   const result: unknown = await run.start({
@@ -91,7 +116,8 @@ async function startWithRefusedInput(inputData: TRoundTask): Promise<typeof NOTH
     developer: developer.roundAgent,
     reviewer: createScriptedRoundAgent('reviewer', REVIEWER_ANSWERS_WITH_APPROVAL).roundAgent,
     documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
-    tasksDirectory
+    tasksDirectory,
+    roundLimit: ROUND_LIMIT
   })
   const run = await workflow.createRun()
   await run.start({ inputData }).catch(() => undefined)
@@ -102,7 +128,7 @@ async function startWithRefusedInput(inputData: TRoundTask): Promise<typeof NOTH
 }
 
 describe('createDevelopAndReviewWorkflow', () => {
-  it('ends approved when the reviewer approves the work of the developer', async () => {
+  it('ends approved after one round when the reviewer approves the work of the developer', async () => {
     const { result, tasksDirectory } = await runWorkflow()
 
     expect(result).toMatchObject({
@@ -110,9 +136,14 @@ describe('createDevelopAndReviewWorkflow', () => {
       result: {
         outcome: 'approved',
         taskDirectory: join(tasksDirectory, TASK_ID),
-        sessions: [
-          { role: 'developer', sessionPath: 'sessions/001-developer' },
-          { role: 'reviewer', sessionPath: 'sessions/002-reviewer', verdict: 'approved' }
+        rounds: [
+          {
+            outcome: 'approved',
+            sessions: [
+              { role: 'developer', sessionPath: 'sessions/001-developer' },
+              { role: 'reviewer', sessionPath: 'sessions/002-reviewer', verdict: 'approved' }
+            ]
+          }
         ]
       }
     })
@@ -123,7 +154,10 @@ describe('createDevelopAndReviewWorkflow', () => {
 
     expect(result).toMatchObject({
       status: 'success',
-      result: { outcome: 'not-finished', sessions: [{ role: 'developer' }] }
+      result: {
+        outcome: 'not-finished',
+        rounds: [{ outcome: 'not-finished', sessions: [{ role: 'developer' }] }]
+      }
     })
   })
 
@@ -183,5 +217,195 @@ describe('createDevelopAndReviewWorkflow', () => {
     expect(
       await startWithRefusedInput({ taskId: TASK_ID, task: TASK_TEXT, workDirectory: '' })
     ).toEqual(NOTHING_STARTED)
+  })
+})
+
+describe('createDevelopAndReviewWorkflow with several rounds', () => {
+  it('runs another round after the reviewer required changes', async () => {
+    const { result } = await runWorkflow({
+      developerAnswers: [...DEVELOPER_ANSWERS_WITH_REPORT, ...DEVELOPER_ANSWERS_WITH_REPORT],
+      reviewerAnswers: [
+        ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+        ...REVIEWER_ANSWERS_WITH_APPROVAL
+      ]
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'approved',
+        rounds: [
+          {
+            outcome: 'changes-required',
+            sessions: [
+              { sessionPath: 'sessions/001-developer' },
+              { sessionPath: 'sessions/002-reviewer' }
+            ]
+          },
+          {
+            outcome: 'approved',
+            sessions: [
+              { sessionPath: 'sessions/003-developer' },
+              { sessionPath: 'sessions/004-reviewer' }
+            ]
+          }
+        ]
+      }
+    })
+  })
+
+  it('gives the findings of a round to the developer of the next round', async () => {
+    const { developerModel } = await runWorkflow({
+      developerAnswers: [...DEVELOPER_ANSWERS_WITH_REPORT, READ_GIVEN_FINDINGS, SAY_DONE],
+      reviewerAnswers: FIRST_REVIEWER_ANSWERS
+    })
+
+    expect(JSON.stringify(developerModel.prompts[4])).toContain(FIRST_FINDINGS_TEXT)
+  })
+
+  it('gives the findings of a round to the reviewer of the next round', async () => {
+    const { reviewerModel } = await runWorkflow({
+      developerAnswers: [...DEVELOPER_ANSWERS_WITH_REPORT, ...DEVELOPER_ANSWERS_WITH_REPORT],
+      reviewerAnswers: [...FIRST_REVIEWER_ANSWERS, READ_GIVEN_FINDINGS, SAY_DONE]
+    })
+
+    expect(JSON.stringify(reviewerModel.prompts[5])).toContain(FIRST_FINDINGS_TEXT)
+  })
+
+  it('gives the findings of the latest round to the developer', async () => {
+    const { developerModel } = await runWorkflow({
+      developerAnswers: [
+        ...DEVELOPER_ANSWERS_WITH_REPORT,
+        ...DEVELOPER_ANSWERS_WITH_REPORT,
+        READ_GIVEN_FINDINGS,
+        SAY_DONE
+      ],
+      reviewerAnswers: [...FIRST_REVIEWER_ANSWERS, ...SECOND_REVIEWER_ANSWERS]
+    })
+
+    const promptText = JSON.stringify(developerModel.prompts[7])
+    expect(promptText).toContain(SECOND_FINDINGS_TEXT)
+    expect(promptText).not.toContain(FIRST_FINDINGS_TEXT)
+  })
+
+  it('gives the findings of the latest round to the reviewer', async () => {
+    const { reviewerModel } = await runWorkflow({
+      developerAnswers: [
+        ...DEVELOPER_ANSWERS_WITH_REPORT,
+        ...DEVELOPER_ANSWERS_WITH_REPORT,
+        ...DEVELOPER_ANSWERS_WITH_REPORT
+      ],
+      reviewerAnswers: [
+        ...FIRST_REVIEWER_ANSWERS,
+        ...SECOND_REVIEWER_ANSWERS,
+        READ_GIVEN_FINDINGS,
+        SAY_DONE
+      ]
+    })
+
+    const promptText = JSON.stringify(reviewerModel.prompts[9])
+    expect(promptText).toContain(SECOND_FINDINGS_TEXT)
+    expect(promptText).not.toContain(FIRST_FINDINGS_TEXT)
+  })
+
+  it('runs the developer of the next round in the work folder of its input', async () => {
+    const { developerModel } = await runWorkflow({
+      developerAnswers: [...DEVELOPER_ANSWERS_WITH_REPORT, READ_NOTES, SAY_DONE],
+      reviewerAnswers: REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+      hasWorkDirectory: true
+    })
+
+    expect(JSON.stringify(developerModel.prompts[4])).toContain(NOTES_TEXT)
+  })
+
+  it('ends with changes required at the limit of rounds', async () => {
+    const { result } = await runWorkflow({
+      developerAnswers: [
+        ...DEVELOPER_ANSWERS_WITH_REPORT,
+        ...DEVELOPER_ANSWERS_WITH_REPORT,
+        ...DEVELOPER_ANSWERS_WITH_REPORT
+      ],
+      reviewerAnswers: [
+        ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+        ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+        ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED
+      ],
+      roundLimit: 2
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'changes-required',
+        rounds: [{ outcome: 'changes-required' }, { outcome: 'changes-required' }]
+      }
+    })
+  })
+
+  it('starts no round beyond the limit of rounds', async () => {
+    const { developerModel } = await runWorkflow({
+      developerAnswers: [
+        ...DEVELOPER_ANSWERS_WITH_REPORT,
+        ...DEVELOPER_ANSWERS_WITH_REPORT,
+        ...DEVELOPER_ANSWERS_WITH_REPORT
+      ],
+      reviewerAnswers: [
+        ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+        ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+        ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED
+      ],
+      roundLimit: 2
+    })
+
+    expect(developerModel.prompts).toHaveLength(6)
+  })
+
+  it('ends not finished when a later round is not finished', async () => {
+    const { result } = await runWorkflow({
+      developerAnswers: [...DEVELOPER_ANSWERS_WITH_REPORT, SAY_DONE],
+      reviewerAnswers: [
+        ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+        ...REVIEWER_ANSWERS_WITH_APPROVAL
+      ]
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'not-finished',
+        rounds: [
+          { outcome: 'changes-required' },
+          { outcome: 'not-finished', sessions: [{ role: 'developer' }] }
+        ]
+      }
+    })
+  })
+
+  it('starts no round after a round that was not finished', async () => {
+    const { developerModel } = await runWorkflow({
+      developerAnswers: [SAY_DONE, ...DEVELOPER_ANSWERS_WITH_REPORT]
+    })
+
+    expect(developerModel.prompts).toHaveLength(1)
+  })
+
+  it('records the sessions of all rounds under the id of its run', async () => {
+    const { runId, tasksDirectory } = await runWorkflow({
+      developerAnswers: [...DEVELOPER_ANSWERS_WITH_REPORT, ...DEVELOPER_ANSWERS_WITH_REPORT],
+      reviewerAnswers: [
+        ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
+        ...REVIEWER_ANSWERS_WITH_APPROVAL
+      ]
+    })
+
+    const journal = await readTaskJournal(
+      await openTaskFolder({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
+    )
+    expect(journal.filter((record) => record.type === 'session-started')).toMatchObject([
+      { runId, number: 1, role: 'developer' },
+      { runId, number: 2, role: 'reviewer' },
+      { runId, number: 3, role: 'developer' },
+      { runId, number: 4, role: 'reviewer' }
+    ])
   })
 })

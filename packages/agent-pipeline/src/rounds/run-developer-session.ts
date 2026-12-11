@@ -2,8 +2,17 @@ import { basename } from 'node:path'
 
 import { openTaskFolder } from '@/tasks'
 
-import type { TRoundSession, TRunDeveloperSessionOptions } from './round.types.js'
-import { formatDeveloperSessionTask } from './round-session-tasks.js'
+import { resolveRoundDocumentPath } from './resolve-round-document-path.js'
+import type {
+  TRoundSession,
+  TRunDeveloperSessionOptions,
+  TRunRoundSessionOptions
+} from './round.types.js'
+import { FINDINGS_DOCUMENT_KIND, REPORT_DOCUMENT_KIND } from './round-document-kinds.js'
+import {
+  formatDeveloperSessionTask,
+  formatRepeatedDeveloperSessionTask
+} from './round-session-tasks.js'
 import { runRoundSession } from './run-round-session.js'
 
 export async function runDeveloperSession({
@@ -14,18 +23,47 @@ export async function runDeveloperSession({
   runId,
   workflowId,
   developer,
-  documentKindPresetByKind
+  documentKindPresetByKind,
+  previousRound
 }: TRunDeveloperSessionOptions): Promise<TRoundSession> {
   const taskFolder = await openTaskFolder({ tasksDirectory, taskId, task })
-  return runRoundSession({
+  const { taskDirectory, taskFile } = taskFolder
+  const taskFileName = basename(taskFile)
+  const developerSession: Omit<TRunRoundSessionOptions, 'sessionTask' | 'givenDocumentPaths'> = {
     taskFolder,
     workDirectory,
     runId,
     workflowId,
     role: 'developer',
     roundAgent: developer,
-    documentKindPresetByKind,
-    sessionTask: formatDeveloperSessionTask(basename(taskFolder.taskFile)),
-    givenDocumentPaths: [taskFolder.taskFile]
+    documentKindPresetByKind
+  }
+  if (previousRound === undefined) {
+    return runRoundSession({
+      ...developerSession,
+      sessionTask: formatDeveloperSessionTask(taskFileName),
+      givenDocumentPaths: [taskFile]
+    })
+  }
+  const reportPath = resolveRoundDocumentPath({
+    taskDirectory,
+    round: previousRound,
+    role: 'developer',
+    documentKind: REPORT_DOCUMENT_KIND
+  })
+  const findingsPath = resolveRoundDocumentPath({
+    taskDirectory,
+    round: previousRound,
+    role: 'reviewer',
+    documentKind: FINDINGS_DOCUMENT_KIND
+  })
+  return runRoundSession({
+    ...developerSession,
+    sessionTask: formatRepeatedDeveloperSessionTask({
+      taskFileName,
+      reportFileName: basename(reportPath),
+      findingsFileName: basename(findingsPath)
+    }),
+    givenDocumentPaths: [taskFile, reportPath, findingsPath]
   })
 }

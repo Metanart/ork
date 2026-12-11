@@ -2,7 +2,8 @@ import type { z } from 'zod'
 
 import type {
   TAgentPresetByName,
-  TDocumentKindPresetByKind
+  TDocumentKindPresetByKind,
+  TWrittenDocumentKind
 } from '@metanart/agent-pipeline-builder'
 
 import type { TAgentByName, TRunAgentSessionOptions } from '@/agents'
@@ -13,7 +14,9 @@ import type {
   roundOutcomeSchema,
   roundSchema,
   roundSessionSchema,
-  roundTaskSchema
+  roundTaskSchema,
+  taskRoundsResultSchema,
+  taskRoundsSchema
 } from './round.schemas.js'
 import type { ROUND_ROLES } from './round-roles.js'
 
@@ -28,6 +31,10 @@ export type TRoundSession = z.infer<typeof roundSessionSchema>
 export type TRoundOutcome = z.infer<typeof roundOutcomeSchema>
 
 export type TRound = z.infer<typeof roundSchema>
+
+export type TTaskRounds = z.infer<typeof taskRoundsSchema>
+
+export type TTaskRoundsResult = z.infer<typeof taskRoundsResultSchema>
 
 export type TRoundAgent = Pick<TRunAgentSessionOptions, 'agent' | 'agentPreset'>
 
@@ -47,6 +54,7 @@ export type TRunDeveloperSessionOptions = TRoundTask &
   TRoundRun &
   TRoundSettings & {
     readonly developer: TRoundAgent
+    readonly previousRound?: TRound | undefined
   }
 
 export type TReviewDeveloperSessionOptions = TRoundTask &
@@ -54,7 +62,22 @@ export type TReviewDeveloperSessionOptions = TRoundTask &
   TRoundSettings & {
     readonly reviewer: TRoundAgent
     readonly developerSession: TRoundSession
+    readonly previousRound?: TRound | undefined
   }
+
+export type TOpenTaskRoundsOptions = TRoundTask & Pick<TRoundSettings, 'tasksDirectory'>
+
+export type TShouldRepeatRoundOptions = {
+  readonly rounds: readonly TRound[]
+  readonly roundLimit: number
+}
+
+export type TResolveRoundDocumentPathOptions = {
+  readonly taskDirectory: string
+  readonly round: TRound
+  readonly role: TRoundRole
+  readonly documentKind: TWrittenDocumentKind
+}
 
 export type TRunRoundSessionOptions = TRoundRun & {
   readonly taskFolder: TTaskFolder
@@ -71,11 +94,15 @@ export type TReviewerSessionTaskOptions = {
   readonly reportFileName: string
 }
 
+export type TRepeatedSessionTaskOptions = TReviewerSessionTaskOptions & {
+  readonly findingsFileName: string
+}
+
 export type TSelectRoundAgentsOptions = {
   readonly agentByName: TAgentByName
   readonly agentPresetByName: TAgentPresetByName
 }
 
-export type TRoundErrorCode = 'ROUND_AGENT_MISSING'
+export type TRoundErrorCode = 'ROUND_AGENT_MISSING' | 'ROUND_DOCUMENT_MISSING'
 
 export type TRoundErrorDetails = Readonly<Record<string, string>>
