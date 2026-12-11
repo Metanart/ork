@@ -13,6 +13,7 @@ type TCodeWithoutDetails = Exclude<
 const codesWithoutDetails: readonly TCodeWithoutDetails[] = [
   'INVALID_ID',
   'INVALID_MANIFEST',
+  'INVALID_DEFINITION',
   'DUPLICATE_MODULE',
   'KEY_NAMESPACE_MISMATCH',
   'SERVICE_NOT_FOUND',

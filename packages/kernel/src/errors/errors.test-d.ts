@@ -8,6 +8,7 @@ describe('TKernelErrorCode', () => {
     expectTypeOf<TKernelErrorCode>().toEqualTypeOf<
       | 'INVALID_ID'
       | 'INVALID_MANIFEST'
+      | 'INVALID_DEFINITION'
       | 'DUPLICATE_MODULE'
       | 'MISSING_DEPENDENCY'
       | 'DEPENDENCY_CYCLE'

@@ -46,8 +46,9 @@ This is a summary of the rules that the stories below verify. If a story and the
 
 - **Module id:** lowercase Latin letters, digits and hyphens, starts with a letter, no double hyphens and no trailing hyphen. The id `kernel` is reserved.
 - **Manifest:** id, version (non-empty string), `dependsOn` — a list of ids. A module cannot depend on itself, duplicates in `dependsOn` are forbidden.
-- **Module definition:** the manifest plus hooks `register` (required), `start` and `stop` (optional). Hooks may be asynchronous. `register` is required by the type of the module definition only: neither `defineModule` nor the check of the definitions at start looks at the hooks.
-- **Module definitions are checked at start**, before the module order is resolved, by the same manifest rules as `defineModule`, whether or not the definition came from `defineModule`. An invalid definition rejects `start` with the error `defineModule` throws for it, the kernel moves to "failed" and no hook is called.
+- **Module definition:** the manifest plus hooks `register` (required), `start` and `stop` (optional). Hooks may be asynchronous.
+- **The shape of a module definition is checked at run time** together with the manifest rules: the definition is an object, the id is a string, `dependsOn` is a list of strings, the version is a string, `register` is a function, and `start` and `stop` are functions or absent. A definition that is not an object, or a hook that is not a function, is rejected with `INVALID_DEFINITION`; an id, a list or a version of the wrong type is rejected with the code its manifest rule has. Reason: a definition can come from code the types do not reach, such as JavaScript or a module loaded at run time. Before, a missing `register` failed only when the hook was called, after the hooks of other modules had run; a `stop` that is not a function let the kernel start and failed only `stop`; a missing version or an id that is a list was accepted.
+- **Module definitions are checked at start**, before the module order is resolved, by the same rules as `defineModule`, whether or not the definition came from `defineModule`. An invalid definition rejects `start` with the error `defineModule` throws for it, the kernel moves to "failed" and no hook is called.
 - **Module context** is generic: the kernel provides the base part, and the environment (server or web kernel) adds extra fields. The hooks of a module definition with no context type take the base module context: it is the default of `defineModule` and of the module definition type. Reason: a module that needs only the base context is the common case, and with no default its hooks got `unknown` even inside the module list of `createKernel`. A module of an environment gives its context type.
 
 ### Keys
@@ -102,27 +103,28 @@ This is a summary of the rules that the stories below verify. If a story and the
 
 Every kernel error has a code, a module id (where applicable) and the original cause.
 
-| Code                            | When                                                                                                                                                                                     |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `INVALID_ID`                    | invalid module or key id format, a reserved id is used. Carries a module id only for an invalid id in `dependsOn` of a module whose own id is valid                                      |
-| `INVALID_MANIFEST`              | a module depends on itself, duplicates in `dependsOn`, empty version                                                                                                                     |
-| `DUPLICATE_MODULE`              | two modules with the same id                                                                                                                                                             |
-| `MISSING_DEPENDENCY`            | a dependency is missing from the module list; the error lists all missing dependencies                                                                                                   |
-| `DEPENDENCY_CYCLE`              | a dependency cycle; the error contains the cycle path                                                                                                                                    |
-| `KEY_NAMESPACE_MISMATCH`        | a module declares an extension point, provides a service or publishes an event under a key it does not own, a kernel key included; the host does so under a key that is not a kernel key |
-| `SERVICE_NOT_FOUND`             | the service has not been provided                                                                                                                                                        |
-| `DUPLICATE_SERVICE`             | a service is provided twice under the same key                                                                                                                                           |
-| `SERVICE_ACCESS_DENIED`         | a module gets a service whose key it may not use: the owner is neither the kernel, nor the module itself, nor a module from its `dependsOn`                                              |
-| `EXTENSION_POINT_NOT_FOUND`     | the extension point has not been declared                                                                                                                                                |
-| `DUPLICATE_EXTENSION_POINT`     | an extension point is declared twice                                                                                                                                                     |
-| `EXTENSION_POINT_ACCESS_DENIED` | a contribution to an extension point, or a read of it, by a module that may not use its key                                                                                              |
-| `EVENT_ACCESS_DENIED`           | a module subscribes to an event whose key it may not use: the owner is neither the kernel, nor the module itself, nor a module from its `dependsOn`                                      |
-| `INVALID_STATE`                 | an action in the wrong state: providing a service outside registering, a repeated `start`, etc.                                                                                          |
-| `LIFECYCLE_FAILED`              | a `register` or `start` hook failed, or the context extension threw; contains the module id and the cause                                                                                |
-| `STOP_FAILED`                   | errors during stopping; contains a list of modules and causes                                                                                                                            |
-| `MODULE_SOURCE_FAILED`          | the module source failed to return the module list                                                                                                                                       |
-| `DUPLICATE_CONTEXT_FIELD`       | the context extension of the environment returns a field the base module context already has; contains the module id                                                                     |
-| `INVALID_CONTEXT_EXTENSION`     | the context extension of the environment returns a result that is not a plain object with enumerable data fields; contains the module id                                                 |
+| Code                            | When                                                                                                                                                                                            |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `INVALID_ID`                    | invalid module or key id format, an id that is not a string, a reserved id is used. Carries a module id only for an invalid id in `dependsOn` of a module whose own id is valid                 |
+| `INVALID_MANIFEST`              | a module depends on itself, duplicates in `dependsOn`, `dependsOn` that is not a list, a version that is empty or not a string                                                                  |
+| `INVALID_DEFINITION`            | a module definition that is not an object, a `register` that is not a function, a `start` or `stop` that is present and not a function; contains the module id when the definition is an object |
+| `DUPLICATE_MODULE`              | two modules with the same id                                                                                                                                                                    |
+| `MISSING_DEPENDENCY`            | a dependency is missing from the module list; the error lists all missing dependencies                                                                                                          |
+| `DEPENDENCY_CYCLE`              | a dependency cycle; the error contains the cycle path                                                                                                                                           |
+| `KEY_NAMESPACE_MISMATCH`        | a module declares an extension point, provides a service or publishes an event under a key it does not own, a kernel key included; the host does so under a key that is not a kernel key        |
+| `SERVICE_NOT_FOUND`             | the service has not been provided                                                                                                                                                               |
+| `DUPLICATE_SERVICE`             | a service is provided twice under the same key                                                                                                                                                  |
+| `SERVICE_ACCESS_DENIED`         | a module gets a service whose key it may not use: the owner is neither the kernel, nor the module itself, nor a module from its `dependsOn`                                                     |
+| `EXTENSION_POINT_NOT_FOUND`     | the extension point has not been declared                                                                                                                                                       |
+| `DUPLICATE_EXTENSION_POINT`     | an extension point is declared twice                                                                                                                                                            |
+| `EXTENSION_POINT_ACCESS_DENIED` | a contribution to an extension point, or a read of it, by a module that may not use its key                                                                                                     |
+| `EVENT_ACCESS_DENIED`           | a module subscribes to an event whose key it may not use: the owner is neither the kernel, nor the module itself, nor a module from its `dependsOn`                                             |
+| `INVALID_STATE`                 | an action in the wrong state: providing a service outside registering, a repeated `start`, etc.                                                                                                 |
+| `LIFECYCLE_FAILED`              | a `register` or `start` hook failed, or the context extension threw; contains the module id and the cause                                                                                       |
+| `STOP_FAILED`                   | errors during stopping; contains a list of modules and causes                                                                                                                                   |
+| `MODULE_SOURCE_FAILED`          | the module source failed to return the module list                                                                                                                                              |
+| `DUPLICATE_CONTEXT_FIELD`       | the context extension of the environment returns a field the base module context already has; contains the module id                                                                            |
+| `INVALID_CONTEXT_EXTENSION`     | the context extension of the environment returns a result that is not a plain object with enumerable data fields; contains the module id                                                        |
 
 ## TDD approach
 
@@ -249,9 +251,10 @@ Order:
 **Tests first:**
 
 - a valid manifest is accepted;
-- an invalid module id or an invalid id in `dependsOn` → `INVALID_ID`;
-- self-dependency, a duplicate in `dependsOn`, an empty version → `INVALID_MANIFEST`;
-- the type of the module definition requires `register`; `start` and `stop` are optional; `defineModule` does not check the hooks at run time;
+- an invalid module id or an invalid id in `dependsOn`, a missing id and an id that is not a string → `INVALID_ID`;
+- self-dependency, a duplicate in `dependsOn`, an empty version, a missing or non-string version, a missing `dependsOn` or one that is not a list → `INVALID_MANIFEST`;
+- a definition that is not an object → `INVALID_DEFINITION` with no module id; a missing `register`, a `register` that is not a function, a `start` or `stop` that is present and not a function → `INVALID_DEFINITION` with the module id; `start` and `stop` that hold `undefined` are accepted;
+- the type of the module definition requires `register`; `start` and `stop` are optional;
 - the result is immutable;
 - type test: the module context type is set by the environment parameter, and context fields outside it are not accessible;
 - type test: with no context type, the hooks of a definition take the base module context, whether the definition is made by `defineModule`, typed as a module definition or defined in the module list of `createKernel`, and a kernel with a context extension accepts it.

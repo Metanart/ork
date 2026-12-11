@@ -57,7 +57,14 @@ A module needs no dependency on `kernel` to use kernel keys: see [Access](#acces
 
 ### Defining and checking a module
 
-`defineModule` checks the manifest and returns a frozen definition that holds only the manifest and the hooks. The result is a copy, so changing the object that was passed in does not change the definition. That `register` is present is required by the type, not checked at run time.
+`defineModule` checks the definition and returns a frozen definition that holds only the manifest and the hooks. The result is a copy, so changing the object that was passed in does not change the definition.
+
+The check covers the shape of the definition as well as the manifest rules, because a definition can come from code the types do not reach, such as JavaScript or a module loaded at run time:
+
+- the definition is an object, not an array or a function. Otherwise `INVALID_DEFINITION` with no module id;
+- the id is a string, and `dependsOn` is a list of strings. Otherwise `INVALID_ID` or `INVALID_MANIFEST`, as for an id or a list that breaks the manifest rules;
+- the version is a string. Otherwise `INVALID_MANIFEST` with the module id;
+- `register` is a function, and `start` and `stop` are functions or absent. Otherwise `INVALID_DEFINITION` with the module id.
 
 The hooks of a definition take the base module context, `IModuleContext`, unless a context type is given: it is the default of both `defineModule` and `IModuleDefinition`. A module of an environment gives its context type, such as `defineModule<IModuleContext & IServerContext>(…)`. The kernel does not infer the context type from the context extension, so a module defined right in the module list of an environment kernel gives it as well. An environment can give its modules a function of its own:
 
@@ -142,7 +149,7 @@ An action outside its states fails with `INVALID_STATE`. The state is checked fi
 
 1. The kernel moves from created to registering. A kernel in any other state rejects `start` with `INVALID_STATE` and keeps its state, so a second `start` that runs while the first one is not finished is rejected.
 2. The kernel gets the module definitions from the [module source](#module-source).
-3. It checks every definition by the manifest rules.
+3. It checks every definition by the rules of `defineModule`: see [Defining and checking a module](#defining-and-checking-a-module).
 4. It resolves the module order.
 5. It builds the module context of every module, in module order. The context extension, when there is one, runs here, once for each module. No hook has run yet.
 6. It calls `register` of every module, in module order.
@@ -151,7 +158,7 @@ An action outside its states fails with `INVALID_STATE`. The state is checked fi
 
 Hooks run one after another: an asynchronous hook finishes before the next hook is called. A hook that never finishes blocks `start`, because the kernel has no hook timeouts.
 
-If step 2 or a later step fails, the kernel moves to failed, after the [rollback](#failures-of-hooks) when a hook failed, and `start` rejects. A failure of the module source in step 2 rejects with `MODULE_SOURCE_FAILED`. The errors of the checks in steps 3 to 5 reach the caller as they are: `INVALID_ID`, `INVALID_MANIFEST`, `DUPLICATE_MODULE`, `MISSING_DEPENDENCY`, `DEPENDENCY_CYCLE`, `DUPLICATE_CONTEXT_FIELD` and `INVALID_CONTEXT_EXTENSION`. No hook is called for any of them, not even for the valid modules. An error from a hook, or one thrown by the context extension, becomes `LIFECYCLE_FAILED`.
+If step 2 or a later step fails, the kernel moves to failed, after the [rollback](#failures-of-hooks) when a hook failed, and `start` rejects. A failure of the module source in step 2 rejects with `MODULE_SOURCE_FAILED`. The errors of the checks in steps 3 to 5 reach the caller as they are: `INVALID_ID`, `INVALID_MANIFEST`, `INVALID_DEFINITION`, `DUPLICATE_MODULE`, `MISSING_DEPENDENCY`, `DEPENDENCY_CYCLE`, `DUPLICATE_CONTEXT_FIELD` and `INVALID_CONTEXT_EXTENSION`. No hook is called for any of them, not even for the valid modules. An error from a hook, or one thrown by the context extension, becomes `LIFECYCLE_FAILED`.
 
 ### Module order
 
@@ -294,8 +301,9 @@ Every kernel error is an instance of `KernelError`, which extends `Error`. It ha
 
 | Code                            | When                                                                                                                           | Module id                             | Details                                                                    |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- | -------------------------------------------------------------------------- |
-| `INVALID_ID`                    | a module id or a key id has an invalid format, or a module id is the reserved `kernel`                                         | only for an invalid id in `dependsOn` |                                                                            |
-| `INVALID_MANIFEST`              | a module depends on itself, `dependsOn` has a duplicate, or the version is empty                                               | yes                                   |                                                                            |
+| `INVALID_ID`                    | a module id or a key id has an invalid format or is not a string, or a module id is the reserved `kernel`                      | only for an invalid id in `dependsOn` |                                                                            |
+| `INVALID_MANIFEST`              | a module depends on itself, `dependsOn` is not a list or has a duplicate, or the version is empty or not a string              | yes                                   |                                                                            |
+| `INVALID_DEFINITION`            | a module definition is not an object, `register` is not a function, or `start` or `stop` is present and not a function         | when the definition is an object      |                                                                            |
 | `DUPLICATE_MODULE`              | two modules have the same id                                                                                                   | yes                                   |                                                                            |
 | `MISSING_DEPENDENCY`            | a dependency is missing from the module list                                                                                   | no                                    | `missingDependencies`: every missing pair of `moduleId` and `dependencyId` |
 | `DEPENDENCY_CYCLE`              | modules depend on each other in a cycle                                                                                        | no                                    | `cyclePath`: the ids along the cycle                                       |

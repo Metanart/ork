@@ -1072,6 +1072,71 @@ describe('createKernel', () => {
       await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
     })
 
+    it('rejects start with INVALID_DEFINITION carrying no module id when the module list holds a value that is not an object', async () => {
+      const journal = createCallJournal()
+      const modules = [journal.defineModule({ id: 'users' })]
+      Reflect.set(modules, 1, null)
+      const kernel = createKernel({ modules })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'INVALID_DEFINITION')
+      await expect(starting).rejects.toHaveProperty('moduleId', undefined)
+    })
+
+    it('rejects start with INVALID_DEFINITION carrying the module id when a plain definition has no register hook', async () => {
+      const journal = createCallJournal()
+      const definition = journal.createDefinition({ id: 'billing', dependsOn: ['users'] })
+      Reflect.deleteProperty(definition, 'register')
+      const kernel = createKernel({ modules: [journal.defineModule({ id: 'users' }), definition] })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'INVALID_DEFINITION')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
+    })
+
+    it('rejects start with INVALID_DEFINITION carrying the module id when a plain definition has a stop hook that is not a function', async () => {
+      const journal = createCallJournal()
+      const definition = journal.createDefinition({ id: 'billing', dependsOn: ['users'] })
+      Reflect.set(definition, 'stop', 42)
+      const kernel = createKernel({ modules: [journal.defineModule({ id: 'users' }), definition] })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'INVALID_DEFINITION')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
+    })
+
+    it('rejects start with INVALID_MANIFEST carrying the module id when a plain definition has no version', async () => {
+      const journal = createCallJournal()
+      const definition = journal.createDefinition({ id: 'billing', dependsOn: ['users'] })
+      Reflect.deleteProperty(definition, 'version')
+      const kernel = createKernel({ modules: [journal.defineModule({ id: 'users' }), definition] })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'INVALID_MANIFEST')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
+    })
+
+    it('calls no hook of any module, valid ones included, when a module definition has a hook that is not a function', async () => {
+      const journal = createCallJournal()
+      const definition = journal.createDefinition({ id: 'billing', dependsOn: ['users'] })
+      Reflect.set(definition, 'start', true)
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({ id: 'users' }),
+          definition,
+          journal.defineModule({ id: 'app', dependsOn: ['billing'] })
+        ]
+      })
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(journal.entries).toEqual([])
+    })
+
     it('checks the module definitions before it resolves the module order', async () => {
       const journal = createCallJournal()
       const kernel = createKernel({

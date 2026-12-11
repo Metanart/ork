@@ -12,6 +12,22 @@ function definitionOf(overrides: Partial<IModuleDefinition> = {}): IModuleDefini
   return { id: 'billing', version: '1.0.0', dependsOn: ['users'], register: noop, ...overrides }
 }
 
+function definitionWith(field: keyof IModuleDefinition, value: unknown): IModuleDefinition {
+  const definition = definitionOf({ id: 'billing' })
+  Reflect.set(definition, field, value)
+  return definition
+}
+
+function definitionWithout(field: keyof IModuleDefinition): IModuleDefinition {
+  const definition = definitionOf({ id: 'billing' })
+  Reflect.deleteProperty(definition, field)
+  return definition
+}
+
+function defineUntypedModule(definition: unknown): unknown {
+  return Reflect.apply(defineModule, undefined, [definition])
+}
+
 describe('defineModule', () => {
   describe('valid manifest', () => {
     it('keeps the module id', () => {
@@ -96,6 +112,65 @@ describe('defineModule', () => {
       expect(definition.start).toBe(start)
       expect(definition.stop).toBe(stop)
     })
+
+    it('accepts start and stop hooks that hold undefined', () => {
+      const definition = definitionWith('start', undefined)
+      Reflect.set(definition, 'stop', undefined)
+
+      const defined = defineModule(definition)
+
+      expect(defined.start).toBeUndefined()
+      expect(defined.stop).toBeUndefined()
+    })
+  })
+
+  describe('invalid definition', () => {
+    it.each([[null], [undefined], ['billing'], [42], [[]], [noop]])(
+      'rejects the definition %s that is not an object with INVALID_DEFINITION and no module id',
+      (definition) => {
+        const error = captureError(() => defineUntypedModule(definition))
+
+        expectKernelError(error, 'INVALID_DEFINITION')
+        expect(error.moduleId).toBeUndefined()
+      }
+    )
+
+    it('rejects a definition without a register hook with INVALID_DEFINITION carrying the module id', () => {
+      const error = captureError(() => defineModule(definitionWithout('register')))
+
+      expectKernelError(error, 'INVALID_DEFINITION')
+      expect(error.moduleId).toBe('billing')
+    })
+
+    it.each(['register', 42, null, {}])(
+      'rejects the register hook %s that is not a function with INVALID_DEFINITION carrying the module id',
+      (register) => {
+        const error = captureError(() => defineModule(definitionWith('register', register)))
+
+        expectKernelError(error, 'INVALID_DEFINITION')
+        expect(error.moduleId).toBe('billing')
+      }
+    )
+
+    it.each([true, 'start', null])(
+      'rejects the start hook %s that is not a function with INVALID_DEFINITION carrying the module id',
+      (start) => {
+        const error = captureError(() => defineModule(definitionWith('start', start)))
+
+        expectKernelError(error, 'INVALID_DEFINITION')
+        expect(error.moduleId).toBe('billing')
+      }
+    )
+
+    it.each([42, 'stop', null])(
+      'rejects the stop hook %s that is not a function with INVALID_DEFINITION carrying the module id',
+      (stop) => {
+        const error = captureError(() => defineModule(definitionWith('stop', stop)))
+
+        expectKernelError(error, 'INVALID_DEFINITION')
+        expect(error.moduleId).toBe('billing')
+      }
+    )
   })
 
   describe('invalid module id', () => {
@@ -105,6 +180,23 @@ describe('defineModule', () => {
         const error = captureError(() => defineModule(definitionOf({ id: moduleId })))
 
         expectKernelError(error, 'INVALID_ID')
+      }
+    )
+
+    it('rejects a definition without a module id with INVALID_ID and no module id', () => {
+      const error = captureError(() => defineModule(definitionWithout('id')))
+
+      expectKernelError(error, 'INVALID_ID')
+      expect(error.moduleId).toBeUndefined()
+    })
+
+    it.each([[42], [null], [['billing']]])(
+      'rejects the module id %s that is not a string with INVALID_ID and no module id',
+      (moduleId) => {
+        const error = captureError(() => defineModule(definitionWith('id', moduleId)))
+
+        expectKernelError(error, 'INVALID_ID')
+        expect(error.moduleId).toBeUndefined()
       }
     )
 
@@ -147,6 +239,18 @@ describe('defineModule', () => {
         )
 
         expectKernelError(error, 'INVALID_ID')
+      }
+    )
+
+    it.each([[42], [null], [['users']]])(
+      'rejects the dependency id %s that is not a string with INVALID_ID carrying the module id',
+      (dependencyId) => {
+        const error = captureError(() =>
+          defineModule(definitionWith('dependsOn', ['currency', dependencyId]))
+        )
+
+        expectKernelError(error, 'INVALID_ID')
+        expect(error.moduleId).toBe('billing')
       }
     )
 
@@ -200,6 +304,40 @@ describe('defineModule', () => {
       expectKernelError(error, 'INVALID_MANIFEST')
       expect(error.moduleId).toBe('billing')
     })
+
+    it('rejects a definition without a version with INVALID_MANIFEST carrying the module id', () => {
+      const error = captureError(() => defineModule(definitionWithout('version')))
+
+      expectKernelError(error, 'INVALID_MANIFEST')
+      expect(error.moduleId).toBe('billing')
+    })
+
+    it.each([[2], [null], [['1.0.0']]])(
+      'rejects the version %s that is not a string with INVALID_MANIFEST carrying the module id',
+      (version) => {
+        const error = captureError(() => defineModule(definitionWith('version', version)))
+
+        expectKernelError(error, 'INVALID_MANIFEST')
+        expect(error.moduleId).toBe('billing')
+      }
+    )
+
+    it('rejects a definition without dependsOn with INVALID_MANIFEST carrying the module id', () => {
+      const error = captureError(() => defineModule(definitionWithout('dependsOn')))
+
+      expectKernelError(error, 'INVALID_MANIFEST')
+      expect(error.moduleId).toBe('billing')
+    })
+
+    it.each(['users', null, { 0: 'users', length: 1 }])(
+      'rejects dependsOn %s that is not a list with INVALID_MANIFEST carrying the module id',
+      (dependsOn) => {
+        const error = captureError(() => defineModule(definitionWith('dependsOn', dependsOn)))
+
+        expectKernelError(error, 'INVALID_MANIFEST')
+        expect(error.moduleId).toBe('billing')
+      }
+    )
   })
 
   describe('immutability', () => {
