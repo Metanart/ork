@@ -12,6 +12,7 @@ import {
   DEVELOPER_ANSWERS_WITH_REPORT,
   DOCUMENT_KIND_PRESET_BY_KIND,
   FINISH_FINDINGS,
+  FINISH_REPORT,
   GIT_REPOSITORY_BRANCH,
   GIT_REPOSITORY_NOTES_TEXT,
   REVIEWER_ANSWERS_WITH_APPROVAL,
@@ -20,7 +21,8 @@ import {
   SUBMIT_CHANGES_REQUIRED,
   type TScriptedAnswer,
   type TScriptedModel,
-  useTemporaryDirectories
+  useTemporaryDirectories,
+  WRITE_REPORT
 } from '@/test-fixtures'
 
 import { createDevelopAndReviewWorkflow } from './create-develop-and-review-workflow.js'
@@ -224,6 +226,26 @@ describe('createDevelopAndReviewWorkflow', () => {
           {
             outcome: 'not-finished',
             sessions: [{ role: 'developer', endReason: 'agent-step-limit' }]
+          }
+        ]
+      }
+    })
+  })
+
+  it('ends not finished when its same steps in a row stopped the developer after its report', async () => {
+    const { result } = await runWorkflow({
+      developerAnswers: [WRITE_REPORT, FINISH_REPORT, READ_NOTES, READ_NOTES, READ_NOTES],
+      hasWorkDirectory: true
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'not-finished',
+        rounds: [
+          {
+            outcome: 'not-finished',
+            sessions: [{ role: 'developer', endReason: 'repeated-agent-step-limit' }]
           }
         ]
       }

@@ -24,17 +24,43 @@ export type TRunAgentSessionOptions = TSessionDirectories & {
 
 export type TAgentSessionEndReason = (typeof AGENT_SESSION_END_REASONS)[number]
 
+export type TAgentSessionStopEndReason = Exclude<TAgentSessionEndReason, 'agent-ended'>
+
 export type TSessionPreset = TAgentPreset['session']
 
-export type TAgentStepNotice = {
-  readonly agentStepCount: number
+export type TAgentSessionLimit = keyof TSessionPreset['limits']
+
+export type TAgentToolCall = {
+  readonly toolName: string
+  readonly input: unknown
+}
+
+export type TAgentStep = {
+  readonly toolCalls: readonly TAgentToolCall[]
+}
+
+export type TAgentSessionLimitWarning = {
+  readonly threshold: number
   readonly instructions: string
+}
+
+export type TAgentSessionStopNotice = {
+  readonly instructions: string
+  readonly reservedAgentStepCount: number
 }
 
 export type TAgentStepPlan = {
   readonly agentStepLimit: number
   readonly agentStepAllowance: number
-  readonly notices: readonly TAgentStepNotice[]
+  readonly repeatedAgentStepLimit: number
+  readonly agentStepWarning: TAgentSessionLimitWarning | undefined
+  readonly repeatedAgentStepWarning: TAgentSessionLimitWarning | undefined
+  readonly stopNotice: TAgentSessionStopNotice | undefined
+}
+
+export type TAgentSessionStop = {
+  readonly endReason: TAgentSessionStopEndReason
+  readonly agentStepCount: number
 }
 
 export type TAgentSessionOutcome = {

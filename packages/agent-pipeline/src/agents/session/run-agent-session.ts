@@ -3,12 +3,12 @@ import { readFinishedDocumentKinds } from '../documents/read-finished-document-k
 import { openGivenDocuments } from '../given-documents/open-given-documents.js'
 import { readSessionVerdict } from '../verdict/read-session-verdict.js'
 
-import { createAgentStepNoticeProcessor } from './create-agent-step-notice-processor.js'
+import { findAgentSessionStop } from './agent-session-limits.js'
+import { createAgentSessionLimitProcessor } from './create-agent-session-limit-processor.js'
 import { planAgentSteps } from './plan-agent-steps.js'
+import { readAgentStepsOfAnswer } from './read-agent-steps.js'
 import type { TAgentSessionOutcome, TRunAgentSessionOptions } from './session.types.js'
 import { createSessionRequestContext } from './session-request-context.js'
-
-const STEP_LIMIT_FINISH_REASON = 'tool-calls'
 
 export async function runAgentSession({
   agent,
@@ -20,7 +20,7 @@ export async function runAgentSession({
   givenDocumentPaths = []
 }: TRunAgentSessionOptions): Promise<TAgentSessionOutcome> {
   const { writtenDocumentKinds, session } = agentPreset
-  const { agentStepLimit, agentStepAllowance, notices } = planAgentSteps(session)
+  const agentStepPlan = planAgentSteps(session)
   await openGivenDocuments({ sessionDirectory, givenDocumentPaths })
   await openSessionDocuments({ sessionDirectory, writtenDocumentKinds, documentKindPresetByKind })
   const answer = await agent.generate(task, {
@@ -28,13 +28,12 @@ export async function runAgentSession({
       sessionDirectory,
       ...(workDirectory === undefined ? {} : { workDirectory })
     }),
-    maxSteps: agentStepAllowance,
-    inputProcessors: [createAgentStepNoticeProcessor(notices)]
+    maxSteps: agentStepPlan.agentStepAllowance,
+    inputProcessors: [createAgentSessionLimitProcessor(agentStepPlan)]
   })
-  const isStoppedByStepLimit =
-    answer.steps.length > agentStepLimit || answer.finishReason === STEP_LIMIT_FINISH_REASON
+  const sessionStop = findAgentSessionStop(agentStepPlan, readAgentStepsOfAnswer(answer.steps))
   return {
-    endReason: isStoppedByStepLimit ? 'agent-step-limit' : 'agent-ended',
+    endReason: sessionStop?.endReason ?? 'agent-ended',
     finishedDocumentKinds: await readFinishedDocumentKinds({
       sessionDirectory,
       writtenDocumentKinds

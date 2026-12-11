@@ -190,6 +190,15 @@ describe('runDeveloperSession', () => {
     expect(journal[1]).toMatchObject({ type: 'session-finished', status: 'agent-step-limit' })
   })
 
+  it('records in the journal of the task that the same steps in a row ended the session', async () => {
+    const { journal } = await runSession({ answers: [READ_TASK, READ_TASK, READ_TASK] })
+
+    expect(journal[1]).toMatchObject({
+      type: 'session-finished',
+      status: 'repeated-agent-step-limit'
+    })
+  })
+
   it('records the start of the session in the journal of the task', async () => {
     const { journal } = await runSession({ answers: [SAY_DONE] })
 
