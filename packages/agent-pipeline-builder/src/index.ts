@@ -27,6 +27,7 @@ export type {
   TAgentPipelineBuilderConfigLoadResult
 } from './config/agent-pipeline-builder-config.types.js'
 export { buildAgentPresetsFromConfig } from './config/build-agent-presets-from-config.js'
+export { buildPipelinePresetsFromConfig } from './config/build-pipeline-presets-from-config.js'
 export { defineAgentPipelineBuilderConfig } from './config/define-agent-pipeline-builder-config.js'
 export { loadAgentPipelineBuilderConfig } from './config/load-agent-pipeline-builder-config.js'
 export { checkDocumentText } from './document/checks/check-document-text.js'
@@ -62,3 +63,22 @@ export type {
   TPresetLoadOptions,
   TPresetLoadResult
 } from './export/preset-export.types.js'
+export { buildPipelinePreset } from './pipeline/presets/build-pipeline-preset.js'
+export type {
+  TPipelineCyclePreset,
+  TPipelineCyclePresetDefinition,
+  TPipelinePreset,
+  TPipelinePresetByName,
+  TPipelinePresetDefinition,
+  TPipelineReviewStepPresetDefinition,
+  TPipelineRoundPreset,
+  TPipelineRoundPresetDefinition,
+  TPipelineStepPreset,
+  TPipelineStepPresetDefinition,
+  TPipelineWorkStepPresetDefinition
+} from './pipeline/presets/pipeline-presets.types.js'
+export type {
+  TPipelineCycleGivenDocumentDefinition,
+  TPipelineGivenDocument
+} from './pipeline/scopes/step/documents/pipeline-given-documents.types.js'
+export type { TPipelineStepKind } from './pipeline/scopes/step/kinds/pipeline-step-kinds.types.js'
