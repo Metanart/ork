@@ -7,6 +7,8 @@ import { createSessionWorkspace } from './workspace/create-session-workspace.js'
 import type { TAgentModelResolver, TCreateAgentFromPresetOptions } from './agent-adapter.types.js'
 import { AgentAdapterError } from './agent-adapter-error.js'
 
+const TOOL_CALL_CONCURRENCY = 1
+
 const resolveModelByName: TAgentModelResolver = (modelName) => modelName
 
 export function createAgentFromPreset({
@@ -34,6 +36,7 @@ export function createAgentFromPreset({
       }),
     model: resolveModel(modelName),
     tools: createAgentTools({ agentPresetName, agentPreset, documentKindPresetByKind }),
+    defaultOptions: { toolCallConcurrency: TOOL_CALL_CONCURRENCY },
     workspace: ({ requestContext }) => {
       const sessionDirectory = findSessionDirectory(requestContext)
       return sessionDirectory === undefined
