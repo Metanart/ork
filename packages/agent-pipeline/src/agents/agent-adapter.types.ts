@@ -14,6 +14,7 @@ export type TCreateAgentFromPresetOptions = {
   readonly agentPreset: TAgentPreset
   readonly documentKindPresetByKind: TDocumentKindPresetByKind
   readonly resolveModel?: TAgentModelResolver
+  readonly platform?: NodeJS.Platform
 }
 
 export type TCreateAgentsFromPresetsOptions = {

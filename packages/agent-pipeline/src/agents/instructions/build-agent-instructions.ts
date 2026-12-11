@@ -1,4 +1,4 @@
-import type { TAgentPreset, TWrittenDocumentKind } from '@metanart/agent-pipeline-builder'
+import type { TWrittenDocumentKind } from '@metanart/agent-pipeline-builder'
 
 import { formatDocumentMountPath } from '../documents/session-document-paths.js'
 import { formatGivenDocumentMountPath } from '../given-documents/given-document-paths.js'
@@ -8,6 +8,14 @@ import { WORK_MOUNT_PATH } from '../workspace/work-mount-path.js'
 import type { TBuildAgentInstructionsOptions } from './agent-instructions.types.js'
 
 const PARAGRAPH_SEPARATOR = '\n\n'
+const CMD_SHELL_INSTRUCTIONS = [
+  'Commands run in cmd.exe of Windows, not in a Unix shell.',
+  'Join commands with "&&", not with ";", and send unwanted output to nul, not to /dev/null.',
+  'Do not rely on Unix programs such as ls, cat, grep and head: use dir, type and findstr.'
+].join(' ')
+const GIT_REPOSITORY_INSTRUCTIONS =
+  'The work folder is a git repository: ' +
+  'git status and git diff show what was changed in it since the last commit.'
 
 function formatDocumentLocation(documentKind: TWrittenDocumentKind): string {
   return '"' + documentKind + '" at ' + formatDocumentMountPath(documentKind)
@@ -35,7 +43,11 @@ function formatGivenDocumentInstructions(givenDocumentNames: readonly string[]):
   )
 }
 
-function formatWorkFolderInstructions({ capabilities }: TAgentPreset): string {
+function formatWorkFolderInstructions({
+  agentPreset: { capabilities },
+  commandShell,
+  isWorkDirectoryGitRepository
+}: TBuildAgentInstructionsOptions): string {
   const canWriteFiles = capabilities.includes('write-files')
   const hasWorkFiles = canWriteFiles || capabilities.includes('read-files')
   const canRunCommands = capabilities.includes('run-commands')
@@ -58,14 +70,17 @@ function formatWorkFolderInstructions({ capabilities }: TAgentPreset): string {
   if (canRunCommands && !hasWorkFiles) {
     sentences.push('A command runs inside the work folder.')
   }
+  if (canRunCommands && commandShell === 'cmd') {
+    sentences.push(CMD_SHELL_INSTRUCTIONS)
+  }
+  if (canRunCommands && isWorkDirectoryGitRepository) {
+    sentences.push(GIT_REPOSITORY_INSTRUCTIONS)
+  }
   return sentences.join(' ')
 }
 
-export function buildAgentInstructions({
-  agentPreset,
-  hasWorkDirectory,
-  givenDocumentNames
-}: TBuildAgentInstructionsOptions): string {
+export function buildAgentInstructions(options: TBuildAgentInstructionsOptions): string {
+  const { agentPreset, hasWorkDirectory, givenDocumentNames } = options
   const { instructions, writtenDocumentKinds } = agentPreset
   return [
     instructions,
@@ -73,7 +88,7 @@ export function buildAgentInstructions({
       ? ''
       : formatDocumentLocationInstructions(writtenDocumentKinds),
     givenDocumentNames.length === 0 ? '' : formatGivenDocumentInstructions(givenDocumentNames),
-    hasWorkDirectory ? formatWorkFolderInstructions(agentPreset) : ''
+    hasWorkDirectory ? formatWorkFolderInstructions(options) : ''
   ]
     .filter((paragraph) => paragraph !== '')
     .join(PARAGRAPH_SEPARATOR)

@@ -6,3 +6,5 @@ export type TCreateSessionWorkspaceOptions = {
   readonly agentPreset: TAgentPreset
   readonly hasGivenDocuments: boolean
 }
+
+export type TCommandShell = 'cmd' | 'sh'
