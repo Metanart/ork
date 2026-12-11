@@ -1,8 +1,13 @@
 import type { TDocumentKindPreset } from '@metanart/agent-pipeline-builder'
 
-export function writeFilledDocumentText({ sections }: TDocumentKindPreset): string {
+const FILLED_SECTION_TEXT = 'The text of this section.'
+
+export function writeFilledDocumentText(
+  { sections }: TDocumentKindPreset,
+  sectionText: string = FILLED_SECTION_TEXT
+): string {
   return sections
     .filter((section) => section.isRequired)
-    .map((section) => '## ' + section.heading + '\n\nThe text of this section.\n')
+    .map((section) => '## ' + section.heading + '\n\n' + sectionText + '\n')
     .join('\n')
 }

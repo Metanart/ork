@@ -61,9 +61,41 @@ export const SUBMIT_CHANGES_REQUIRED: TScriptedAnswer = {
 
 export const SAY_DONE: TScriptedAnswer = { text: 'The work is done.' }
 
+export function createWriteDocumentAnswer(
+  documentKind: 'report' | 'findings',
+  sectionText: string
+): TScriptedAnswer {
+  return {
+    toolCalls: [
+      {
+        toolName: WRITE_FILE_TOOL_NAME,
+        input: {
+          path: '/documents/' + documentKind + '.md',
+          content: writeFilledDocumentText(DOCUMENT_KIND_PRESET_BY_KIND[documentKind], sectionText)
+        }
+      }
+    ]
+  }
+}
+
+export function createReadGivenDocumentAnswer(fileName: string): TScriptedAnswer {
+  return {
+    toolCalls: [
+      { toolName: 'mastra_workspace_read_file', input: { path: '/given-documents/' + fileName } }
+    ]
+  }
+}
+
 export const DEVELOPER_ANSWERS_WITH_REPORT: readonly TScriptedAnswer[] = [
   WRITE_REPORT,
   FINISH_REPORT,
+  SAY_DONE
+]
+
+export const REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED: readonly TScriptedAnswer[] = [
+  WRITE_FINDINGS,
+  FINISH_FINDINGS,
+  SUBMIT_CHANGES_REQUIRED,
   SAY_DONE
 ]
 

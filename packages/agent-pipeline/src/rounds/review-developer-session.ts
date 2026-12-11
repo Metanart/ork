@@ -1,15 +1,16 @@
 import { basename, join } from 'node:path'
 
-import type { TWrittenDocumentKind } from '@metanart/agent-pipeline-builder'
-
 import { openTaskFolder } from '@/tasks'
 
+import { resolveRoundDocumentPath } from './resolve-round-document-path.js'
 import type { TReviewDeveloperSessionOptions, TRound } from './round.types.js'
+import { FINDINGS_DOCUMENT_KIND, REPORT_DOCUMENT_KIND } from './round-document-kinds.js'
 import { NOT_FINISHED_ROUND_OUTCOME } from './round-outcomes.js'
-import { formatReviewerSessionTask } from './round-session-tasks.js'
+import {
+  formatRepeatedReviewerSessionTask,
+  formatReviewerSessionTask
+} from './round-session-tasks.js'
 import { runRoundSession } from './run-round-session.js'
-
-const REVIEWED_DOCUMENT_KIND: TWrittenDocumentKind = 'report'
 
 export async function reviewDeveloperSession({
   tasksDirectory,
@@ -20,17 +21,28 @@ export async function reviewDeveloperSession({
   workflowId,
   reviewer,
   documentKindPresetByKind,
-  developerSession
+  developerSession,
+  previousRound
 }: TReviewDeveloperSessionOptions): Promise<TRound> {
   const taskFolder = await openTaskFolder({ tasksDirectory, taskId, task })
   const { taskDirectory, taskFile } = taskFolder
   const report = developerSession.finishedDocuments.find(
-    (finishedDocument) => finishedDocument.kind === REVIEWED_DOCUMENT_KIND
+    (finishedDocument) => finishedDocument.kind === REPORT_DOCUMENT_KIND
   )
   if (report === undefined) {
-    return { outcome: NOT_FINISHED_ROUND_OUTCOME, taskDirectory, sessions: [developerSession] }
+    return { outcome: NOT_FINISHED_ROUND_OUTCOME, sessions: [developerSession] }
   }
   const reportPath = join(taskDirectory, report.path)
+  const fileNames = { taskFileName: basename(taskFile), reportFileName: basename(reportPath) }
+  const previousFindingsPath =
+    previousRound === undefined
+      ? undefined
+      : resolveRoundDocumentPath({
+          taskDirectory,
+          round: previousRound,
+          role: 'reviewer',
+          documentKind: FINDINGS_DOCUMENT_KIND
+        })
   const reviewerSession = await runRoundSession({
     taskFolder,
     workDirectory,
@@ -39,15 +51,20 @@ export async function reviewDeveloperSession({
     role: 'reviewer',
     roundAgent: reviewer,
     documentKindPresetByKind,
-    sessionTask: formatReviewerSessionTask({
-      taskFileName: basename(taskFile),
-      reportFileName: basename(reportPath)
-    }),
-    givenDocumentPaths: [taskFile, reportPath]
+    sessionTask:
+      previousFindingsPath === undefined
+        ? formatReviewerSessionTask(fileNames)
+        : formatRepeatedReviewerSessionTask({
+            ...fileNames,
+            findingsFileName: basename(previousFindingsPath)
+          }),
+    givenDocumentPaths:
+      previousFindingsPath === undefined
+        ? [taskFile, reportPath]
+        : [taskFile, reportPath, previousFindingsPath]
   })
   return {
     outcome: reviewerSession.verdict ?? NOT_FINISHED_ROUND_OUTCOME,
-    taskDirectory,
     sessions: [developerSession, reviewerSession]
   }
 }

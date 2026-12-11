@@ -12,6 +12,8 @@ import { createDevelopAndReviewWorkflow, DEVELOP_AND_REVIEW_WORKFLOW_ID } from '
 
 import agentPipelineBuilderConfig from '../../agent-pipeline-builder.config.js'
 
+const ROUND_LIMIT = 3
+
 const agentPresetByName = buildAgentPresetsFromConfig(agentPipelineBuilderConfig)
 const documentKindPresetByKind = buildDocumentKindPresets(
   agentPipelineBuilderConfig.documentKindForms
@@ -24,7 +26,8 @@ export const mastra = new Mastra({
     [DEVELOP_AND_REVIEW_WORKFLOW_ID]: createDevelopAndReviewWorkflow({
       ...selectRoundAgents({ agentByName, agentPresetByName }),
       documentKindPresetByKind,
-      tasksDirectory: workspaceDirectory
+      tasksDirectory: workspaceDirectory,
+      roundLimit: ROUND_LIMIT
     })
   }
 })

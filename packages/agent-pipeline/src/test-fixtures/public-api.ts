@@ -13,12 +13,15 @@ export {
   type TScriptedRoundAgentOptions
 } from './scripted-round-agent.js'
 export {
+  createReadGivenDocumentAnswer,
+  createWriteDocumentAnswer,
   DEVELOPER_ANSWERS_WITH_REPORT,
   FILLED_REPORT_TEXT,
   FINISH_FINDINGS,
   FINISH_HANDOVER,
   FINISH_REPORT,
   REVIEWER_ANSWERS_WITH_APPROVAL,
+  REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
   SAY_DONE,
   SUBMIT_APPROVED,
   SUBMIT_CHANGES_REQUIRED,

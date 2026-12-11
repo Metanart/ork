@@ -4,17 +4,25 @@ import { describe, expect, it } from 'vitest'
 
 import { openTaskFolder, readTaskJournal, type TTaskJournalRecord } from '@/tasks'
 import {
+  createReadGivenDocumentAnswer,
   createScriptedRoundAgent,
+  createWriteDocumentAnswer,
   DEVELOPER_ANSWERS_WITH_REPORT,
   DOCUMENT_KIND_PRESET_BY_KIND,
   FILLED_REPORT_TEXT,
+  FINISH_FINDINGS,
+  FINISH_HANDOVER,
+  FINISH_REPORT,
   SAY_DONE,
+  SUBMIT_CHANGES_REQUIRED,
   type TScriptedAnswer,
   type TScriptedModel,
   type TScriptedRoundAgentOptions,
-  useTemporaryDirectories
+  useTemporaryDirectories,
+  WRITE_HANDOVER
 } from '@/test-fixtures'
 
+import { reviewDeveloperSession } from './review-developer-session.js'
 import type { TRoundSession } from './round.types.js'
 import { runDeveloperSession } from './run-developer-session.js'
 
@@ -217,5 +225,174 @@ describe('runDeveloperSession', () => {
       contractFiles: [{ kind: 'report', path: 'sessions/001-developer/documents/report.md' }],
       usage: { inputTokens: 36, outputTokens: 15, cachedInputTokens: 0, totalTokens: 51 }
     })
+  })
+})
+
+const FIRST_REPORT_TEXT = 'The report of the first round.'
+const FIRST_FINDINGS_TEXT = 'The findings of the first round.'
+const FIRST_DEVELOPER_ANSWERS: readonly TScriptedAnswer[] = [
+  createWriteDocumentAnswer('report', FIRST_REPORT_TEXT),
+  FINISH_REPORT,
+  SAY_DONE
+]
+const FIRST_REVIEWER_ANSWERS: readonly TScriptedAnswer[] = [
+  createWriteDocumentAnswer('findings', FIRST_FINDINGS_TEXT),
+  FINISH_FINDINGS,
+  SUBMIT_CHANGES_REQUIRED,
+  SAY_DONE
+]
+
+type TLaterSessionOptions = {
+  readonly answers: readonly TScriptedAnswer[]
+  readonly firstDeveloperAnswers?: readonly TScriptedAnswer[]
+  readonly firstReviewerAnswers?: readonly TScriptedAnswer[]
+}
+
+type TLaterSession = {
+  readonly scriptedModel: TScriptedModel
+  readonly readJournal: () => Promise<readonly TTaskJournalRecord[]>
+  readonly runLaterSession: () => Promise<TRoundSession>
+}
+
+async function prepareLaterSession({
+  answers,
+  firstDeveloperAnswers = FIRST_DEVELOPER_ANSWERS,
+  firstReviewerAnswers = FIRST_REVIEWER_ANSWERS
+}: TLaterSessionOptions): Promise<TLaterSession> {
+  const roundTask = {
+    tasksDirectory: join(await createTemporaryDirectory(), 'tasks'),
+    taskId: TASK_ID,
+    task: TASK_TEXT,
+    runId: RUN_ID,
+    workflowId: WORKFLOW_ID,
+    documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND
+  }
+  const developerSession = await runDeveloperSession({
+    ...roundTask,
+    developer: createScriptedRoundAgent('developer', firstDeveloperAnswers).roundAgent
+  })
+  const previousRound = await reviewDeveloperSession({
+    ...roundTask,
+    reviewer: createScriptedRoundAgent('reviewer', firstReviewerAnswers).roundAgent,
+    developerSession
+  })
+  const { roundAgent, scriptedModel } = createScriptedRoundAgent('developer', answers)
+  return {
+    scriptedModel,
+    readJournal: async () => readTaskJournal(await openTaskFolder(roundTask)),
+    runLaterSession: () =>
+      runDeveloperSession({ ...roundTask, developer: roundAgent, previousRound })
+  }
+}
+
+describe('runDeveloperSession after a round that required changes', () => {
+  it('names the documents of the previous round in the message of the developer', async () => {
+    const { scriptedModel, runLaterSession } = await prepareLaterSession({ answers: [SAY_DONE] })
+
+    await runLaterSession()
+
+    expect(scriptedModel.prompts[0]).toContainEqual(
+      expect.objectContaining({
+        role: 'user',
+        content: [
+          expect.objectContaining({
+            type: 'text',
+            text:
+              'Your task is in the given document "task.md". ' +
+              'A developer worked on it before and wrote the given document "report.md". ' +
+              'A reviewer found problems in that work: they are in the given document "findings.md". ' +
+              'Fix the problems and write your report.'
+          })
+        ]
+      })
+    )
+  })
+
+  it('gives the task to the developer again', async () => {
+    const { scriptedModel, runLaterSession } = await prepareLaterSession({
+      answers: [READ_TASK, SAY_DONE]
+    })
+
+    await runLaterSession()
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(TASK_TEXT)
+  })
+
+  it('gives the report of the previous round to the developer', async () => {
+    const { scriptedModel, runLaterSession } = await prepareLaterSession({
+      answers: [createReadGivenDocumentAnswer('report.md'), SAY_DONE]
+    })
+
+    await runLaterSession()
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(FIRST_REPORT_TEXT)
+  })
+
+  it('gives the findings of the previous round to the developer', async () => {
+    const { scriptedModel, runLaterSession } = await prepareLaterSession({
+      answers: [createReadGivenDocumentAnswer('findings.md'), SAY_DONE]
+    })
+
+    await runLaterSession()
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(FIRST_FINDINGS_TEXT)
+  })
+
+  it('opens the next session of the task for the developer', async () => {
+    const { runLaterSession } = await prepareLaterSession({ answers: [SAY_DONE] })
+
+    const session = await runLaterSession()
+
+    expect(session.sessionPath).toBe('sessions/003-developer')
+  })
+
+  it('refuses a previous round in which the reviewer finished no findings', async () => {
+    const { runLaterSession } = await prepareLaterSession({
+      answers: [SAY_DONE],
+      firstReviewerAnswers: [SAY_DONE]
+    })
+
+    await expect(runLaterSession()).rejects.toMatchObject({
+      code: 'ROUND_DOCUMENT_MISSING',
+      details: { role: 'reviewer', documentKind: 'findings' }
+    })
+  })
+
+  it('refuses a previous round in which the reviewer finished only the handover', async () => {
+    const { runLaterSession } = await prepareLaterSession({
+      answers: [SAY_DONE],
+      firstReviewerAnswers: [WRITE_HANDOVER, FINISH_HANDOVER, SAY_DONE]
+    })
+
+    await expect(runLaterSession()).rejects.toMatchObject({
+      code: 'ROUND_DOCUMENT_MISSING',
+      details: { role: 'reviewer', documentKind: 'findings' }
+    })
+  })
+
+  it('refuses a previous round in which the developer finished no report', async () => {
+    const { runLaterSession } = await prepareLaterSession({
+      answers: [SAY_DONE],
+      firstDeveloperAnswers: [SAY_DONE]
+    })
+
+    await expect(runLaterSession()).rejects.toMatchObject({
+      code: 'ROUND_DOCUMENT_MISSING',
+      details: { role: 'developer', documentKind: 'report' }
+    })
+  })
+
+  it('starts no session for a previous round that it refuses', async () => {
+    const { scriptedModel, readJournal, runLaterSession } = await prepareLaterSession({
+      answers: [SAY_DONE],
+      firstReviewerAnswers: [SAY_DONE]
+    })
+
+    await runLaterSession().catch(() => undefined)
+
+    expect({
+      developerCallCount: scriptedModel.prompts.length,
+      journalRecordCount: (await readJournal()).length
+    }).toEqual({ developerCallCount: 0, journalRecordCount: 4 })
   })
 })

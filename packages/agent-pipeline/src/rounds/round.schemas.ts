@@ -42,6 +42,16 @@ export const roundOutcomeSchema = z.union([
 
 export const roundSchema = z.object({
   outcome: roundOutcomeSchema,
-  taskDirectory: z.string().min(1),
   sessions: z.array(roundSessionSchema)
+})
+
+export const taskRoundsSchema = roundTaskSchema.extend({
+  taskDirectory: z.string().min(1),
+  rounds: z.array(roundSchema)
+})
+
+export const taskRoundsResultSchema = z.object({
+  outcome: roundOutcomeSchema,
+  taskDirectory: z.string().min(1),
+  rounds: z.array(roundSchema)
 })
