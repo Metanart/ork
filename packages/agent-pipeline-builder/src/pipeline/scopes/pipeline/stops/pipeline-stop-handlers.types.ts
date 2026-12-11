@@ -1,6 +1,11 @@
-import type { TCommonStopContinuationHandler } from '../../../../shared/stops/stop-handlers.types.js'
+import type {
+  TCommonStopContinuationHandler,
+  TCommonStopHandlerSetting,
+  TStopHandlerSettings
+} from '../../../../shared/stops/stop-handlers.types.js'
 
-export type TPipelineStopContinuationHandler =
-  | TCommonStopContinuationHandler
-  /** Continues the stopped step of the pipeline from where it stopped. */
-  | 'resume'
+export type TPipelineStopContinuationHandler = TCommonStopContinuationHandler
+
+export type TPipelineStopHandlerSetting = TCommonStopHandlerSetting
+
+export type TPipelineStopHandlerSettings = TStopHandlerSettings<TPipelineStopHandlerSetting>
