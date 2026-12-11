@@ -72,9 +72,18 @@ export type TPipelineResultDocumentKindByStepKind = Readonly<
   Record<TPipelineStepKind, TWrittenDocumentKind>
 >
 
+/** What a session of the step is to do. It names no file: it refers to the documents given to the session, which an adapter lists with their descriptions. */
+export type TPipelineStepSessionTask = {
+  /** For a session in the first round of the cycle. */
+  firstRound: string
+  /** For a session in a later round, after the review of the previous round found problems. */
+  laterRound: string
+}
+
 export type TPipelineStepPreset = {
   agentPresetName: string
   resultDocumentKind: TWrittenDocumentKind
+  sessionTask: TPipelineStepSessionTask
   /** The documents that a session of the step gets, in the order of the list. */
   givenDocuments: readonly TPipelineGivenDocument[]
   limits: TPipelineStepLimitSettings

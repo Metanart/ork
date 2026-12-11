@@ -4,11 +4,13 @@ import { buildAgentPreset } from '../../agent/presets/build-agent-preset.js'
 
 import { buildPipelinePreset } from './build-pipeline-preset.js'
 import type {
+  TPipelineCyclePresetDefinition,
   TPipelineReviewStepPresetDefinition,
   TPipelineWorkStepPresetDefinition
 } from './pipeline-presets.types.js'
 
 const AGENT_PRESET_BY_NAME = {
+  architect: buildAgentPreset({ role: 'architect' }),
   developer: buildAgentPreset({ role: 'developer' }),
   reviewer: buildAgentPreset({ role: 'reviewer' })
 }
@@ -21,6 +23,26 @@ const WORK_STEP_DEFINITION = {
 const REVIEW_STEP_DEFINITION = {
   agentPresetName: 'reviewer'
 } as const satisfies TPipelineReviewStepPresetDefinition
+
+const DESIGN_CYCLE_DEFINITION = {
+  name: 'design',
+  round: {
+    steps: {
+      work: { agentPresetName: 'architect', resultDocumentKind: 'design' },
+      review: REVIEW_STEP_DEFINITION
+    }
+  }
+} as const satisfies TPipelineCyclePresetDefinition
+
+const DEVELOP_CYCLE_DEFINITION = {
+  name: 'develop',
+  round: { steps: { work: WORK_STEP_DEFINITION, review: REVIEW_STEP_DEFINITION } }
+} as const satisfies TPipelineCyclePresetDefinition
+
+const DEVELOP_AFTER_DESIGN_CYCLE_DEFINITION = {
+  ...DEVELOP_CYCLE_DEFINITION,
+  givenDocuments: [{ cycleName: 'design', stepKind: 'work' }]
+} as const satisfies TPipelineCyclePresetDefinition
 
 describe('buildPipelinePreset', () => {
   it('builds the setting of every limit of a step from the maximum of the definition, the unit of the limit and its default stop effect', () => {
@@ -163,5 +185,87 @@ describe('buildPipelinePreset', () => {
         steps.review.limits.cost?.maximum
       ])
     ).toStrictEqual([[5_000_000, 2_000_000]])
+  })
+
+  it('tells a work session to work on the task in the first round and to fix each problem that the previous review found in a later round', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { cycles: [DEVELOP_CYCLE_DEFINITION] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.map((cyclePreset) => cyclePreset.round.steps.work.sessionTask)
+    ).toStrictEqual([
+      {
+        firstRound:
+          'Read the given documents and work on the task. Finish your report when the work is done.',
+        laterRound:
+          'The review of the previous round found problems in the work. Read the given documents and fix each problem. Finish your report when the work is done.'
+      }
+    ])
+  })
+
+  it('tells a work session of a cycle that is given results of earlier cycles to do the work according to them', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { cycles: [DESIGN_CYCLE_DEFINITION, DEVELOP_AFTER_DESIGN_CYCLE_DEFINITION] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(pipelinePreset.cycles.at(-1)?.round.steps.work.sessionTask).toStrictEqual({
+      firstRound:
+        'Read the given documents and work on the task. Do the work according to the given documents of the earlier cycles. Finish your report when the work is done.',
+      laterRound:
+        'The review of the previous round found problems in the work. Read the given documents and fix each problem. Do the work according to the given documents of the earlier cycles. Finish your report when the work is done.'
+    })
+  })
+
+  it('names the result document of the work step in the task of its session', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { cycles: [DESIGN_CYCLE_DEFINITION] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.map((cyclePreset) => cyclePreset.round.steps.work.sessionTask)
+    ).toStrictEqual([
+      {
+        firstRound:
+          'Read the given documents and work on the task. Finish your design when the work is done.',
+        laterRound:
+          'The review of the previous round found problems in the work. Read the given documents and fix each problem. Finish your design when the work is done.'
+      }
+    ])
+  })
+
+  it('tells a review session to review the work of its round and, in a later round, to check each finding of the previous round', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { cycles: [DEVELOP_CYCLE_DEFINITION] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.map((cyclePreset) => cyclePreset.round.steps.review.sessionTask)
+    ).toStrictEqual([
+      {
+        firstRound:
+          'Read the given documents and review the work of this round against the task. Finish your findings and submit your verdict when the review is done.',
+        laterRound:
+          'Read the given documents and review the work of this round against the task. Check that each finding of the previous round is resolved. Finish your findings and submit your verdict when the review is done.'
+      }
+    ])
+  })
+
+  it('tells a review session of a cycle that is given results of earlier cycles to check that the work follows them', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { cycles: [DESIGN_CYCLE_DEFINITION, DEVELOP_AFTER_DESIGN_CYCLE_DEFINITION] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(pipelinePreset.cycles.at(-1)?.round.steps.review.sessionTask).toStrictEqual({
+      firstRound:
+        'Read the given documents and review the work of this round against the task. Check that the work follows the given documents of the earlier cycles. Finish your findings and submit your verdict when the review is done.',
+      laterRound:
+        'Read the given documents and review the work of this round against the task. Check that the work follows the given documents of the earlier cycles. Check that each finding of the previous round is resolved. Finish your findings and submit your verdict when the review is done.'
+    })
   })
 })

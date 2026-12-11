@@ -26,6 +26,8 @@ export type TRoundGivenDocumentsByPipelineStepKind = Readonly<
 /** The task of the pipeline. */
 export type TPipelineTaskGivenDocument = {
   source: 'task'
+  /** What the document is. An adapter shows it to the session next to the file of the document. */
+  description: string
 }
 
 /** The result of a step in the last round of an earlier cycle. */
@@ -34,6 +36,8 @@ export type TPipelineCycleGivenDocument = {
   cycleName: string
   stepKind: TPipelineStepKind
   documentKind: TWrittenDocumentKind
+  /** What the document is. An adapter shows it to the session next to the file of the document. */
+  description: string
 }
 
 /** The result of a step in the current or the previous round of the same cycle. */
@@ -42,6 +46,8 @@ export type TPipelineRoundGivenDocument = {
   round: TPipelineRoundReference
   stepKind: TPipelineStepKind
   documentKind: TWrittenDocumentKind
+  /** What the document is. An adapter shows it to the session next to the file of the document. */
+  description: string
 }
 
 export type TPipelineGivenDocument =

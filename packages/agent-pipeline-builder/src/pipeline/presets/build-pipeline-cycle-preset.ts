@@ -6,6 +6,7 @@ import { PIPELINE_CYCLE_LIMIT_UNIT_BY_LIMIT } from '../scopes/cycle/limits/pipel
 import { PIPELINE_CYCLE_LIMITS } from '../scopes/cycle/limits/pipeline-cycle-limits.js'
 import type { TPipelineCycleLimit } from '../scopes/cycle/limits/pipeline-cycle-limits.types.js'
 import type { TPipelineCycleStopEffect } from '../scopes/cycle/stops/pipeline-cycle-stop-effects.types.js'
+import { buildPipelineCycleGivenDocumentDescription } from '../scopes/step/documents/pipeline-given-document-descriptions.js'
 import type {
   TPipelineCycleGivenDocument,
   TPipelineCycleGivenDocumentDefinition
@@ -36,13 +37,16 @@ function resolveCycleGivenDocument(
     })
   }
 
+  const documentKind = resolvePipelineResultDocumentKindByStepKind(earlierCycleDefinition.round)[
+    stepKind
+  ]
+
   return {
     source: 'cycle',
     cycleName,
     stepKind,
-    documentKind: resolvePipelineResultDocumentKindByStepKind(earlierCycleDefinition.round)[
-      stepKind
-    ]
+    documentKind,
+    description: buildPipelineCycleGivenDocumentDescription({ cycleName, stepKind, documentKind })
   }
 }
 

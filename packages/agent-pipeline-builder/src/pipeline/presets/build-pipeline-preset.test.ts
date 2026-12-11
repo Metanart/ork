@@ -176,6 +176,92 @@ const WORKFLOW_SESSION_DOCUMENTS = [
   }
 ] as const
 
+const DEVELOP_WORK_SESSION_TASK = {
+  firstRound:
+    'Read the given documents and work on the task. Finish your report when the work is done.',
+  laterRound:
+    'The review of the previous round found problems in the work. Read the given documents and fix each problem. Finish your report when the work is done.'
+} as const
+
+const DESIGN_WORK_SESSION_TASK = {
+  firstRound:
+    'Read the given documents and work on the task. Finish your design when the work is done.',
+  laterRound:
+    'The review of the previous round found problems in the work. Read the given documents and fix each problem. Finish your design when the work is done.'
+} as const
+
+const REVIEW_SESSION_TASK = {
+  firstRound:
+    'Read the given documents and review the work of this round against the task. Finish your findings and submit your verdict when the review is done.',
+  laterRound:
+    'Read the given documents and review the work of this round against the task. Check that each finding of the previous round is resolved. Finish your findings and submit your verdict when the review is done.'
+} as const
+
+const DEVELOP_AFTER_DESIGN_WORK_SESSION_TASK = {
+  firstRound:
+    'Read the given documents and work on the task. Do the work according to the given documents of the earlier cycles. Finish your report when the work is done.',
+  laterRound:
+    'The review of the previous round found problems in the work. Read the given documents and fix each problem. Do the work according to the given documents of the earlier cycles. Finish your report when the work is done.'
+} as const
+
+const REVIEW_AFTER_DESIGN_SESSION_TASK = {
+  firstRound:
+    'Read the given documents and review the work of this round against the task. Check that the work follows the given documents of the earlier cycles. Finish your findings and submit your verdict when the review is done.',
+  laterRound:
+    'Read the given documents and review the work of this round against the task. Check that the work follows the given documents of the earlier cycles. Check that each finding of the previous round is resolved. Finish your findings and submit your verdict when the review is done.'
+} as const
+
+const WORKFLOW_SESSION_TASKS = [
+  {
+    pipelineName: 'develop-and-review',
+    cycleName: 'develop',
+    stepKind: 'work',
+    sessionTask: DEVELOP_WORK_SESSION_TASK
+  },
+  {
+    pipelineName: 'develop-and-review',
+    cycleName: 'develop',
+    stepKind: 'review',
+    sessionTask: REVIEW_SESSION_TASK
+  },
+  {
+    pipelineName: 'design-and-review',
+    cycleName: 'design',
+    stepKind: 'work',
+    sessionTask: DESIGN_WORK_SESSION_TASK
+  },
+  {
+    pipelineName: 'design-and-review',
+    cycleName: 'design',
+    stepKind: 'review',
+    sessionTask: REVIEW_SESSION_TASK
+  },
+  {
+    pipelineName: 'design-then-develop',
+    cycleName: 'design',
+    stepKind: 'work',
+    sessionTask: DESIGN_WORK_SESSION_TASK
+  },
+  {
+    pipelineName: 'design-then-develop',
+    cycleName: 'design',
+    stepKind: 'review',
+    sessionTask: REVIEW_SESSION_TASK
+  },
+  {
+    pipelineName: 'design-then-develop',
+    cycleName: 'develop',
+    stepKind: 'work',
+    sessionTask: DEVELOP_AFTER_DESIGN_WORK_SESSION_TASK
+  },
+  {
+    pipelineName: 'design-then-develop',
+    cycleName: 'develop',
+    stepKind: 'review',
+    sessionTask: REVIEW_AFTER_DESIGN_SESSION_TASK
+  }
+] as const
+
 const WORKFLOW_CYCLE_NAMES = [
   { pipelineName: 'develop-and-review', cycleNames: ['develop'] },
   { pipelineName: 'design-and-review', cycleNames: ['design'] },
@@ -215,6 +301,15 @@ function listSessionDocuments(
         hasPreviousRound || givenDocument.source !== 'round' || givenDocument.round !== 'previous'
     )
     .map(describeGivenDocument)
+}
+
+function listGivenDocumentDescriptions(
+  stepPreset: TPipelineStepPreset,
+  source: TPipelineGivenDocument['source']
+): readonly string[] {
+  return stepPreset.givenDocuments
+    .filter((givenDocument) => givenDocument.source === source)
+    .map((givenDocument) => givenDocument.description)
 }
 
 function listSwitchedOnLimits(
@@ -321,7 +416,7 @@ describe('buildPipelinePreset', () => {
       AGENT_PRESET_BY_NAME
     )
 
-    expect(pipelinePreset.cycles.at(-1)?.round.steps.work.givenDocuments).toStrictEqual([
+    expect(pipelinePreset.cycles.at(-1)?.round.steps.work.givenDocuments).toMatchObject([
       { source: 'task' },
       { source: 'cycle', cycleName: 'design', stepKind: 'work', documentKind: 'design' },
       { source: 'round', round: 'previous', stepKind: 'work', documentKind: 'report' },
@@ -335,7 +430,7 @@ describe('buildPipelinePreset', () => {
       AGENT_PRESET_BY_NAME
     )
 
-    expect(pipelinePreset.cycles.at(-1)?.round.steps.review.givenDocuments).toStrictEqual([
+    expect(pipelinePreset.cycles.at(-1)?.round.steps.review.givenDocuments).toMatchObject([
       { source: 'task' },
       { source: 'cycle', cycleName: 'design', stepKind: 'work', documentKind: 'design' },
       { source: 'round', round: 'current', stepKind: 'work', documentKind: 'report' },
@@ -360,13 +455,82 @@ describe('buildPipelinePreset', () => {
       AGENT_PRESET_BY_NAME
     )
 
-    expect(pipelinePreset.cycles.at(-1)?.round.steps.work.givenDocuments.slice(0, 3)).toStrictEqual(
+    expect(pipelinePreset.cycles.at(-1)?.round.steps.work.givenDocuments.slice(0, 3)).toMatchObject(
       [
         { source: 'task' },
         { source: 'cycle', cycleName: 'design', stepKind: 'review', documentKind: 'findings' },
         { source: 'cycle', cycleName: 'design', stepKind: 'work', documentKind: 'design' }
       ]
     )
+  })
+
+  it('describes the task to each session as the task', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { cycles: [DEVELOP_CYCLE_DEFINITION] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.map(({ round: { steps } }) => [
+        listGivenDocumentDescriptions(steps.work, 'task'),
+        listGivenDocumentDescriptions(steps.review, 'task')
+      ])
+    ).toStrictEqual([[['The task.'], ['The task.']]])
+  })
+
+  it('describes a result of an earlier cycle by its document kind, the kind of the step that wrote it and the name of the cycle', () => {
+    const pipelinePreset = buildPipelinePreset(
+      {
+        cycles: [
+          DESIGN_CYCLE_DEFINITION,
+          {
+            ...DEVELOP_CYCLE_DEFINITION,
+            givenDocuments: [
+              { cycleName: 'design', stepKind: 'work' },
+              { cycleName: 'design', stepKind: 'review' }
+            ]
+          }
+        ]
+      },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.map(({ round: { steps } }) =>
+        listGivenDocumentDescriptions(steps.work, 'cycle')
+      )
+    ).toStrictEqual([
+      [],
+      [
+        'The design that the work step of the cycle "design" wrote in its last round.',
+        'The findings that the review step of the cycle "design" wrote in its last round.'
+      ]
+    ])
+  })
+
+  it('describes a result of the same cycle by its document kind, the kind of the step that wrote it and its round', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { cycles: [DEVELOP_CYCLE_DEFINITION] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.map(({ round: { steps } }) => [
+        listGivenDocumentDescriptions(steps.work, 'round'),
+        listGivenDocumentDescriptions(steps.review, 'round')
+      ])
+    ).toStrictEqual([
+      [
+        [
+          'The report that the work step wrote in the previous round.',
+          'The findings that the review step wrote in the previous round.'
+        ],
+        [
+          'The report that the work step wrote in this round.',
+          'The findings that the review step wrote in the previous round.'
+        ]
+      ]
+    ])
   })
 
   it('fails when two cycles have the same name', () => {
@@ -622,6 +786,22 @@ describe('buildPipelinePreset for the workflows of agent-pipeline', () => {
         .map((cyclePreset) => listSessionDocuments(cyclePreset.round.steps[stepKind], roundNumber))
 
       expect(sessionDocuments).toStrictEqual([documents])
+    }
+  )
+
+  it.each(WORKFLOW_SESSION_TASKS)(
+    'tells the $stepKind sessions in the cycle $cycleName of $pipelineName what to do without naming a file',
+    ({ pipelineName, cycleName, stepKind, sessionTask }) => {
+      const pipelinePreset = buildPipelinePreset(
+        WORKFLOW_PIPELINE_PRESET_DEFINITION_BY_NAME[pipelineName],
+        AGENT_PRESET_BY_NAME
+      )
+
+      expect(
+        pipelinePreset.cycles
+          .filter((cyclePreset) => cyclePreset.name === cycleName)
+          .map((cyclePreset) => cyclePreset.round.steps[stepKind].sessionTask)
+      ).toStrictEqual([sessionTask])
     }
   )
 
