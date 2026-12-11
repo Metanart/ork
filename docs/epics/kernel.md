@@ -94,7 +94,7 @@ This is a summary of the rules that the stories below verify. If a story and the
 - **A `register` or `start` failure of module N** — no further `register` or `start` is called; the kernel moves to "stopping", so the `stop` hooks of the rollback run under the same rules as when the kernel stops; then every module whose `register` was called is stopped in reverse order, module N and the modules that were not started included, and the kernel goes to "failed".
 - **Errors in `stop`** — the remaining modules are still stopped, the errors are collected into one aggregate error.
 - **Publishing an event** completes when all handlers have finished.
-- **An event handler error** goes to the logger and affects neither the publisher nor other subscribers.
+- **An event handler error** goes to the logger and affects neither the publisher nor other subscribers. If the logger throws while it records the error, the kernel writes the error of the handler and the error of the logger to the console, and publishing still completes when every handler has finished. Reason: the logger belongs to the host, and a failure of it is not something the publishing module can act on; a rejected `publish` that nobody awaits would stop a Node process.
 - **When a module stops**, all its subscriptions are removed automatically, and the kernel waits for its handlers that are still running, before it calls its `stop` hook. Reason: a `stop` hook releases what its module holds, so no handler of the module may run while it does or after the kernel has stopped.
 - **No event is published in "stopping"**, by a module or by the host, a `stop` hook included: `INVALID_STATE`. Reason: an event of a module reaches only the module and the modules that depend on it, and they stop before it, so an event published while the kernel stops reaches nobody or only some of them. The host tells the modules that the application is stopping with a kernel event it publishes before `stop` ([0016](../decisions/0016-orkestrator-module-graph-and-task-queue.md)).
 
@@ -340,6 +340,7 @@ The scoped access of a module takes the acting module as id and `dependsOn`, lik
   - publishing completes only after all handlers, including asynchronous ones;
   - publishing with no subscribers completes successfully.
 - **Handler errors:** if one handler throws or returns a rejected promise, the others are still called, publishing completes successfully, and the error goes to the logger with the event id and the subscriber module id.
+- **Logger failures:** if the logger throws while it records a handler error, publishing completes successfully after every handler has finished, and the console gets an `error` record with the module id, the key id, the cause and the error of the logger; if the console throws as well, publishing still completes successfully.
 - **Rejections:**
   - publishing someone else's event → `KEY_NAMESPACE_MISMATCH`;
   - subscribing without a dependency on the owner → `EVENT_ACCESS_DENIED`.

@@ -204,6 +204,7 @@ An error in a `stop` hook does not prevent stopping the remaining modules. After
 - `publish` returns a promise. It completes when every handler has finished, asynchronous ones included. Publishing with no subscribers completes at once.
 - The kernel calls the handlers in the order of subscription. It does not wait for a handler to finish before it calls the next one, so asynchronous handlers run side by side. The handlers are those subscribed when the event is published.
 - An error of a handler, thrown or as a rejected promise, goes to the logger as an `error` record. It affects neither the publisher nor the other handlers, and the publishing completes successfully. The record carries the key id as `keyId`, the `cause` and the id of the subscriber as `moduleId`.
+- If the logger throws while it records the error of a handler, the kernel writes an `error` record to the console with `moduleId`, `keyId`, the `cause` and the error of the logger as `loggerError`, and the publishing still completes when every handler has finished. If the console throws as well, there is nowhere left to report to, and the kernel drops that error.
 - When a module stops, the kernel removes all its subscriptions and waits for its handlers that are still running before it calls its `stop` hook.
 - Kernel events, under `kernel.` keys, are published by the host. Any module may subscribe to them.
 
@@ -213,6 +214,7 @@ A logger has four levels: `debug`, `info`, `warn` and `error`. Each takes a log 
 
 - `createConsoleLogger` returns a frozen logger that writes the message and the fields to the `console` method of the same level. The kernel uses it when the host gives no logger.
 - Every module context holds a logger of its own module. It passes each record to the kernel logger with `moduleId` added to the fields. The fields the module passes are kept, except that a `moduleId` field a module passes does not replace its module id.
+- The kernel calls the logger itself in one place only: to record the error of an event handler, see [Events](#events). The calls a module makes to its logger are its own, and an error of the logger reaches the module.
 
 ## Module context
 

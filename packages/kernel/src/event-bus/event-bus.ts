@@ -7,7 +7,8 @@ import {
   freezeActingModule
 } from '../key-access/key-access.js'
 import type { IEventKey } from '../keys/keys.js'
-import type { ILogger } from '../logger/logger.js'
+import type { ILogger, TLogFields } from '../logger/logger.js'
+import { createConsoleLogger } from '../logger/logger.js'
 import { createModuleLogger } from '../module-logger/module-logger.js'
 
 export type TEventHandler<GPayload> = (payload: GPayload) => void | Promise<void>
@@ -43,6 +44,14 @@ interface ISubscription<GPayload> {
   readonly handler: TEventHandler<GPayload>
 }
 
+function writeLoggerErrorToConsole(fields: TLogFields): void {
+  try {
+    createConsoleLogger().error('The logger failed to record an event handler error', fields)
+  } catch {
+    return
+  }
+}
+
 export function createEventBus(options: IEventBusOptions): IEventBus {
   const { stateHolder, logger } = options
   const subscriptionsByKeyId = new Map<string, readonly ISubscription<never>[]>()
@@ -62,6 +71,14 @@ export function createEventBus(options: IEventBusOptions): IEventBus {
     )
   }
 
+  function recordHandlerError(moduleId: string, keyId: string, cause: unknown): void {
+    try {
+      createModuleLogger(logger, moduleId).error('An event handler failed', { keyId, cause })
+    } catch (loggerError) {
+      writeLoggerErrorToConsole({ moduleId, keyId, cause, loggerError })
+    }
+  }
+
   async function callHandler<GPayload>(
     key: IEventKey<GPayload>,
     payload: GPayload,
@@ -70,10 +87,7 @@ export function createEventBus(options: IEventBusOptions): IEventBus {
     try {
       await handler(payload)
     } catch (cause) {
-      createModuleLogger(logger, moduleId).error('An event handler failed', {
-        keyId: key.id,
-        cause
-      })
+      recordHandlerError(moduleId, key.id, cause)
     }
   }
 

@@ -7,11 +7,12 @@ import {
   expectKernelError,
   expectKernelErrorRejection
 } from '../../test/fixtures/expect-kernel-error.js'
+import { installFakeConsole } from '../../test/fixtures/fake-console.js'
 import { createRecordingLogger } from '../../test/fixtures/recording-logger.js'
 import { isKernelError, KernelError } from '../errors/errors.js'
 import type { TKernelState } from '../kernel-state/kernel-state.js'
 import { createEventKey, createExtensionPointKey, createServiceKey } from '../keys/keys.js'
-import type { ILogger, TLogLevel } from '../logger/logger.js'
+import type { ILogger } from '../logger/logger.js'
 import type { IModuleContext } from '../module-context/module-context.js'
 import type { IModuleManifest } from '../module-definition/module-definition.js'
 import { defineModule } from '../module-definition/module-definition.js'
@@ -30,11 +31,6 @@ interface IMenuItem {
 interface IDeferred {
   readonly promise: Promise<void>
   readonly resolve: () => void
-}
-
-interface IConsoleCall {
-  readonly level: TLogLevel
-  readonly values: readonly unknown[]
 }
 
 interface IClock {
@@ -106,24 +102,6 @@ async function flushMicrotasks(): Promise<void> {
   for (let turn = 0; turn < 20; turn += 1) {
     await Promise.resolve()
   }
-}
-
-function installFakeConsole(): readonly IConsoleCall[] {
-  const calls: IConsoleCall[] = []
-  const createRecordingMethod =
-    (level: TLogLevel) =>
-    (...values: unknown[]): void => {
-      calls.push({ level, values })
-    }
-  vi.stubGlobal('console', {
-    debug: createRecordingMethod('debug'),
-    info: createRecordingMethod('info'),
-    warn: createRecordingMethod('warn'),
-    error: createRecordingMethod('error'),
-    log: () => {},
-    trace: () => {}
-  })
-  return calls
 }
 
 describe('createKernel', () => {
@@ -2683,6 +2661,44 @@ describe('createKernel', () => {
         moduleId: 'audit',
         cause
       })
+    })
+
+    it('starts when the logger the host gives fails to record an event handler error during start', async () => {
+      installFakeConsole()
+      const journal = createCallJournal()
+      const failLogging = (): never => {
+        throw new Error('log transport is down')
+      }
+      const logger: ILogger = {
+        debug: failLogging,
+        info: failLogging,
+        warn: failLogging,
+        error: failLogging
+      }
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            start: async (context) => {
+              await context.eventBus.publish(userRemovedKey, 'user-1')
+            }
+          }),
+          journal.defineModule({
+            id: 'audit',
+            dependsOn: ['users'],
+            register: (context) => {
+              context.eventBus.subscribe(userRemovedKey, () => {
+                throw new Error('audit handler failed')
+              })
+            }
+          })
+        ],
+        logger
+      })
+
+      await kernel.start()
+
+      expect(kernel.getState()).toBe('running')
     })
 
     it('does not write to the console when the host gives a logger', async () => {

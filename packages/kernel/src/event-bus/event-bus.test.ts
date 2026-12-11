@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { captureError } from '../../test/fixtures/capture-error.js'
 import { expectKernelError } from '../../test/fixtures/expect-kernel-error.js'
+import { installFailingConsole, installFakeConsole } from '../../test/fixtures/fake-console.js'
 import {
   createActingModule,
   moveStateHolderFromRegisteringTo,
@@ -13,6 +14,7 @@ import { isKernelError } from '../errors/errors.js'
 import type { IKernelStateHolder, TKernelState } from '../kernel-state/kernel-state.js'
 import { createKernelStateHolder } from '../kernel-state/kernel-state.js'
 import { createEventKey } from '../keys/keys.js'
+import type { ILogger } from '../logger/logger.js'
 
 import type { IEventBus } from './event-bus.js'
 import { createEventBus } from './event-bus.js'
@@ -56,6 +58,21 @@ function createTestEventBus(state: TKernelState = 'registering'): ITestEventBus 
   return { eventBus, stateHolder, records }
 }
 
+function createEventBusWithFailingLogger(loggerError: Error): Omit<ITestEventBus, 'records'> {
+  const stateHolder = createKernelStateHolder()
+  moveStateHolderTo(stateHolder, 'registering')
+  const failLogging = (): never => {
+    throw loggerError
+  }
+  const logger: ILogger = {
+    debug: failLogging,
+    info: failLogging,
+    warn: failLogging,
+    error: failLogging
+  }
+  return { eventBus: createEventBus({ stateHolder, logger }), stateHolder }
+}
+
 function createDeferred(): IDeferred {
   let resolve: () => void = () => {}
   const promise = new Promise<void>((resolvePromise) => {
@@ -75,6 +92,10 @@ function findErrorRecords(records: readonly ILogRecord[]): readonly ILogRecord[]
 }
 
 describe('createEventBus', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   describe('delivery', () => {
     it('delivers the payload to a subscriber that depends on the owner', async () => {
       const { eventBus, stateHolder } = createTestEventBus()
@@ -374,6 +395,96 @@ describe('createEventBus', () => {
       await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: 'inv-1' })
 
       expect(findErrorRecords(records)).toEqual([])
+    })
+  })
+
+  describe('logger failures', () => {
+    it('completes publishing successfully when the logger fails to record a handler error', async () => {
+      installFakeConsole()
+      const { eventBus, stateHolder } = createEventBusWithFailingLogger(
+        new Error('log transport is down')
+      )
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {
+        throw new Error('notifications failed')
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+
+      await expect(
+        eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: 'inv-1' })
+      ).resolves.toBeUndefined()
+    })
+
+    it('completes publishing only after the other handlers have finished when the logger fails', async () => {
+      installFakeConsole()
+      const { eventBus, stateHolder } = createEventBusWithFailingLogger(
+        new Error('log transport is down')
+      )
+      const auditReleased = createDeferred()
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {
+        throw new Error('notifications failed')
+      })
+      eventBus.createModuleEventBus(audit).subscribe(invoicePaidKey, async () => {
+        await auditReleased.promise
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+      let isPublishingCompleted = false
+
+      const publishing = eventBus
+        .createModuleEventBus(billing)
+        .publish(invoicePaidKey, { invoiceId: 'inv-1' })
+        .then(() => {
+          isPublishingCompleted = true
+        })
+      await flushMicrotasks()
+      const isCompletedWhileAuditRuns = isPublishingCompleted
+      auditReleased.resolve()
+      await publishing
+
+      expect(isCompletedWhileAuditRuns).toBe(false)
+      expect(isPublishingCompleted).toBe(true)
+    })
+
+    it('writes the handler error and the logger error to the console when the logger fails', async () => {
+      const consoleCalls = installFakeConsole()
+      const loggerError = new Error('log transport is down')
+      const handlerError = new Error('notifications failed')
+      const { eventBus, stateHolder } = createEventBusWithFailingLogger(loggerError)
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {
+        throw handlerError
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+
+      await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: 'inv-1' })
+
+      expect(consoleCalls).toEqual([
+        {
+          level: 'error',
+          values: [
+            expect.any(String),
+            {
+              moduleId: 'notifications',
+              keyId: 'billing.invoice-paid',
+              cause: handlerError,
+              loggerError
+            }
+          ]
+        }
+      ])
+    })
+
+    it('completes publishing successfully when both the logger and the console fail', async () => {
+      installFailingConsole()
+      const { eventBus, stateHolder } = createEventBusWithFailingLogger(
+        new Error('log transport is down')
+      )
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {
+        throw new Error('notifications failed')
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+
+      await expect(
+        eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: 'inv-1' })
+      ).resolves.toBeUndefined()
     })
   })
 
