@@ -331,6 +331,43 @@ describe('isKernelError', () => {
       expect(isKernelError(value, 'SERVICE_NOT_FOUND')).toBe(false)
     }
   )
+
+  it.each(codesWithoutDetails)(
+    'returns true for a kernel error with code %s when no code is given',
+    (code) => {
+      const error = new KernelError(code, { message: `error ${code}` })
+
+      expect(isKernelError(error)).toBe(true)
+    }
+  )
+
+  it('returns true for a kernel error with details when no code is given', () => {
+    const error = new KernelError('DEPENDENCY_CYCLE', {
+      message: 'dependency cycle',
+      details: { cyclePath: ['users', 'billing', 'users'] }
+    })
+
+    expect(isKernelError(error)).toBe(true)
+  })
+
+  it('returns false for an ordinary error with a code property when no code is given', () => {
+    const error = Object.assign(new Error('service not found'), { code: 'SERVICE_NOT_FOUND' })
+
+    expect(isKernelError(error)).toBe(false)
+  })
+
+  it('returns false for a plain object that looks like a kernel error when no code is given', () => {
+    const value = { name: 'KernelError', code: 'SERVICE_NOT_FOUND', message: 'service not found' }
+
+    expect(isKernelError(value)).toBe(false)
+  })
+
+  it.each([undefined, null, 'SERVICE_NOT_FOUND', 42])(
+    'returns false for the non-error value %s when no code is given',
+    (value) => {
+      expect(isKernelError(value)).toBe(false)
+    }
+  )
 })
 
 describe('isKernelError across copies of the package', () => {
@@ -407,5 +444,35 @@ describe('isKernelError across copies of the package', () => {
 
     expect(isKernelError(error, 'DEPENDENCY_CYCLE')).toBe(false)
     expect(secondCopy.isKernelError(error, 'DEPENDENCY_CYCLE')).toBe(false)
+  })
+
+  it('recognizes an error of another copy when no code is given and reads its fields', () => {
+    const error: unknown = new secondCopy.KernelError('SERVICE_NOT_FOUND', {
+      message: 'service not found',
+      moduleId: 'billing'
+    })
+
+    const isRecognized = isKernelError(error)
+
+    expect(isRecognized).toBe(true)
+    expect(isRecognized && error.code).toBe('SERVICE_NOT_FOUND')
+    expect(isRecognized && error.moduleId).toBe('billing')
+  })
+
+  it('recognizes an error of the first copy in the second copy when no code is given', () => {
+    const error = new KernelError('SERVICE_NOT_FOUND', { message: 'service not found' })
+
+    expect(secondCopy.isKernelError(error)).toBe(true)
+  })
+
+  it('returns false for an ordinary error with the fields of a kernel error when no code is given', () => {
+    const error = Object.assign(new Error('dependency cycle'), {
+      name: 'KernelError',
+      code: 'DEPENDENCY_CYCLE',
+      moduleId: 'users'
+    })
+
+    expect(isKernelError(error)).toBe(false)
+    expect(secondCopy.isKernelError(error)).toBe(false)
   })
 })

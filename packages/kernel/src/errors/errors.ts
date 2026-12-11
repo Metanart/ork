@@ -117,9 +117,11 @@ function hasKernelErrorMark(error: unknown): error is KernelError {
   return typeof error === 'object' && error !== null && kernelErrorMark in error
 }
 
+export function isKernelError(error: unknown): error is KernelError
 export function isKernelError<GCode extends TKernelErrorCode>(
   error: unknown,
   code: GCode
-): error is KernelError<GCode> {
-  return hasKernelErrorMark(error) && error.code === code
+): error is KernelError<GCode>
+export function isKernelError(error: unknown, code?: TKernelErrorCode): boolean {
+  return hasKernelErrorMark(error) && (code === undefined || error.code === code)
 }

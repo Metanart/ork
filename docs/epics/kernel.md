@@ -208,7 +208,7 @@ Order:
 
 - an error has a code, a message, an optional module id and the original cause;
 - an error is an instance of both `Error` and the kernel error class;
-- a helper check "this is a kernel error with code X" distinguishes it from ordinary errors and from errors with another code;
+- a helper check "this is a kernel error with code X" distinguishes it from ordinary errors and from errors with another code; without a code, the check distinguishes a kernel error with any code from ordinary errors;
 - extra data (cycle path, list of missing dependencies, list of stop errors) is available as typed fields;
 - type test: the error code is a closed set, an unknown code does not compile.
 

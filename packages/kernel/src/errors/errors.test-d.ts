@@ -159,4 +159,20 @@ describe('isKernelError types', () => {
       expectTypeOf(error.details.cyclePath).toEqualTypeOf<readonly string[]>()
     }
   })
+
+  it('narrows an unknown value to a kernel error with any code when no code is given', () => {
+    const error: unknown = new Error('boom')
+
+    if (isKernelError(error)) {
+      expectTypeOf(error).toEqualTypeOf<KernelError>()
+      expectTypeOf(error.code).toEqualTypeOf<TKernelErrorCode>()
+    }
+  })
+
+  it('does not narrow to a code that it is not given', () => {
+    const error: unknown = new Error('boom')
+
+    // @ts-expect-error
+    isKernelError<'DEPENDENCY_CYCLE'>(error)
+  })
 })
