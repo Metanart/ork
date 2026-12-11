@@ -1,5 +1,4 @@
 import type {
-  TAgentPreset,
   TAgentPresetBuildOptions,
   TAgentPresetDefinition
 } from '../agent/presets/agent-presets.types.js'
@@ -41,7 +40,3 @@ export type TAgentPipelineBuilderConfigLoadResult = {
   config: TAgentPipelineBuilderConfig
   configFilePath: string
 }
-
-export type TAgentPresetByName<GModelName extends string = string> = Readonly<
-  Record<string, TAgentPreset<GModelName>>
->

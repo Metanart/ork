@@ -13,6 +13,16 @@ export type TAgentPipelineBuilderErrorCode =
   | 'preset-file-not-read'
   /** An agent has a tool that works on its documents, and the agent writes no documents. */
   | 'agent-tool-without-documents'
+  /** Two cycles of a pipeline have the same name. */
+  | 'pipeline-cycle-name-repeated'
+  /** A cycle of a pipeline is given the result of a step of a cycle that does not come before it. */
+  | 'pipeline-earlier-cycle-not-found'
+  /** A step of a pipeline names an agent preset that is not built. */
+  | 'pipeline-agent-preset-not-found'
+  /** The agent of a step of a pipeline does not have a tool that the kind of the step needs. */
+  | 'pipeline-step-agent-without-tool'
+  /** The agent of a step of a pipeline does not write the result document of the step. */
+  | 'pipeline-step-agent-without-result-document'
   /** No config file is in the working directory or at the given path. */
   | 'config-file-not-found'
   /** The config file is there, but it does not run. */
