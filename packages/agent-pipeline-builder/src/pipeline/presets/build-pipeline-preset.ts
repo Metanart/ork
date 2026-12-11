@@ -1,5 +1,12 @@
 import type { TAgentPresetByName } from '../../agent/presets/agent-presets.types.js'
 import { AgentPipelineBuilderError } from '../../errors/agent-pipeline-builder-error.js'
+import { buildLimitSettings } from '../../shared/limits/build-limit-settings.js'
+import { DEFAULT_PIPELINE_LIMIT_MAXIMUMS } from '../scopes/pipeline/limits/pipeline-limit-maximums.js'
+import { DEFAULT_PIPELINE_LIMIT_STOP_EFFECTS } from '../scopes/pipeline/limits/pipeline-limit-stop-effects.js'
+import { PIPELINE_LIMIT_UNIT_BY_LIMIT } from '../scopes/pipeline/limits/pipeline-limit-unit-by-limit.js'
+import { PIPELINE_LIMITS } from '../scopes/pipeline/limits/pipeline-limits.js'
+import type { TPipelineLimit } from '../scopes/pipeline/limits/pipeline-limits.types.js'
+import type { TPipelineStopEffect } from '../scopes/pipeline/stops/pipeline-stop-effects.types.js'
 
 import { buildPipelineCyclePreset } from './build-pipeline-cycle-preset.js'
 import type {
@@ -34,6 +41,14 @@ export function buildPipelinePreset(
   assertUniquePipelineCycleNames(definition.cycles)
 
   return {
+    limits: buildLimitSettings<TPipelineLimit, TPipelineStopEffect>({
+      limits: PIPELINE_LIMITS,
+      unitByLimit: PIPELINE_LIMIT_UNIT_BY_LIMIT,
+      defaultMaximums: DEFAULT_PIPELINE_LIMIT_MAXIMUMS,
+      defaultStopEffects: DEFAULT_PIPELINE_LIMIT_STOP_EFFECTS,
+      customMaximums: definition.limits ?? {},
+      customStopEffects: definition.limitStopEffects ?? {}
+    }),
     cycles: definition.cycles.map((cycleDefinition, cycleIndex) =>
       buildPipelineCyclePreset({
         cycleDefinition,

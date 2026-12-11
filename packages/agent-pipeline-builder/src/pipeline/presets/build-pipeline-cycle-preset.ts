@@ -1,12 +1,17 @@
 import { AgentPipelineBuilderError } from '../../errors/agent-pipeline-builder-error.js'
-import { buildRecordFromKeys } from '../../shared/records/build-record-from-keys.js'
+import { buildLimitSettings } from '../../shared/limits/build-limit-settings.js'
+import { DEFAULT_PIPELINE_CYCLE_LIMIT_MAXIMUMS } from '../scopes/cycle/limits/pipeline-cycle-limit-maximums.js'
+import { DEFAULT_PIPELINE_CYCLE_LIMIT_STOP_EFFECTS } from '../scopes/cycle/limits/pipeline-cycle-limit-stop-effects.js'
+import { PIPELINE_CYCLE_LIMIT_UNIT_BY_LIMIT } from '../scopes/cycle/limits/pipeline-cycle-limit-unit-by-limit.js'
+import { PIPELINE_CYCLE_LIMITS } from '../scopes/cycle/limits/pipeline-cycle-limits.js'
+import type { TPipelineCycleLimit } from '../scopes/cycle/limits/pipeline-cycle-limits.types.js'
+import type { TPipelineCycleStopEffect } from '../scopes/cycle/stops/pipeline-cycle-stop-effects.types.js'
 import type {
   TPipelineCycleGivenDocument,
   TPipelineCycleGivenDocumentDefinition
 } from '../scopes/step/documents/pipeline-given-documents.types.js'
-import { PIPELINE_STEP_KINDS } from '../scopes/step/kinds/pipeline-step-kinds.js'
 
-import { buildPipelineStepPreset } from './build-pipeline-step-preset.js'
+import { buildPipelineRoundPreset } from './build-pipeline-round-preset.js'
 import type {
   TPipelineCyclePreset,
   TPipelineCyclePresetBuildParameters
@@ -48,23 +53,22 @@ export function buildPipelineCyclePreset(
   const cycleGivenDocuments = (cycleDefinition.givenDocuments ?? []).map(
     (givenDocumentDefinition) => resolveCycleGivenDocument(givenDocumentDefinition, parameters)
   )
-  const resultDocumentKindByStepKind = resolvePipelineResultDocumentKindByStepKind(
-    cycleDefinition.round
-  )
 
   return {
     name: cycleDefinition.name,
-    round: {
-      steps: buildRecordFromKeys(PIPELINE_STEP_KINDS, (stepKind) =>
-        buildPipelineStepPreset({
-          cycleName: cycleDefinition.name,
-          stepKind,
-          agentPresetName: cycleDefinition.round.steps[stepKind].agentPresetName,
-          resultDocumentKindByStepKind,
-          cycleGivenDocuments,
-          agentPresetByName
-        })
-      )
-    }
+    limits: buildLimitSettings<TPipelineCycleLimit, TPipelineCycleStopEffect>({
+      limits: PIPELINE_CYCLE_LIMITS,
+      unitByLimit: PIPELINE_CYCLE_LIMIT_UNIT_BY_LIMIT,
+      defaultMaximums: DEFAULT_PIPELINE_CYCLE_LIMIT_MAXIMUMS,
+      defaultStopEffects: DEFAULT_PIPELINE_CYCLE_LIMIT_STOP_EFFECTS,
+      customMaximums: cycleDefinition.limits ?? {},
+      customStopEffects: cycleDefinition.limitStopEffects ?? {}
+    }),
+    round: buildPipelineRoundPreset({
+      cycleName: cycleDefinition.name,
+      roundDefinition: cycleDefinition.round,
+      cycleGivenDocuments,
+      agentPresetByName
+    })
   }
 }

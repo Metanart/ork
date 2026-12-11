@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import { buildAgentPreset } from '../../agent/presets/build-agent-preset.js'
+import type { TLimitSetting } from '../../shared/limits/limits.types.js'
 import type { TPipelineGivenDocument } from '../scopes/step/documents/pipeline-given-documents.types.js'
 
 import { buildPipelinePreset } from './build-pipeline-preset.js'
 import type {
   TPipelineCyclePresetDefinition,
+  TPipelinePreset,
   TPipelinePresetDefinition,
   TPipelineStepPreset
 } from './pipeline-presets.types.js'
@@ -174,6 +176,12 @@ const WORKFLOW_SESSION_DOCUMENTS = [
   }
 ] as const
 
+const WORKFLOW_CYCLE_NAMES = [
+  { pipelineName: 'develop-and-review', cycleNames: ['develop'] },
+  { pipelineName: 'design-and-review', cycleNames: ['design'] },
+  { pipelineName: 'design-then-develop', cycleNames: ['design', 'develop'] }
+] as const
+
 function catchError(run: () => unknown): unknown {
   try {
     run()
@@ -207,6 +215,36 @@ function listSessionDocuments(
         hasPreviousRound || givenDocument.source !== 'round' || givenDocument.round !== 'previous'
     )
     .map(describeGivenDocument)
+}
+
+function listSwitchedOnLimits(
+  scopeName: string,
+  limitSettings: Readonly<Record<string, TLimitSetting<string> | null>>
+): readonly string[] {
+  return Object.entries(limitSettings)
+    .filter(([, limitSetting]) => limitSetting !== null)
+    .map(([limit]) => limit + ' of ' + scopeName)
+}
+
+function listSwitchedOnPipelineLimits(pipelinePreset: TPipelinePreset): readonly string[] {
+  return [
+    ...listSwitchedOnLimits('the pipeline', pipelinePreset.limits),
+    ...pipelinePreset.cycles.flatMap((cyclePreset) => [
+      ...listSwitchedOnLimits('the cycle ' + cyclePreset.name, cyclePreset.limits),
+      ...listSwitchedOnLimits(
+        'the round of the cycle ' + cyclePreset.name,
+        cyclePreset.round.limits
+      ),
+      ...listSwitchedOnLimits(
+        'the work step of the cycle ' + cyclePreset.name,
+        cyclePreset.round.steps.work.limits
+      ),
+      ...listSwitchedOnLimits(
+        'the review step of the cycle ' + cyclePreset.name,
+        cyclePreset.round.steps.review.limits
+      )
+    ])
+  ]
 }
 
 describe('buildPipelinePreset', () => {
@@ -504,6 +542,70 @@ describe('buildPipelinePreset', () => {
       }
     })
   })
+  it('builds the setting of every limit of the pipeline from the maximum of the definition, the unit of the limit and its default stop effect', () => {
+    const pipelinePreset = buildPipelinePreset(
+      {
+        limits: {
+          duration: 7_200_000,
+          'token-count': 5_000_000,
+          cost: 20_000_000,
+          'pipeline-step-count': 12,
+          'agent-session-count': 16
+        },
+        cycles: [DEVELOP_CYCLE_DEFINITION]
+      },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(pipelinePreset.limits).toStrictEqual({
+      duration: { maximum: 7_200_000, unit: 'millisecond', stopEffect: 'end-after-agent-step' },
+      'token-count': { maximum: 5_000_000, unit: 'token', stopEffect: 'end-after-agent-step' },
+      cost: { maximum: 20_000_000, unit: 'microdollar', stopEffect: 'end-after-agent-step' },
+      'pipeline-step-count': { maximum: 12, unit: 'count', stopEffect: 'end-after-pipeline-step' },
+      'agent-session-count': { maximum: 16, unit: 'count', stopEffect: 'end-after-agent-session' }
+    })
+  })
+
+  it('keeps every limit of the pipeline switched off when the definition does not set it', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { cycles: [DEVELOP_CYCLE_DEFINITION] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(pipelinePreset.limits).toStrictEqual({
+      duration: null,
+      'token-count': null,
+      cost: null,
+      'pipeline-step-count': null,
+      'agent-session-count': null
+    })
+  })
+
+  it('uses the stop effect that the definition gives a limit of the pipeline instead of the default one', () => {
+    const pipelinePreset = buildPipelinePreset(
+      {
+        limits: { cost: 20_000_000 },
+        limitStopEffects: { cost: 'end-after-pipeline-step' },
+        cycles: [DEVELOP_CYCLE_DEFINITION]
+      },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(pipelinePreset.limits.cost).toStrictEqual({
+      maximum: 20_000_000,
+      unit: 'microdollar',
+      stopEffect: 'end-after-pipeline-step'
+    })
+  })
+
+  it('keeps a limit of the pipeline switched off when the definition gives it only a stop effect', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { limitStopEffects: { cost: 'end-after-cycle' }, cycles: [DEVELOP_CYCLE_DEFINITION] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(pipelinePreset.limits.cost).toBeNull()
+  })
 })
 
 describe('buildPipelinePreset for the workflows of agent-pipeline', () => {
@@ -520,6 +622,36 @@ describe('buildPipelinePreset for the workflows of agent-pipeline', () => {
         .map((cyclePreset) => listSessionDocuments(cyclePreset.round.steps[stepKind], roundNumber))
 
       expect(sessionDocuments).toStrictEqual([documents])
+    }
+  )
+
+  it.each(WORKFLOW_CYCLE_NAMES)(
+    'limits every cycle of $pipelineName to three rounds and lets the running round finish, as its workflow does',
+    ({ pipelineName, cycleNames }) => {
+      const pipelinePreset = buildPipelinePreset(
+        WORKFLOW_PIPELINE_PRESET_DEFINITION_BY_NAME[pipelineName],
+        AGENT_PRESET_BY_NAME
+      )
+
+      expect(
+        pipelinePreset.cycles.map((cyclePreset) => cyclePreset.limits['round-count'])
+      ).toStrictEqual(
+        cycleNames.map(() => ({ maximum: 3, unit: 'count', stopEffect: 'end-after-round' }))
+      )
+    }
+  )
+
+  it.each(WORKFLOW_CYCLE_NAMES)(
+    'switches on no limit of $pipelineName but the round limits of its cycles, as its workflow has no other',
+    ({ pipelineName, cycleNames }) => {
+      const pipelinePreset = buildPipelinePreset(
+        WORKFLOW_PIPELINE_PRESET_DEFINITION_BY_NAME[pipelineName],
+        AGENT_PRESET_BY_NAME
+      )
+
+      expect(listSwitchedOnPipelineLimits(pipelinePreset)).toStrictEqual(
+        cycleNames.map((cycleName) => 'round-count of the cycle ' + cycleName)
+      )
     }
   )
 })
