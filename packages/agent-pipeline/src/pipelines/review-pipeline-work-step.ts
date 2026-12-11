@@ -1,5 +1,3 @@
-import type { TAgentSessionEndReason } from '@/agents'
-
 import { addPipelineRound } from './add-pipeline-round.js'
 import { NOT_FINISHED_ROUND_OUTCOME } from './pipeline-round-outcomes.js'
 import type {
@@ -7,9 +5,8 @@ import type {
   TPipelineRun,
   TReviewPipelineWorkStepOptions
 } from './pipeline-run.types.js'
+import { AGENT_ENDED_SESSION_END_REASON } from './pipeline-run-ends.js'
 import { runPipelineStepSession } from './run-pipeline-step-session.js'
-
-const AGENT_ENDED_SESSION_END_REASON: TAgentSessionEndReason = 'agent-ended'
 
 async function reviewWorkSession({
   workSession,

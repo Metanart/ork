@@ -18,6 +18,7 @@ import type {
   pipelineCycleRunSchema,
   pipelineRoundOutcomeSchema,
   pipelineRoundSchema,
+  pipelineRunEndSchema,
   pipelineRunInputSchema,
   pipelineRunResultSchema,
   pipelineRunSchema,
@@ -35,6 +36,8 @@ export type TPipelineRound = z.infer<typeof pipelineRoundSchema>
 export type TPipelineCycleRun = z.infer<typeof pipelineCycleRunSchema>
 
 export type TPipelineRun = z.infer<typeof pipelineRunSchema>
+
+export type TPipelineRunEnd = z.infer<typeof pipelineRunEndSchema>
 
 export type TPipelineRunResult = z.infer<typeof pipelineRunResultSchema>
 
