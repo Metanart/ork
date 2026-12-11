@@ -19,8 +19,14 @@ import {
   pipelineStepLimitStopEffectsDefinitionSchema
 } from '../scopes/step/limits/pipeline-step-limits.schemas.js'
 
+const pipelineStepSessionTaskDefinitionSchema = z.strictObject({
+  firstRound: z.string().min(1).exactOptional(),
+  laterRound: z.string().min(1).exactOptional()
+})
+
 const pipelineStepPresetDefinitionSchema = z.strictObject({
   agentPresetName: z.string(),
+  sessionTask: pipelineStepSessionTaskDefinitionSchema.exactOptional(),
   limits: pipelineStepLimitMaximumsDefinitionSchema.exactOptional(),
   limitStopEffects: pipelineStepLimitStopEffectsDefinitionSchema.exactOptional()
 })

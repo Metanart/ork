@@ -45,10 +45,32 @@ const DESIGN_THEN_DEVELOP_PRESET_DEFINITION = {
   ]
 } as const satisfies TPipelinePresetDefinition
 
+const WORKFLOW_DESIGN_REVIEW_SESSION_TASK = {
+  firstRound:
+    'Read the given documents and review the design of this round against the task and the code of the work folder. Finish your findings and submit your verdict when the review is done.',
+  laterRound:
+    'Read the given documents and review the design of this round against the task and the code of the work folder. Check that each finding of the previous round is resolved. Finish your findings and submit your verdict when the review is done.'
+} as const
+
+const WORKFLOW_DESIGN_CYCLE_DEFINITION = {
+  ...DESIGN_CYCLE_DEFINITION,
+  round: {
+    steps: {
+      ...DESIGN_CYCLE_DEFINITION.round.steps,
+      review: { agentPresetName: 'reviewer', sessionTask: WORKFLOW_DESIGN_REVIEW_SESSION_TASK }
+    }
+  }
+} as const satisfies TPipelineCyclePresetDefinition
+
 const WORKFLOW_PIPELINE_PRESET_DEFINITION_BY_NAME = {
   'develop-and-review': { cycles: [DEVELOP_CYCLE_DEFINITION] },
-  'design-and-review': { cycles: [DESIGN_CYCLE_DEFINITION] },
-  'design-then-develop': DESIGN_THEN_DEVELOP_PRESET_DEFINITION
+  'design-and-review': { cycles: [WORKFLOW_DESIGN_CYCLE_DEFINITION] },
+  'design-then-develop': {
+    cycles: [
+      WORKFLOW_DESIGN_CYCLE_DEFINITION,
+      { ...DEVELOP_CYCLE_DEFINITION, givenDocuments: [{ cycleName: 'design', stepKind: 'work' }] }
+    ]
+  }
 } as const satisfies Readonly<Record<string, TPipelinePresetDefinition>>
 
 const WORKFLOW_SESSION_DOCUMENTS = [
@@ -234,7 +256,7 @@ const WORKFLOW_SESSION_TASKS = [
     pipelineName: 'design-and-review',
     cycleName: 'design',
     stepKind: 'review',
-    sessionTask: REVIEW_SESSION_TASK
+    sessionTask: WORKFLOW_DESIGN_REVIEW_SESSION_TASK
   },
   {
     pipelineName: 'design-then-develop',
@@ -246,7 +268,7 @@ const WORKFLOW_SESSION_TASKS = [
     pipelineName: 'design-then-develop',
     cycleName: 'design',
     stepKind: 'review',
-    sessionTask: REVIEW_SESSION_TASK
+    sessionTask: WORKFLOW_DESIGN_REVIEW_SESSION_TASK
   },
   {
     pipelineName: 'design-then-develop',

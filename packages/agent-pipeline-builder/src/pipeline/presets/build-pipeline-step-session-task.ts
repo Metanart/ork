@@ -60,7 +60,7 @@ function buildReviewSessionTask(
   }
 }
 
-export function buildPipelineStepSessionTask(
+function buildDefaultSessionTask(
   parameters: TPipelineStepPresetBuildParameters
 ): TPipelineStepSessionTask {
   switch (parameters.stepKind) {
@@ -68,5 +68,17 @@ export function buildPipelineStepSessionTask(
       return buildWorkSessionTask(parameters)
     case 'review':
       return buildReviewSessionTask(parameters)
+  }
+}
+
+export function buildPipelineStepSessionTask(
+  parameters: TPipelineStepPresetBuildParameters
+): TPipelineStepSessionTask {
+  const defaultSessionTask = buildDefaultSessionTask(parameters)
+  const customSessionTask = parameters.stepDefinition.sessionTask ?? {}
+
+  return {
+    firstRound: customSessionTask.firstRound ?? defaultSessionTask.firstRound,
+    laterRound: customSessionTask.laterRound ?? defaultSessionTask.laterRound
   }
 }

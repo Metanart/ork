@@ -1,14 +1,22 @@
 import {
   defineAgentPipelineBuilderConfig,
-  type TPipelineCyclePresetDefinition
+  type TPipelineCyclePresetDefinition,
+  type TPipelineStepSessionTask
 } from '@metanart/agent-pipeline-builder'
+
+const DESIGN_REVIEW_SESSION_TASK = {
+  firstRound:
+    'Read the given documents and review the design of this round against the task and the code of the work folder. Finish your findings and submit your verdict when the review is done.',
+  laterRound:
+    'Read the given documents and review the design of this round against the task and the code of the work folder. Check that each finding of the previous round is resolved. Finish your findings and submit your verdict when the review is done.'
+} as const satisfies TPipelineStepSessionTask
 
 const DESIGN_CYCLE_DEFINITION = {
   name: 'design',
   round: {
     steps: {
       work: { agentPresetName: 'architect', resultDocumentKind: 'design' },
-      review: { agentPresetName: 'reviewer' }
+      review: { agentPresetName: 'reviewer', sessionTask: DESIGN_REVIEW_SESSION_TASK }
     }
   }
 } as const satisfies TPipelineCyclePresetDefinition
