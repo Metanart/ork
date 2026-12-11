@@ -1,7 +1,6 @@
 import type { z } from 'zod'
 
-import type { TAgentPreset } from '../agent/presets/agent-presets.types.js'
-import type { TAgentPresetByName } from '../config/agent-pipeline-builder-config.types.js'
+import type { TAgentPreset, TAgentPresetByName } from '../agent/presets/agent-presets.types.js'
 import type {
   TDocumentKindPreset,
   TDocumentKindPresetByKind

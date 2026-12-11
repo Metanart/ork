@@ -166,3 +166,7 @@ export type TAgentPreset<GModelName extends string = string> = {
   toolCall: TAgentToolCallPreset
   instructions: string
 }
+
+export type TAgentPresetByName<GModelName extends string = string> = Readonly<
+  Record<string, TAgentPreset<GModelName>>
+>

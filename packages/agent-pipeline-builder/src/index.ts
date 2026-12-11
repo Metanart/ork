@@ -2,6 +2,7 @@ export type { TAgentCapability } from './agent/capabilities/agent-capabilities.t
 export type {
   TAgentPreset,
   TAgentPresetBuildOptions,
+  TAgentPresetByName,
   TAgentPresetDefinition
 } from './agent/presets/agent-presets.types.js'
 export { buildAgentPreset } from './agent/presets/build-agent-preset.js'
@@ -23,8 +24,7 @@ export type { TAgentVerdict } from './agent/verdicts/agent-verdicts.types.js'
 export type {
   TAgentPipelineBuilderConfig,
   TAgentPipelineBuilderConfigLoadOptions,
-  TAgentPipelineBuilderConfigLoadResult,
-  TAgentPresetByName
+  TAgentPipelineBuilderConfigLoadResult
 } from './config/agent-pipeline-builder-config.types.js'
 export { buildAgentPresetsFromConfig } from './config/build-agent-presets-from-config.js'
 export { defineAgentPipelineBuilderConfig } from './config/define-agent-pipeline-builder-config.js'

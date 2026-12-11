@@ -1,6 +1,7 @@
 import type {
   TAgentPreset,
   TAgentPresetBuildOptions,
+  TAgentPresetByName,
   TAgentPresetDefinition
 } from '../agent/presets/agent-presets.types.js'
 import { buildAgentPreset } from '../agent/presets/build-agent-preset.js'
@@ -12,7 +13,6 @@ import { buildRecordFromKeys } from '../shared/records/build-record-from-keys.js
 
 import type {
   TAgentPipelineBuilderConfig,
-  TAgentPresetByName,
   TAgentPresetDefinitionByName
 } from './agent-pipeline-builder-config.types.js'
 import { assertAgentPipelineBuilderConfig } from './assert-agent-pipeline-builder-config.js'
