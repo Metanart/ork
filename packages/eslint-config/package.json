@@ -19,7 +19,7 @@
     "*.mjs"
   ],
   "peerDependencies": {
-    "eslint": "^9.35.0",
+    "eslint": "^10.16.0",
     "prettier": "^3.6.2"
   },
   "dependencies": {
@@ -34,7 +34,7 @@
     "typescript-eslint": "^8.71.2"
   },
   "devDependencies": {
-    "eslint": "^9.35.0",
+    "eslint": "^10.16.0",
     "prettier": "^3.6.2"
   }
 }
