@@ -2,7 +2,7 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { useTemporaryDirectories } from '../test-fixtures/temporary-directory.js'
+import { useTemporaryDirectories } from '@/test-fixtures'
 
 import { resolveGivenDocumentsDirectory } from './given-document-paths.js'
 import { openGivenDocuments } from './open-given-documents.js'

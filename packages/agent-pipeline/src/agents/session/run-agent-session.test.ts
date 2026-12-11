@@ -8,15 +8,17 @@ import {
   type TAgentPreset
 } from '@metanart/agent-pipeline-builder'
 
-import { createAgentFromPreset } from '../create-agent-from-preset.js'
-import { resolveDocumentFilePath } from '../documents/session-document-paths.js'
-import { writeFilledDocumentText } from '../test-fixtures/document-texts.js'
 import {
   createScriptedModel,
   type TScriptedAnswer,
-  type TScriptedModel
-} from '../test-fixtures/scripted-model.js'
-import { useTemporaryDirectories } from '../test-fixtures/temporary-directory.js'
+  type TScriptedModel,
+  type TScriptedUsage,
+  useTemporaryDirectories,
+  writeFilledDocumentText
+} from '@/test-fixtures'
+
+import { createAgentFromPreset } from '../create-agent-from-preset.js'
+import { resolveDocumentFilePath } from '../documents/session-document-paths.js'
 
 import { runAgentSession } from './run-agent-session.js'
 import type { TAgentSessionOutcome } from './session.types.js'
@@ -51,6 +53,7 @@ type TRunOptions = {
   readonly agentStepLimit?: number | null
   readonly hasWorkDirectory?: boolean
   readonly givenDocumentPaths?: readonly string[]
+  readonly usage?: TScriptedUsage
 }
 
 type TRun = {
@@ -80,14 +83,15 @@ async function runDeveloperSession({
   answers,
   agentStepLimit,
   hasWorkDirectory = false,
-  givenDocumentPaths
+  givenDocumentPaths,
+  usage
 }: TRunOptions): Promise<TRun> {
   const temporaryDirectory = await createTemporaryDirectory()
   const sessionDirectory = join(temporaryDirectory, 'tasks', 'session')
   const workDirectory = join(temporaryDirectory, 'work')
   await mkdir(workDirectory)
   await writeFile(join(workDirectory, 'notes.txt'), NOTES_TEXT)
-  const scriptedModel = createScriptedModel(answers)
+  const scriptedModel = createScriptedModel(answers, usage)
   const agentPreset = buildDeveloperPreset(agentStepLimit)
   const outcome = await runAgentSession({
     agent: createAgentFromPreset({
@@ -252,6 +256,30 @@ describe('runAgentSession', () => {
       inputTokenCount: outcome.inputTokenCount,
       outputTokenCount: outcome.outputTokenCount
     }).toEqual({ inputTokenCount: 36, outputTokenCount: 15 })
+  })
+
+  it('counts all tokens that the model reports for the session', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: [READ_HANDOVER, READ_HANDOVER, SAY_DONE],
+      usage: { inputTokens: 12, outputTokens: 5, totalTokens: 20 }
+    })
+
+    expect(outcome.totalTokenCount).toBe(60)
+  })
+
+  it('counts the cached input tokens of all steps of the session', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: [READ_HANDOVER, SAY_DONE],
+      usage: { inputTokens: 12, outputTokens: 5, totalTokens: 17, cachedInputTokens: 8 }
+    })
+
+    expect(outcome.cachedInputTokenCount).toBe(16)
+  })
+
+  it('counts no cached input tokens when the model reports none', async () => {
+    const { outcome } = await runDeveloperSession({ answers: [READ_HANDOVER, SAY_DONE] })
+
+    expect(outcome.cachedInputTokenCount).toBe(0)
   })
 
   it('starts no step over the step limit of the preset', async () => {

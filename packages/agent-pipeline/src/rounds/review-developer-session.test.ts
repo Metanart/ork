@@ -1,0 +1,238 @@
+import { access, mkdir, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+
+import { openTaskFolder, readTaskJournal, type TTaskJournalRecord } from '@/tasks'
+import {
+  createScriptedRoundAgent,
+  DEVELOPER_ANSWERS_WITH_REPORT,
+  DOCUMENT_KIND_PRESET_BY_KIND,
+  FINISH_FINDINGS,
+  FINISH_HANDOVER,
+  REVIEWER_ANSWERS_WITH_APPROVAL,
+  SAY_DONE,
+  SUBMIT_CHANGES_REQUIRED,
+  type TScriptedAnswer,
+  type TScriptedModel,
+  useTemporaryDirectories,
+  WRITE_FINDINGS,
+  WRITE_HANDOVER
+} from '@/test-fixtures'
+
+import { reviewDeveloperSession } from './review-developer-session.js'
+import type { TRound } from './round.types.js'
+import { runDeveloperSession } from './run-developer-session.js'
+
+const TASK_ID = 'parse-duration'
+const TASK_TEXT = 'Add the function parseDuration to the work folder.'
+const NOTES_TEXT = 'The notes of the work folder.'
+const FILLED_SECTION_TEXT = 'The text of this section.'
+const RUN = { runId: 'run-of-the-test', workflowId: 'workflow-of-the-test' }
+const READ_GIVEN_TASK: TScriptedAnswer = {
+  toolCalls: [
+    { toolName: 'mastra_workspace_read_file', input: { path: '/given-documents/task.md' } }
+  ]
+}
+const READ_GIVEN_REPORT: TScriptedAnswer = {
+  toolCalls: [
+    { toolName: 'mastra_workspace_read_file', input: { path: '/given-documents/report.md' } }
+  ]
+}
+const READ_NOTES: TScriptedAnswer = {
+  toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/work/notes.txt' } }]
+}
+
+const createTemporaryDirectory = useTemporaryDirectories()
+
+type TRoundRunOptions = {
+  readonly developerAnswers?: readonly TScriptedAnswer[]
+  readonly reviewerAnswers: readonly TScriptedAnswer[]
+}
+
+type TRoundRun = {
+  readonly round: TRound
+  readonly reviewerModel: TScriptedModel
+  readonly taskDirectory: string
+  readonly journal: readonly TTaskJournalRecord[]
+}
+
+async function runRound({
+  developerAnswers = DEVELOPER_ANSWERS_WITH_REPORT,
+  reviewerAnswers
+}: TRoundRunOptions): Promise<TRoundRun> {
+  const temporaryDirectory = await createTemporaryDirectory()
+  const workDirectory = join(temporaryDirectory, 'work')
+  await mkdir(workDirectory)
+  await writeFile(join(workDirectory, 'notes.txt'), NOTES_TEXT)
+  const roundTask = {
+    tasksDirectory: join(temporaryDirectory, 'tasks'),
+    taskId: TASK_ID,
+    task: TASK_TEXT,
+    workDirectory,
+    ...RUN,
+    documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND
+  }
+  const developerSession = await runDeveloperSession({
+    ...roundTask,
+    developer: createScriptedRoundAgent('developer', developerAnswers).roundAgent
+  })
+  const reviewer = createScriptedRoundAgent('reviewer', reviewerAnswers)
+  const round = await reviewDeveloperSession({
+    ...roundTask,
+    reviewer: reviewer.roundAgent,
+    developerSession
+  })
+  const taskFolder = await openTaskFolder(roundTask)
+  return {
+    round,
+    reviewerModel: reviewer.scriptedModel,
+    taskDirectory: taskFolder.taskDirectory,
+    journal: await readTaskJournal(taskFolder)
+  }
+}
+
+async function isThere(path: string): Promise<boolean> {
+  try {
+    await access(path)
+    return true
+  } catch {
+    return false
+  }
+}
+
+describe('reviewDeveloperSession', () => {
+  it('names the task and the report in the message of the reviewer', async () => {
+    const { reviewerModel } = await runRound({ reviewerAnswers: [SAY_DONE] })
+
+    expect(reviewerModel.prompts[0]).toContainEqual(
+      expect.objectContaining({
+        role: 'user',
+        content: [
+          expect.objectContaining({
+            type: 'text',
+            text:
+              'A developer did the task of the given document "task.md" and wrote the given document "report.md" about the work. ' +
+              'Review the work against the task, write your findings and submit your verdict.'
+          })
+        ]
+      })
+    )
+  })
+
+  it('gives the task of the developer to the reviewer', async () => {
+    const { reviewerModel } = await runRound({ reviewerAnswers: [READ_GIVEN_TASK, SAY_DONE] })
+
+    expect(JSON.stringify(reviewerModel.prompts[1])).toContain(TASK_TEXT)
+  })
+
+  it('gives the report of the developer to the reviewer', async () => {
+    const { reviewerModel } = await runRound({ reviewerAnswers: [READ_GIVEN_REPORT, SAY_DONE] })
+
+    expect(JSON.stringify(reviewerModel.prompts[1])).toContain(FILLED_SECTION_TEXT)
+  })
+
+  it('runs the reviewer in the work folder of the developer', async () => {
+    const { reviewerModel } = await runRound({ reviewerAnswers: [READ_NOTES, SAY_DONE] })
+
+    expect(JSON.stringify(reviewerModel.prompts[1])).toContain(NOTES_TEXT)
+  })
+
+  it('ends approved when the reviewer approves the work', async () => {
+    const { round } = await runRound({ reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL })
+
+    expect(round.outcome).toBe('approved')
+  })
+
+  it('ends with changes required when the reviewer requires them', async () => {
+    const { round } = await runRound({
+      reviewerAnswers: [WRITE_FINDINGS, FINISH_FINDINGS, SUBMIT_CHANGES_REQUIRED, SAY_DONE]
+    })
+
+    expect(round.outcome).toBe('changes-required')
+  })
+
+  it('ends not finished when the reviewer submits no verdict', async () => {
+    const { round } = await runRound({ reviewerAnswers: [SAY_DONE] })
+
+    expect(round.outcome).toBe('not-finished')
+  })
+
+  it('names the sessions of the round in their order', async () => {
+    const { round } = await runRound({ reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL })
+
+    expect(round.sessions.map(({ role, sessionPath }) => ({ role, sessionPath }))).toEqual([
+      { role: 'developer', sessionPath: 'sessions/001-developer' },
+      { role: 'reviewer', sessionPath: 'sessions/002-reviewer' }
+    ])
+  })
+
+  it('tells how the session of the reviewer went', async () => {
+    const { round } = await runRound({ reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL })
+
+    expect(round.sessions[1]).toMatchObject({
+      endReason: 'agent-ended',
+      finishedDocuments: [
+        { kind: 'findings', path: 'sessions/002-reviewer/documents/findings.md' }
+      ],
+      verdict: 'approved',
+      agentStepCount: 4
+    })
+  })
+
+  it('names the folder of the task', async () => {
+    const { round, taskDirectory } = await runRound({ reviewerAnswers: [SAY_DONE] })
+
+    expect(round.taskDirectory).toBe(taskDirectory)
+  })
+
+  it('records the session of the reviewer in the journal of the task', async () => {
+    const { journal } = await runRound({ reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL })
+
+    expect(journal.slice(2)).toMatchObject([
+      { type: 'session-started', number: 2, ...RUN, agentId: 'reviewer', role: 'reviewer' },
+      { type: 'session-finished', number: 2, status: 'agent-ended' }
+    ])
+  })
+
+  it('does not start the reviewer when the developer finished no report', async () => {
+    const { reviewerModel } = await runRound({
+      developerAnswers: [SAY_DONE],
+      reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL
+    })
+
+    expect(reviewerModel.prompts).toHaveLength(0)
+  })
+
+  it('does not start the reviewer when the developer finished only the handover', async () => {
+    const { reviewerModel } = await runRound({
+      developerAnswers: [WRITE_HANDOVER, FINISH_HANDOVER, SAY_DONE],
+      reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL
+    })
+
+    expect(reviewerModel.prompts).toHaveLength(0)
+  })
+
+  it('opens no session of the reviewer when the developer finished no report', async () => {
+    const { taskDirectory, journal } = await runRound({
+      developerAnswers: [SAY_DONE],
+      reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL
+    })
+
+    expect({
+      hasReviewerFolder: await isThere(join(taskDirectory, 'sessions', '002-reviewer')),
+      journalRecordCount: journal.length
+    }).toEqual({ hasReviewerFolder: false, journalRecordCount: 2 })
+  })
+
+  it('ends not finished with the session of the developer alone when it finished no report', async () => {
+    const { round } = await runRound({
+      developerAnswers: [SAY_DONE],
+      reviewerAnswers: REVIEWER_ANSWERS_WITH_APPROVAL
+    })
+
+    expect({
+      outcome: round.outcome,
+      roles: round.sessions.map((session) => session.role)
+    }).toEqual({ outcome: 'not-finished', roles: ['developer'] })
+  })
+})

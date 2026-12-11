@@ -6,12 +6,25 @@ import {
 } from '@metanart/agent-pipeline-builder'
 
 import { createAgentsFromPresets } from '@/agents'
+import { workspaceDirectory } from '@/config'
+import { selectRoundAgents } from '@/rounds'
+import { createDevelopAndReviewWorkflow, DEVELOP_AND_REVIEW_WORKFLOW_ID } from '@/workflows'
 
 import agentPipelineBuilderConfig from '../../agent-pipeline-builder.config.js'
 
+const agentPresetByName = buildAgentPresetsFromConfig(agentPipelineBuilderConfig)
+const documentKindPresetByKind = buildDocumentKindPresets(
+  agentPipelineBuilderConfig.documentKindForms
+)
+const agentByName = createAgentsFromPresets({ agentPresetByName, documentKindPresetByKind })
+
 export const mastra = new Mastra({
-  agents: createAgentsFromPresets({
-    agentPresetByName: buildAgentPresetsFromConfig(agentPipelineBuilderConfig),
-    documentKindPresetByKind: buildDocumentKindPresets(agentPipelineBuilderConfig.documentKindForms)
-  })
+  agents: agentByName,
+  workflows: {
+    [DEVELOP_AND_REVIEW_WORKFLOW_ID]: createDevelopAndReviewWorkflow({
+      ...selectRoundAgents({ agentByName, agentPresetByName }),
+      documentKindPresetByKind,
+      tasksDirectory: workspaceDirectory
+    })
+  }
 })
