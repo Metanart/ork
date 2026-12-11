@@ -24,7 +24,10 @@ const AGENT_PIPELINE_DOMAIN_IMPORTS = {
   tasks: [],
   contracts: [],
   github: [],
-  config: []
+  config: [],
+  rounds: ['agents', 'tasks'],
+  workflows: ['rounds'],
+  'test-fixtures': ['agents', 'rounds']
 }
 
 function createPublicApiSelector(domains) {
@@ -60,7 +63,7 @@ const agentPipelineBoundariesConfig = {
         policies: [
           {
             from: { file: { categories: 'app' } },
-            allow: createPublicApiSelector(['agents', 'config', 'github'])
+            allow: createPublicApiSelector(['agents', 'config', 'github', 'rounds', 'workflows'])
           },
           ...Object.entries(AGENT_PIPELINE_DOMAIN_IMPORTS).map(([domain, importedDomains]) => ({
             from: { element: { type: domain } },

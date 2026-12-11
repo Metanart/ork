@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest'
 
 import { buildDocumentKindPresets } from '@metanart/agent-pipeline-builder'
 
-import { writeFilledDocumentText } from '../test-fixtures/document-texts.js'
-import { useTemporaryDirectories } from '../test-fixtures/temporary-directory.js'
+import { useTemporaryDirectories, writeFilledDocumentText } from '@/test-fixtures'
 
 import { finishSessionDocument } from './finish-session-document.js'
 import { openSessionDocuments } from './open-session-documents.js'

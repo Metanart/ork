@@ -9,12 +9,12 @@ import {
   type TAgentToolPreset
 } from '@metanart/agent-pipeline-builder'
 
+import { useTemporaryDirectories, writeFilledDocumentText } from '@/test-fixtures'
+
 import { finishSessionDocument } from '../documents/finish-session-document.js'
 import { openSessionDocuments } from '../documents/open-session-documents.js'
 import { resolveDocumentFilePath } from '../documents/session-document-paths.js'
 import { createSessionRequestContext } from '../session/session-request-context.js'
-import { writeFilledDocumentText } from '../test-fixtures/document-texts.js'
-import { useTemporaryDirectories } from '../test-fixtures/temporary-directory.js'
 import { readSessionVerdict } from '../verdict/read-session-verdict.js'
 
 import { createSubmitVerdictTool } from './create-submit-verdict-tool.js'

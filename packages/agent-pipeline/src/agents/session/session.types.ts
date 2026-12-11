@@ -7,6 +7,8 @@ import type {
   TWrittenDocumentKind
 } from '@metanart/agent-pipeline-builder'
 
+import type { AGENT_SESSION_END_REASONS } from './agent-session-end-reasons.js'
+
 export type TSessionDirectories = {
   readonly sessionDirectory: string
   readonly workDirectory?: string
@@ -20,7 +22,7 @@ export type TRunAgentSessionOptions = TSessionDirectories & {
   readonly givenDocumentPaths?: readonly string[]
 }
 
-export type TAgentSessionEndReason = 'agent-ended' | 'agent-step-limit'
+export type TAgentSessionEndReason = (typeof AGENT_SESSION_END_REASONS)[number]
 
 export type TAgentSessionOutcome = {
   readonly endReason: TAgentSessionEndReason
@@ -29,4 +31,6 @@ export type TAgentSessionOutcome = {
   readonly agentStepCount: number
   readonly inputTokenCount: number
   readonly outputTokenCount: number
+  readonly cachedInputTokenCount: number
+  readonly totalTokenCount: number
 }

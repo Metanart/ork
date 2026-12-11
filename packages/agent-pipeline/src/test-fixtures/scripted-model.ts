@@ -14,10 +14,20 @@ export type TScriptedModel = {
   readonly toolNamesByCall: string[][]
 }
 
-const USAGE = { inputTokens: 12, outputTokens: 5, totalTokens: 17 }
+export type TScriptedUsage = {
+  readonly inputTokens: number
+  readonly outputTokens: number
+  readonly totalTokens: number
+  readonly cachedInputTokens?: number
+}
+
+const USAGE: TScriptedUsage = { inputTokens: 12, outputTokens: 5, totalTokens: 17 }
 const ANSWER_AFTER_THE_SCRIPT: TScriptedAnswer = { text: 'The script has ended.' }
 
-export function createScriptedModel(answers: readonly TScriptedAnswer[]): TScriptedModel {
+export function createScriptedModel(
+  answers: readonly TScriptedAnswer[],
+  usage: TScriptedUsage = USAGE
+): TScriptedModel {
   const prompts: unknown[][] = []
   const toolNamesByCall: string[][] = []
 
@@ -46,7 +56,7 @@ export function createScriptedModel(answers: readonly TScriptedAnswer[]): TScrip
         return {
           content: [{ type: 'text', text: answer.text }],
           finishReason: 'stop',
-          usage: USAGE,
+          usage,
           warnings: []
         }
       }
@@ -58,7 +68,7 @@ export function createScriptedModel(answers: readonly TScriptedAnswer[]): TScrip
           input: JSON.stringify(toolCall.input)
         })),
         finishReason: 'tool-calls',
-        usage: USAGE,
+        usage,
         warnings: []
       }
     },
@@ -72,7 +82,7 @@ export function createScriptedModel(answers: readonly TScriptedAnswer[]): TScrip
               controller.enqueue({ type: 'text-start', id: 'answer' })
               controller.enqueue({ type: 'text-delta', id: 'answer', delta: answer.text })
               controller.enqueue({ type: 'text-end', id: 'answer' })
-              controller.enqueue({ type: 'finish', finishReason: 'stop', usage: USAGE })
+              controller.enqueue({ type: 'finish', finishReason: 'stop', usage })
             } else {
               answer.toolCalls.forEach((toolCall, toolCallIndex) => {
                 controller.enqueue({
@@ -82,7 +92,7 @@ export function createScriptedModel(answers: readonly TScriptedAnswer[]): TScrip
                   input: JSON.stringify(toolCall.input)
                 })
               })
-              controller.enqueue({ type: 'finish', finishReason: 'tool-calls', usage: USAGE })
+              controller.enqueue({ type: 'finish', finishReason: 'tool-calls', usage })
             }
             controller.close()
           }

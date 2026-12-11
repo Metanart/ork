@@ -10,19 +10,20 @@ import {
   type TAgentPreset
 } from '@metanart/agent-pipeline-builder'
 
+import {
+  createScriptedModel,
+  type TScriptedAnswer,
+  type TScriptedModel,
+  useTemporaryDirectories,
+  writeFilledDocumentText
+} from '@/test-fixtures'
+
 import { openSessionDocuments } from './documents/open-session-documents.js'
 import { readFinishedDocumentKinds } from './documents/read-finished-document-kinds.js'
 import { resolveDocumentFilePath } from './documents/session-document-paths.js'
 import { resolveGivenDocumentsDirectory } from './given-documents/given-document-paths.js'
 import { openGivenDocuments } from './given-documents/open-given-documents.js'
 import { createSessionRequestContext } from './session/session-request-context.js'
-import { writeFilledDocumentText } from './test-fixtures/document-texts.js'
-import {
-  createScriptedModel,
-  type TScriptedAnswer,
-  type TScriptedModel
-} from './test-fixtures/scripted-model.js'
-import { useTemporaryDirectories } from './test-fixtures/temporary-directory.js'
 import { readSessionVerdict } from './verdict/read-session-verdict.js'
 import { AgentAdapterError } from './agent-adapter-error.js'
 import { createAgentFromPreset } from './create-agent-from-preset.js'

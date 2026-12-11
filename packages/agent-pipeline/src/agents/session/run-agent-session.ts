@@ -39,6 +39,8 @@ export async function runAgentSession({
     verdict: await readSessionVerdict(sessionDirectory),
     agentStepCount: answer.steps.length,
     inputTokenCount: answer.totalUsage.inputTokens ?? 0,
-    outputTokenCount: answer.totalUsage.outputTokens ?? 0
+    outputTokenCount: answer.totalUsage.outputTokens ?? 0,
+    cachedInputTokenCount: answer.totalUsage.cachedInputTokens ?? 0,
+    totalTokenCount: answer.totalUsage.totalTokens ?? 0
   }
 }
