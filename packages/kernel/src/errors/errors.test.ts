@@ -24,7 +24,8 @@ const codesWithoutDetails: readonly TCodeWithoutDetails[] = [
   'EVENT_ACCESS_DENIED',
   'INVALID_STATE',
   'MODULE_SOURCE_FAILED',
-  'DUPLICATE_CONTEXT_FIELD'
+  'DUPLICATE_CONTEXT_FIELD',
+  'INVALID_CONTEXT_EXTENSION'
 ]
 
 describe('KernelError', () => {

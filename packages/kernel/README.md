@@ -145,7 +145,7 @@ An action outside its states fails with `INVALID_STATE`. The state is checked fi
 
 Hooks run one after another: an asynchronous hook finishes before the next hook is called. A hook that never finishes blocks `start`, because the kernel has no hook timeouts.
 
-If step 2 or a later step fails, the kernel moves to failed, after the [rollback](#failures-of-hooks) when a hook failed, and `start` rejects. A failure of the module source in step 2 rejects with `MODULE_SOURCE_FAILED`. The errors of the checks in steps 3 to 5 reach the caller as they are: `INVALID_ID`, `INVALID_MANIFEST`, `DUPLICATE_MODULE`, `MISSING_DEPENDENCY`, `DEPENDENCY_CYCLE` and `DUPLICATE_CONTEXT_FIELD`. No hook is called for any of them, not even for the valid modules. An error from a hook, or from the context extension, becomes `LIFECYCLE_FAILED`.
+If step 2 or a later step fails, the kernel moves to failed, after the [rollback](#failures-of-hooks) when a hook failed, and `start` rejects. A failure of the module source in step 2 rejects with `MODULE_SOURCE_FAILED`. The errors of the checks in steps 3 to 5 reach the caller as they are: `INVALID_ID`, `INVALID_MANIFEST`, `DUPLICATE_MODULE`, `MISSING_DEPENDENCY`, `DEPENDENCY_CYCLE`, `DUPLICATE_CONTEXT_FIELD` and `INVALID_CONTEXT_EXTENSION`. No hook is called for any of them, not even for the valid modules. An error from a hook, or one thrown by the context extension, becomes `LIFECYCLE_FAILED`.
 
 ### Module order
 
@@ -166,7 +166,7 @@ The module order is topological by `dependsOn`: a module comes after all its dep
   So the kernel calls `stop` of a module once if it called its `register`, whether the hooks of the module finished or not. A `stop` hook releases what its module holds and does not rely on its `start` or `register` having finished.
 
 - **A context extension throws for module X.** It is a failure of X before any hook has run: `LIFECYCLE_FAILED` with the id of X and the original cause, and no hook is called.
-- **A context extension returns a base field.** `DUPLICATE_CONTEXT_FIELD`, not wrapped in `LIFECYCLE_FAILED`. It is a mistake in how the kernel is set up, like an invalid manifest, not a failure of a hook.
+- **A context extension returns a base field, or a result that is not a plain object.** `DUPLICATE_CONTEXT_FIELD` or `INVALID_CONTEXT_EXTENSION`, not wrapped in `LIFECYCLE_FAILED`. It is a mistake in how the kernel is set up, like an invalid manifest, not a failure of a hook.
 
 Any value thrown by a hook, or any rejection of an asynchronous hook, is the cause. That includes a kernel error: a module that provides a service from `start` fails `start` with `LIFECYCLE_FAILED` caused by `INVALID_STATE`.
 
@@ -231,6 +231,8 @@ The host methods are not in the context. A module has no access to the host.
 ### Context extension
 
 An environment adds its own fields to the context through a context extension: a function that receives the manifest of a module and returns an object with extra fields. The kernel calls it once for each module at start and merges the result into the context. It must not return a base field, even one that holds `undefined`: that fails `start` with `DUPLICATE_CONTEXT_FIELD` and the module id.
+
+The result must be a plain object: an object literal or an object without a prototype, whose own fields are all enumerable data fields. The kernel copies these fields into the frozen context, so it rejects what it cannot copy without loss: an instance of a class, whose methods live on its prototype, an array, a field with a getter or a setter, and a field that is not enumerable. Such a result fails `start` with `INVALID_CONTEXT_EXTENSION` and the module id. A field may hold any value, an instance of a class included: the kernel puts that value into the context as it is.
 
 The context extension is typed. A kernel that is given one accepts module definitions whose hooks take the base module context together with the fields the extension returns. A definition whose hooks need a field the extension does not return does not compile. A kernel without a context extension accepts only definitions whose hooks take the base module context.
 
@@ -299,6 +301,7 @@ Every kernel error is an instance of `KernelError`, which extends `Error`. It ha
 | `STOP_FAILED`                   | one or more `stop` hooks failed                                                                                                | no                                    | `failures`: every failed module with its `cause`                           |
 | `MODULE_SOURCE_FAILED`          | the module source failed to return the module list                                                                             | no                                    |                                                                            |
 | `DUPLICATE_CONTEXT_FIELD`       | the context extension returns a base field                                                                                     | yes                                   |                                                                            |
+| `INVALID_CONTEXT_EXTENSION`     | the context extension returns a result that is not a plain object with enumerable data fields                                  | yes                                   |                                                                            |
 
 An element of `failures` is a failure: the `moduleId` and the `cause`.
 

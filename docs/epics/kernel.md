@@ -121,6 +121,7 @@ Every kernel error has a code, a module id (where applicable) and the original c
 | `STOP_FAILED`                   | errors during stopping; contains a list of modules and causes                                                                                                                            |
 | `MODULE_SOURCE_FAILED`          | the module source failed to return the module list                                                                                                                                       |
 | `DUPLICATE_CONTEXT_FIELD`       | the context extension of the environment returns a field the base module context already has; contains the module id                                                                     |
+| `INVALID_CONTEXT_EXTENSION`     | the context extension of the environment returns a result that is not a plain object with enumerable data fields; contains the module id                                                 |
 
 ## TDD approach
 
@@ -357,7 +358,8 @@ The scoped access of a module takes the acting module as id and `dependsOn`, lik
 - **Module context** contains the id, the manifest, access to services, extension points and events scoped to this module, and the module child logger from K15.
 - **Context extension:**
   - an environment function receives the module and returns extra fields that are added to the context;
-  - an attempt to override a base field → `DUPLICATE_CONTEXT_FIELD` with the module id; the code is added to the kernel error codes (K1).
+  - an attempt to override a base field → `DUPLICATE_CONTEXT_FIELD` with the module id; the code is added to the kernel error codes (K1);
+  - a result that is not a plain object with enumerable data fields (an instance of a class, an array, a field with a getter or a setter, a field that is not enumerable) → `INVALID_CONTEXT_EXTENSION` with the module id; the code is added to the kernel error codes (K1). Reason: the kernel copies the fields into the frozen context, and the copy loses the methods of a class, fields that are not enumerable and the getters silently. A field may hold an instance of a class: the kernel puts that value into the context as it is.
 - **Type test:** fields added by the environment are visible in module hooks.
 
 ### K9. Kernel and lifecycle
@@ -426,7 +428,7 @@ The kernel is created from a static list of module definitions; K10 replaces it 
   - declare kernel extension points.
 - **Context extension failure:**
   - the context extension runs for every module, in module order, before the first `register` hook. If it throws for module X, no hook of any module has run: the start rejects with `LIFECYCLE_FAILED` with id X and the original cause, and the state is "failed";
-  - if the context extension returns a field the base module context already has, the start rejects with `DUPLICATE_CONTEXT_FIELD` itself, with the module id, not wrapped in `LIFECYCLE_FAILED`; the state is "failed". Reason: it is a mistake in how the kernel is set up, like an invalid manifest, not a failure of a hook.
+  - if the context extension returns a field the base module context already has, or a result that is not a plain object with enumerable data fields, the start rejects with `DUPLICATE_CONTEXT_FIELD` or `INVALID_CONTEXT_EXTENSION` itself, with the module id, not wrapped in `LIFECYCLE_FAILED`; the state is "failed". Reason: it is a mistake in how the kernel is set up, like an invalid manifest, not a failure of a hook.
 - **Getting, reading and publishing.** The host gets services and reads contributions without dependency checks, in the same states as a module (K13):
   - the host gets any service from the registering state on;
   - the host reads the contributions of any extension point from the starting state on;

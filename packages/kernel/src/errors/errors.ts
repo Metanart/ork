@@ -17,6 +17,7 @@ export type TKernelErrorCode =
   | 'STOP_FAILED'
   | 'MODULE_SOURCE_FAILED'
   | 'DUPLICATE_CONTEXT_FIELD'
+  | 'INVALID_CONTEXT_EXTENSION'
 
 export interface IMissingDependency {
   readonly moduleId: string

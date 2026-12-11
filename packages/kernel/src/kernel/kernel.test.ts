@@ -84,6 +84,10 @@ function createServerContext(): IServerContext {
   return { http: { route: () => {} } }
 }
 
+class ServerContext implements IServerContext {
+  readonly http = { route: (): void => {} }
+}
+
 function listReachableValues(context: object): readonly unknown[] {
   return Object.values(context).flatMap((field: unknown) =>
     typeof field === 'object' && field !== null ? [field, ...Object.values(field)] : [field]
@@ -3063,6 +3067,51 @@ describe('createKernel', () => {
       const kernel = createKernel({
         modules: [journal.defineModule({ id: 'users' })],
         contextExtension: () => ({ logger })
+      })
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(kernel.getState()).toBe('failed')
+    })
+
+    it('rejects start with INVALID_CONTEXT_EXTENSION carrying the id of the module the context extension returns a class instance for', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({ id: 'users' }),
+          journal.defineModule({ id: 'billing', dependsOn: ['users'] })
+        ],
+        contextExtension: (manifest): IServerContext =>
+          manifest.id === 'billing' ? new ServerContext() : createServerContext()
+      })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'INVALID_CONTEXT_EXTENSION')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
+    })
+
+    it('calls no register hook, not even of the modules before it, when the context extension returns a class instance for a module that is not the first', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({ id: 'users' }),
+          journal.defineModule({ id: 'billing', dependsOn: ['users'] })
+        ],
+        contextExtension: (manifest): IServerContext =>
+          manifest.id === 'billing' ? new ServerContext() : createServerContext()
+      })
+
+      await expectKernelErrorRejection(kernel.start(), 'INVALID_CONTEXT_EXTENSION')
+
+      expect(journal.entries).toEqual([])
+    })
+
+    it('is in the failed state after the context extension returns a class instance', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [journal.defineModule({ id: 'users' })],
+        contextExtension: () => new ServerContext()
       })
 
       await expect(kernel.start()).rejects.toThrow()
