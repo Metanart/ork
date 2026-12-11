@@ -3,7 +3,6 @@ import type { DefaultEngineType, Step, Workflow } from '@mastra/core/workflows'
 import type {
   TRoundAgents,
   TRoundSettings,
-  TTaskRounds,
   TTaskRoundsInput,
   TTaskRoundsResult,
   TWorktreeSettings
@@ -16,16 +15,6 @@ export type TCreateDevelopAndReviewWorkflowOptions = TRoundAgents &
     readonly roundLimit: number
     readonly worktreeSettings?: TWorktreeSettings | undefined
   }
-
-export type TRoundStep = Step<
-  'round',
-  unknown,
-  TTaskRounds,
-  TTaskRounds,
-  unknown,
-  unknown,
-  DefaultEngineType
->
 
 export type TDevelopAndReviewWorkflow = Workflow<
   DefaultEngineType,

@@ -3,7 +3,8 @@ import { defineAgentPipelineBuilderConfig } from '@metanart/agent-pipeline-build
 export default defineAgentPipelineBuilderConfig({
   agentPresets: {
     developer: { role: 'developer' },
-    reviewer: { role: 'reviewer' }
+    reviewer: { role: 'reviewer' },
+    architect: { role: 'architect' }
   },
   buildOptions: {
     modelNameByTier: {

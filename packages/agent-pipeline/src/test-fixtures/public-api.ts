@@ -20,10 +20,12 @@ export {
   type TScriptedRoundAgentOptions
 } from './scripted-round-agent.js'
 export {
+  ARCHITECT_ANSWERS_WITH_DESIGN,
   createReadGivenDocumentAnswer,
   createWriteDocumentAnswer,
   DEVELOPER_ANSWERS_WITH_REPORT,
   FILLED_REPORT_TEXT,
+  FINISH_DESIGN,
   FINISH_FINDINGS,
   FINISH_HANDOVER,
   FINISH_REPORT,
@@ -32,6 +34,7 @@ export {
   SAY_DONE,
   SUBMIT_APPROVED,
   SUBMIT_CHANGES_REQUIRED,
+  WRITE_DESIGN,
   WRITE_FINDINGS,
   WRITE_HANDOVER,
   WRITE_REPORT

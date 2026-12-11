@@ -14,10 +14,10 @@ import {
 import { developedTaskRoundsSchema } from './develop-and-review-workflow.schemas.js'
 import type {
   TCreateDevelopAndReviewWorkflowOptions,
-  TDevelopAndReviewWorkflow,
-  TRoundStep
+  TDevelopAndReviewWorkflow
 } from './develop-and-review-workflow.types.js'
 import { DEVELOP_AND_REVIEW_WORKFLOW_ID } from './develop-and-review-workflow-id.js'
+import type { TRoundStep } from './round-step.types.js'
 
 export function createDevelopAndReviewWorkflow({
   developer,

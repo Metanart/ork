@@ -1,11 +1,8 @@
 import type { TRepeatedSessionTaskOptions, TReviewerSessionTaskOptions } from './round.types.js'
+import { formatPreviousFindingsSentence, formatTaskSentence } from './round-session-sentences.js'
 
 const REVIEW_SENTENCE =
   'Review the work against the task, write your findings and submit your verdict.'
-
-function formatTaskSentence(taskFileName: string): string {
-  return 'Your task is in the given document "' + taskFileName + '".'
-}
 
 function formatReviewedWorkSentence({
   taskFileName,
@@ -49,9 +46,7 @@ export function formatRepeatedReviewerSessionTask({
 }: TRepeatedSessionTaskOptions): string {
   return [
     formatReviewedWorkSentence(fileNames),
-    'The given document "' +
-      findingsFileName +
-      '" has the findings of the previous review: check that each is resolved.',
+    formatPreviousFindingsSentence(findingsFileName),
     REVIEW_SENTENCE
   ].join(' ')
 }

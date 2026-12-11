@@ -1,1 +1,1 @@
-export const ROUND_ROLES = ['developer', 'reviewer'] as const
+export const ROUND_ROLES = ['developer', 'reviewer', 'architect'] as const
