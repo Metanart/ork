@@ -61,6 +61,11 @@ export const pipelineRunSchema = z.object({
   cycles: z.array(pipelineCycleRunSchema)
 })
 
+export const pipelineRunInputSchema = pipelineRunSchema.pick({ taskId: true, task: true }).extend({
+  workDirectory: workDirectorySchema.optional(),
+  baseRef: z.string().min(1).optional()
+})
+
 export const pipelineRunResultSchema = pipelineRunSchema
   .pick({ workDirectory: true, branch: true, taskDirectory: true, cycles: true })
   .extend({ outcome: pipelineRoundOutcomeSchema })

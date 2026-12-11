@@ -20,10 +20,6 @@ export const roundTaskSchema = z.object({
   workDirectory: workDirectorySchema.optional()
 })
 
-export const taskRoundsInputSchema = roundTaskSchema.extend({
-  baseRef: z.string().min(1).optional()
-})
-
 export const finishedDocumentSchema = z.object({
   kind: z.string().min(1),
   path: z.string().min(1)

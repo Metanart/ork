@@ -18,6 +18,7 @@ import type {
   pipelineCycleRunSchema,
   pipelineRoundOutcomeSchema,
   pipelineRoundSchema,
+  pipelineRunInputSchema,
   pipelineRunResultSchema,
   pipelineRunSchema,
   pipelineSessionSchema
@@ -36,6 +37,19 @@ export type TPipelineCycleRun = z.infer<typeof pipelineCycleRunSchema>
 export type TPipelineRun = z.infer<typeof pipelineRunSchema>
 
 export type TPipelineRunResult = z.infer<typeof pipelineRunResultSchema>
+
+export type TPipelineRunInput = z.infer<typeof pipelineRunInputSchema>
+
+/** Where the worktree of a task that names a base ref comes from and where it goes. */
+export type TWorktreeSettings = {
+  readonly repositoryDirectory: string
+  readonly worktreesDirectory: string
+}
+
+export type TOpenPipelineRunOptions = TPipelineRunInput &
+  Pick<TPipelineSettings, 'tasksDirectory'> & {
+    readonly worktreeSettings?: TWorktreeSettings | undefined
+  }
 
 export type TPipelineAgent = Pick<TRunAgentSessionOptions, 'agent' | 'agentPreset'>
 
@@ -130,6 +144,10 @@ export type TAddPipelineRoundOptions = {
 }
 
 export type TPipelineErrorCode =
-  'PIPELINE_AGENT_MISSING' | 'PIPELINE_CYCLE_NOT_STARTED' | 'PIPELINE_DOCUMENT_MISSING'
+  | 'PIPELINE_AGENT_MISSING'
+  | 'PIPELINE_CYCLE_NOT_STARTED'
+  | 'PIPELINE_DOCUMENT_MISSING'
+  | 'PIPELINE_REPOSITORY_MISSING'
+  | 'PIPELINE_WORK_FOLDER_CONFLICT'
 
 export type TPipelineErrorDetails = Readonly<Record<string, string>>

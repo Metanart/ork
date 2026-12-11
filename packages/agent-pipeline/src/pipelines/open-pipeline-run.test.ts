@@ -12,8 +12,8 @@ import {
 } from '@/test-fixtures'
 import { readGitOutput } from '@/worktrees'
 
-import { openTaskRounds } from './open-task-rounds.js'
-import type { TWorktreeSettings } from './round.types.js'
+import { openPipelineRun } from './open-pipeline-run.js'
+import type { TWorktreeSettings } from './pipeline-run.types.js'
 
 const TASK_ID = 'parse-duration'
 const TASK_TEXT = 'Add the function parseDuration to the work folder.'
@@ -56,70 +56,70 @@ function listBranches(repositoryDirectory: string): Promise<string> {
   return readGitOutput(repositoryDirectory, ['branch', '--format=%(refname:short)'])
 }
 
-describe('openTaskRounds', () => {
+describe('openPipelineRun', () => {
   it('names the folder of the task', async () => {
     const tasksDirectory = await createTasksDirectory()
 
-    const taskRounds = await openTaskRounds({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
+    const pipelineRun = await openPipelineRun({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
 
-    expect(taskRounds.taskDirectory).toBe(join(tasksDirectory, TASK_ID))
+    expect(pipelineRun.taskDirectory).toBe(join(tasksDirectory, TASK_ID))
   })
 
   it('writes the task into the folder of the task', async () => {
     const tasksDirectory = await createTasksDirectory()
 
-    await openTaskRounds({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
+    await openPipelineRun({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
 
     expect(await readFile(join(tasksDirectory, TASK_ID, 'task', 'task.md'), 'utf8')).toBe(TASK_TEXT)
   })
 
-  it('starts with no rounds', async () => {
+  it('starts with no cycles', async () => {
     const tasksDirectory = await createTasksDirectory()
 
-    const taskRounds = await openTaskRounds({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
+    const pipelineRun = await openPipelineRun({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
 
-    expect(taskRounds.rounds).toEqual([])
+    expect(pipelineRun.cycles).toEqual([])
   })
 
   it('keeps the task and its work folder', async () => {
     const tasksDirectory = await createTasksDirectory()
     const workDirectory = join(tasksDirectory, '..', 'work')
 
-    const taskRounds = await openTaskRounds({
+    const pipelineRun = await openPipelineRun({
       tasksDirectory,
       taskId: TASK_ID,
       task: TASK_TEXT,
       workDirectory
     })
 
-    expect(taskRounds).toMatchObject({ taskId: TASK_ID, task: TASK_TEXT, workDirectory })
+    expect(pipelineRun).toMatchObject({ taskId: TASK_ID, task: TASK_TEXT, workDirectory })
   })
 
   it('names the work folder of the task when none was given', async () => {
     const tasksDirectory = await createTasksDirectory()
 
-    const taskRounds = await openTaskRounds({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
+    const pipelineRun = await openPipelineRun({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
 
-    expect(taskRounds.workDirectory).toBe(join(tasksDirectory, TASK_ID, 'work'))
+    expect(pipelineRun.workDirectory).toBe(join(tasksDirectory, TASK_ID, 'work'))
   })
 
   it('names no branch for a task without a base ref', async () => {
     const { tasksDirectory, worktreeSettings } = await createRepositoryDirectories()
 
-    const taskRounds = await openTaskRounds({
+    const pipelineRun = await openPipelineRun({
       tasksDirectory,
       worktreeSettings,
       taskId: TASK_ID,
       task: TASK_TEXT
     })
 
-    expect(taskRounds).not.toHaveProperty('branch')
+    expect(pipelineRun).not.toHaveProperty('branch')
   })
 
   it('creates no worktree for a task without a base ref', async () => {
     const { tasksDirectory, worktreeSettings } = await createRepositoryDirectories()
 
-    await openTaskRounds({ tasksDirectory, worktreeSettings, taskId: TASK_ID, task: TASK_TEXT })
+    await openPipelineRun({ tasksDirectory, worktreeSettings, taskId: TASK_ID, task: TASK_TEXT })
 
     expect({
       hasWorktreesDirectory: await isThere(worktreeSettings.worktreesDirectory),
@@ -131,17 +131,17 @@ describe('openTaskRounds', () => {
     const tasksDirectory = await createTasksDirectory()
 
     await expect(
-      openTaskRounds({ tasksDirectory, taskId: 'Not a slug', task: TASK_TEXT })
+      openPipelineRun({ tasksDirectory, taskId: 'Not a slug', task: TASK_TEXT })
     ).rejects.toMatchObject({ code: 'INVALID_TASK_ID' })
   })
 })
 
-describe('openTaskRounds with a base ref', () => {
+describe('openPipelineRun with a base ref', () => {
   it('names the worktree of the task as its work folder and the branch of the task', async () => {
     const { tasksDirectory, worktreeSettings, worktreeDirectory } =
       await createRepositoryDirectories()
 
-    const taskRounds = await openTaskRounds({
+    const pipelineRun = await openPipelineRun({
       tasksDirectory,
       worktreeSettings,
       taskId: TASK_ID,
@@ -149,14 +149,14 @@ describe('openTaskRounds with a base ref', () => {
       baseRef: GIT_REPOSITORY_BRANCH
     })
 
-    expect(taskRounds).toMatchObject({ workDirectory: worktreeDirectory, branch: TASK_BRANCH })
+    expect(pipelineRun).toMatchObject({ workDirectory: worktreeDirectory, branch: TASK_BRANCH })
   })
 
   it('creates the worktree of the task on its branch with the files of the base ref', async () => {
     const { tasksDirectory, worktreeSettings, worktreeDirectory } =
       await createRepositoryDirectories()
 
-    await openTaskRounds({
+    await openPipelineRun({
       tasksDirectory,
       worktreeSettings,
       taskId: TASK_ID,
@@ -178,7 +178,7 @@ describe('openTaskRounds with a base ref', () => {
       GIT_REPOSITORY_BRANCH
     ])
 
-    await openTaskRounds({
+    await openPipelineRun({
       tasksDirectory,
       worktreeSettings,
       taskId: TASK_ID,
@@ -212,11 +212,11 @@ describe('openTaskRounds with a base ref', () => {
       task: TASK_TEXT,
       baseRef: GIT_REPOSITORY_BRANCH
     }
-    await openTaskRounds(task)
+    await openPipelineRun(task)
 
-    const taskRounds = await openTaskRounds(task)
+    const pipelineRun = await openPipelineRun(task)
 
-    expect(taskRounds).toMatchObject({ workDirectory: worktreeDirectory, branch: TASK_BRANCH })
+    expect(pipelineRun).toMatchObject({ workDirectory: worktreeDirectory, branch: TASK_BRANCH })
   })
 
   it('records the worktree opened again as not created and without a base after its base ref moved on', async () => {
@@ -233,10 +233,10 @@ describe('openTaskRounds with a base ref', () => {
       'rev-parse',
       GIT_REPOSITORY_BRANCH
     ])
-    await openTaskRounds(task)
+    await openPipelineRun(task)
     await commitGitFile(worktreeSettings.repositoryDirectory, 'later.txt', 'Add a later file')
 
-    await openTaskRounds(task)
+    await openPipelineRun(task)
 
     const journal = await readTaskJournal(
       await openTaskFolder({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
@@ -257,7 +257,7 @@ describe('openTaskRounds with a base ref', () => {
     const { tasksDirectory, worktreeSettings } = await createRepositoryDirectories()
 
     await expect(
-      openTaskRounds({
+      openPipelineRun({
         tasksDirectory,
         worktreeSettings,
         taskId: TASK_ID,
@@ -270,7 +270,7 @@ describe('openTaskRounds with a base ref', () => {
   it('creates no worktree for a task id that is not a slug', async () => {
     const { tasksDirectory, worktreeSettings } = await createRepositoryDirectories()
 
-    await openTaskRounds({
+    await openPipelineRun({
       tasksDirectory,
       worktreeSettings,
       taskId: 'Not a slug',
@@ -285,12 +285,12 @@ describe('openTaskRounds with a base ref', () => {
   })
 })
 
-describe('openTaskRounds with a base ref that it cannot use', () => {
-  it('fails with ROUND_WORK_FOLDER_CONFLICT for a base ref together with a work folder', async () => {
+describe('openPipelineRun with a base ref that it cannot use', () => {
+  it('fails with PIPELINE_WORK_FOLDER_CONFLICT for a base ref together with a work folder', async () => {
     const { tasksDirectory, worktreeSettings } = await createRepositoryDirectories()
 
     await expect(
-      openTaskRounds({
+      openPipelineRun({
         tasksDirectory,
         worktreeSettings,
         taskId: TASK_ID,
@@ -298,13 +298,13 @@ describe('openTaskRounds with a base ref that it cannot use', () => {
         baseRef: GIT_REPOSITORY_BRANCH,
         workDirectory: join(tasksDirectory, '..', 'work')
       })
-    ).rejects.toMatchObject({ code: 'ROUND_WORK_FOLDER_CONFLICT', details: { taskId: TASK_ID } })
+    ).rejects.toMatchObject({ code: 'PIPELINE_WORK_FOLDER_CONFLICT', details: { taskId: TASK_ID } })
   })
 
   it('opens neither the folder of the task nor a worktree for a base ref together with a work folder', async () => {
     const { tasksDirectory, worktreeSettings } = await createRepositoryDirectories()
 
-    await openTaskRounds({
+    await openPipelineRun({
       tasksDirectory,
       worktreeSettings,
       taskId: TASK_ID,
@@ -319,23 +319,23 @@ describe('openTaskRounds with a base ref that it cannot use', () => {
     }).toEqual({ hasTasksDirectory: false, hasWorktreesDirectory: false })
   })
 
-  it('fails with ROUND_REPOSITORY_MISSING for a base ref when it was given no repository', async () => {
+  it('fails with PIPELINE_REPOSITORY_MISSING for a base ref when it was given no repository', async () => {
     const tasksDirectory = await createTasksDirectory()
 
     await expect(
-      openTaskRounds({
+      openPipelineRun({
         tasksDirectory,
         taskId: TASK_ID,
         task: TASK_TEXT,
         baseRef: GIT_REPOSITORY_BRANCH
       })
-    ).rejects.toMatchObject({ code: 'ROUND_REPOSITORY_MISSING', details: { taskId: TASK_ID } })
+    ).rejects.toMatchObject({ code: 'PIPELINE_REPOSITORY_MISSING', details: { taskId: TASK_ID } })
   })
 
   it('opens no folder of the task for a base ref when it was given no repository', async () => {
     const tasksDirectory = await createTasksDirectory()
 
-    await openTaskRounds({
+    await openPipelineRun({
       tasksDirectory,
       taskId: TASK_ID,
       task: TASK_TEXT,
