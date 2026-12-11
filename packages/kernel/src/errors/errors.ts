@@ -50,7 +50,7 @@ export type TKernelErrorDetails<GCode extends TKernelErrorCode> =
 
 interface IKernelErrorBaseOptions {
   readonly message: string
-  readonly moduleId?: string
+  readonly moduleId?: string | undefined
   readonly cause?: unknown
 }
 
