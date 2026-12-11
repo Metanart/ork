@@ -241,17 +241,13 @@ function readSystemText(scriptedModel: TScriptedModel): string {
 }
 
 async function runGivenDocumentSession(
-  answers: readonly TScriptedAnswer[],
-  hasGivenDocuments = true
+  answers: readonly TScriptedAnswer[]
 ): Promise<{ readonly sessionDirectory: string; readonly scriptedModel: TScriptedModel }> {
   const temporaryDirectory = await createTemporaryDirectory()
   const sessionDirectory = join(temporaryDirectory, 'session')
   const givenReportPath = join(temporaryDirectory, 'report.md')
   await writeFile(givenReportPath, GIVEN_REPORT_TEXT)
-  await openGivenDocuments({
-    sessionDirectory,
-    givenDocumentPaths: hasGivenDocuments ? [givenReportPath] : []
-  })
+  await openGivenDocuments({ sessionDirectory, givenDocumentPaths: [givenReportPath] })
   await openSessionDocuments({
     sessionDirectory,
     writtenDocumentKinds: buildDeveloperPreset().writtenDocumentKinds,
@@ -899,22 +895,5 @@ describe('an agent in a session with given documents', () => {
     expect(
       await readFile(join(resolveGivenDocumentsDirectory(sessionDirectory), 'report.md'), 'utf8')
     ).toBe(GIVEN_REPORT_TEXT)
-  })
-
-  it('is told where the documents given to the session are', async () => {
-    const { scriptedModel } = await runGivenDocumentSession([SAY_DONE])
-
-    expect(readSystemText(scriptedModel)).toContain(
-      JSON.stringify(
-        '\n\nDocuments given to you are files that you can read and cannot change: ' +
-          '/given-documents/report.md.'
-      ).slice(1, -1)
-    )
-  })
-
-  it('is told nothing about given documents in a session that was given none', async () => {
-    const { scriptedModel } = await runGivenDocumentSession([SAY_DONE], false)
-
-    expect(readSystemText(scriptedModel)).not.toContain('given')
   })
 })

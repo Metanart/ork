@@ -16,7 +16,10 @@ export type {
   TOpenSessionDocumentsOptions,
   TReadFinishedDocumentKindsOptions
 } from './documents/session-documents.types.js'
-export type { TOpenGivenDocumentsOptions } from './given-documents/given-documents.types.js'
+export type {
+  TGivenDocument,
+  TOpenGivenDocumentsOptions
+} from './given-documents/given-documents.types.js'
 export { openGivenDocuments } from './given-documents/open-given-documents.js'
 export { AGENT_SESSION_END_REASONS } from './session/agent-session-end-reasons.js'
 export { runAgentSession } from './session/run-agent-session.js'

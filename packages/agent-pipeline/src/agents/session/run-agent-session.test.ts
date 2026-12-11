@@ -22,6 +22,7 @@ import {
 
 import { createAgentFromPreset } from '../create-agent-from-preset.js'
 import { resolveDocumentFilePath } from '../documents/session-document-paths.js'
+import type { TGivenDocument } from '../given-documents/given-documents.types.js'
 
 import { runAgentSession } from './run-agent-session.js'
 import type { TAgentSessionOutcome } from './session.types.js'
@@ -48,6 +49,14 @@ const READ_NOTES: TScriptedAnswer = {
   toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/work/notes.txt' } }]
 }
 const SAY_DONE: TScriptedAnswer = { text: 'The work is done.' }
+const GIVEN_DOCUMENTS_HEADER =
+  'Documents given to you are files that you can read and cannot change:'
+const TASK_DESCRIPTION = 'The task.'
+const REPORT_DESCRIPTION = 'The report that the work step wrote in the previous round.'
+const LIMIT_INSTRUCTIONS = [
+  'The pipeline you work in has a limit on the money it spends.',
+  'The cycle of the pipeline you work in has a limit on its rounds.'
+]
 
 const createTemporaryDirectory = useTemporaryDirectories()
 
@@ -66,7 +75,8 @@ type TPresetOptions = {
 type TRunOptions = TPresetOptions & {
   readonly answers: readonly TScriptedAnswer[]
   readonly hasWorkDirectory?: boolean
-  readonly givenDocumentPaths?: readonly string[]
+  readonly givenDocuments?: readonly TGivenDocument[]
+  readonly limitInstructions?: readonly string[]
   readonly usage?: TScriptedUsage
 }
 
@@ -196,10 +206,24 @@ function readConversationRoles(prompt: readonly unknown[] = []): string[] {
     .filter((role) => role !== 'system')
 }
 
+function readSystemContents(prompt: readonly unknown[] = []): unknown[] {
+  return prompt
+    .filter(hasRole)
+    .filter((message) => message.role === 'system')
+    .map((message) => ('content' in message ? message.content : undefined))
+}
+
+async function writeGivenDocument(fileName: string, description: string): Promise<TGivenDocument> {
+  const path = join(await createTemporaryDirectory(), fileName)
+  await writeFile(path, 'The text of ' + fileName + '.')
+  return { path, description }
+}
+
 async function runDeveloperSession({
   answers,
   hasWorkDirectory = false,
-  givenDocumentPaths,
+  givenDocuments,
+  limitInstructions,
   usage,
   ...presetOptions
 }: TRunOptions): Promise<TRun> {
@@ -222,7 +246,8 @@ async function runDeveloperSession({
     task: TASK,
     sessionDirectory,
     ...(hasWorkDirectory ? { workDirectory } : {}),
-    ...(givenDocumentPaths === undefined ? {} : { givenDocumentPaths })
+    ...(givenDocuments === undefined ? {} : { givenDocuments }),
+    ...(limitInstructions === undefined ? {} : { limitInstructions })
   })
   return { outcome, scriptedModel, sessionDirectory }
 }
@@ -316,7 +341,7 @@ describe('runAgentSession', () => {
         },
         SAY_DONE
       ],
-      givenDocumentPaths: [givenReportPath]
+      givenDocuments: [{ path: givenReportPath, description: REPORT_DESCRIPTION }]
     })
 
     expect(JSON.stringify(scriptedModel.prompts[1])).toContain('The report of another agent.')
@@ -338,7 +363,7 @@ describe('runAgentSession', () => {
       documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
       task: TASK,
       sessionDirectory: join(await createTemporaryDirectory(), 'session'),
-      givenDocumentPaths: [missingPath]
+      givenDocuments: [{ path: missingPath, description: REPORT_DESCRIPTION }]
     })
 
     await expect(session).rejects.toMatchObject({ code: 'GIVEN_DOCUMENT_MISSING' })
@@ -523,6 +548,75 @@ describe('runAgentSession', () => {
       modelCallCount: 9,
       endReason: 'agent-ended'
     })
+  })
+})
+
+describe('runAgentSession with given documents and limit texts', () => {
+  it('lists the given documents with their descriptions after the instructions of the agent', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: [SAY_DONE],
+      givenDocuments: [await writeGivenDocument('report.md', REPORT_DESCRIPTION)]
+    })
+
+    const [agentInstructions, ...laterSystemContents] = readSystemContents(scriptedModel.prompts[0])
+
+    expect({ agentInstructions, laterSystemContents }).toEqual({
+      agentInstructions: expect.not.stringContaining('/given-documents/'),
+      laterSystemContents: expect.arrayContaining([
+        GIVEN_DOCUMENTS_HEADER + '\n- /given-documents/report.md: ' + REPORT_DESCRIPTION
+      ])
+    })
+  })
+
+  it('lists the given documents in the order in which the session got them', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: [SAY_DONE],
+      givenDocuments: [
+        await writeGivenDocument('task.md', TASK_DESCRIPTION),
+        await writeGivenDocument('report.md', REPORT_DESCRIPTION)
+      ]
+    })
+
+    expect(readSystemContents(scriptedModel.prompts[0])).toContainEqual(
+      GIVEN_DOCUMENTS_HEADER +
+        '\n- /given-documents/task.md: ' +
+        TASK_DESCRIPTION +
+        '\n- /given-documents/report.md: ' +
+        REPORT_DESCRIPTION
+    )
+  })
+
+  it('gives the agent the limit texts after its given documents', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: [SAY_DONE],
+      givenDocuments: [await writeGivenDocument('report.md', REPORT_DESCRIPTION)],
+      limitInstructions: LIMIT_INSTRUCTIONS
+    })
+
+    expect(readSystemContents(scriptedModel.prompts[0])).toContainEqual(
+      GIVEN_DOCUMENTS_HEADER +
+        '\n- /given-documents/report.md: ' +
+        REPORT_DESCRIPTION +
+        '\n\n' +
+        LIMIT_INSTRUCTIONS.join('\n\n')
+    )
+  })
+
+  it('gives the agent the limit texts after its instructions in a session without given documents', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: [SAY_DONE],
+      limitInstructions: LIMIT_INSTRUCTIONS
+    })
+
+    expect(readSystemContents(scriptedModel.prompts[0]).slice(1)).toContainEqual(
+      LIMIT_INSTRUCTIONS.join('\n\n')
+    )
+  })
+
+  it('sends no empty instructions in a session without given documents and limit texts', async () => {
+    const { scriptedModel } = await runDeveloperSession({ answers: [SAY_DONE] })
+
+    expect(readSystemContents(scriptedModel.prompts[0])).not.toContainEqual('')
   })
 })
 

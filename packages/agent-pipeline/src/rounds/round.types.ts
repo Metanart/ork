@@ -6,7 +6,7 @@ import type {
   TWrittenDocumentKind
 } from '@metanart/agent-pipeline-builder'
 
-import type { TAgentByName, TRunAgentSessionOptions } from '@/agents'
+import type { TAgentByName, TGivenDocument, TRunAgentSessionOptions } from '@/agents'
 import type { TTaskFolder } from '@/tasks'
 
 import type {
@@ -130,7 +130,7 @@ export type TRunRoundSessionOptions = TRoundRun & {
   readonly roundAgent: TRoundAgent
   readonly documentKindPresetByKind: TDocumentKindPresetByKind
   readonly sessionTask: string
-  readonly givenDocumentPaths: readonly string[]
+  readonly givenDocuments: readonly TGivenDocument[]
 }
 
 export type TDeveloperSessionTaskOptions = {

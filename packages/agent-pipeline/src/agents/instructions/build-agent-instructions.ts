@@ -1,13 +1,12 @@
 import type { TWrittenDocumentKind } from '@metanart/agent-pipeline-builder'
 
 import { formatDocumentMountPath } from '../documents/session-document-paths.js'
-import { formatGivenDocumentMountPath } from '../given-documents/given-document-paths.js'
 import { FINISH_DOCUMENT_TOOL_NAME } from '../tools/agent-tool-names.js'
 import { WORK_MOUNT_PATH } from '../workspace/work-mount-path.js'
 
 import type { TBuildAgentInstructionsOptions } from './agent-instructions.types.js'
+import { joinInstructionParagraphs } from './join-instruction-paragraphs.js'
 
-const PARAGRAPH_SEPARATOR = '\n\n'
 const CMD_SHELL_INSTRUCTIONS = [
   'Commands run in cmd.exe of Windows, not in a Unix shell.',
   'Join commands with "&&", not with ";", and send unwanted output to nul, not to /dev/null.',
@@ -33,14 +32,6 @@ function formatDocumentLocationInstructions(
       FINISH_DOCUMENT_TOOL_NAME +
       '" when it is complete.'
   ].join(' ')
-}
-
-function formatGivenDocumentInstructions(givenDocumentNames: readonly string[]): string {
-  return (
-    'Documents given to you are files that you can read and cannot change: ' +
-    givenDocumentNames.map(formatGivenDocumentMountPath).join(', ') +
-    '.'
-  )
 }
 
 function formatWorkFolderInstructions({
@@ -80,16 +71,13 @@ function formatWorkFolderInstructions({
 }
 
 export function buildAgentInstructions(options: TBuildAgentInstructionsOptions): string {
-  const { agentPreset, hasWorkDirectory, givenDocumentNames } = options
+  const { agentPreset, hasWorkDirectory } = options
   const { instructions, writtenDocumentKinds } = agentPreset
-  return [
+  return joinInstructionParagraphs([
     instructions,
     writtenDocumentKinds.length === 0
       ? ''
       : formatDocumentLocationInstructions(writtenDocumentKinds),
-    givenDocumentNames.length === 0 ? '' : formatGivenDocumentInstructions(givenDocumentNames),
     hasWorkDirectory ? formatWorkFolderInstructions(options) : ''
-  ]
-    .filter((paragraph) => paragraph !== '')
-    .join(PARAGRAPH_SEPARATOR)
+  ])
 }

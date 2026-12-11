@@ -6,6 +6,12 @@ import { openTaskFolder } from '@/tasks'
 import { resolveRoundDocumentPath } from './resolve-round-document-path.js'
 import type { TReviewDeveloperSessionOptions, TRound } from './round.types.js'
 import { FINDINGS_DOCUMENT_KIND, REPORT_DOCUMENT_KIND } from './round-document-kinds.js'
+import {
+  APPROVED_DESIGN_DOCUMENT_DESCRIPTION,
+  CURRENT_REPORT_DOCUMENT_DESCRIPTION,
+  PREVIOUS_FINDINGS_DOCUMENT_DESCRIPTION,
+  TASK_DOCUMENT_DESCRIPTION
+} from './round-given-document-descriptions.js'
 import { NOT_FINISHED_ROUND_OUTCOME } from './round-outcomes.js'
 import {
   formatRepeatedReviewerSessionTask,
@@ -42,7 +48,13 @@ export async function reviewDeveloperSession({
     reportFileName: basename(reportPath),
     designFileName: designPath === undefined ? undefined : basename(designPath)
   }
-  const designPaths = designPath === undefined ? [] : [designPath]
+  const givenDocuments = [
+    { path: taskFile, description: TASK_DOCUMENT_DESCRIPTION },
+    ...(designPath === undefined
+      ? []
+      : [{ path: designPath, description: APPROVED_DESIGN_DOCUMENT_DESCRIPTION }]),
+    { path: reportPath, description: CURRENT_REPORT_DOCUMENT_DESCRIPTION }
+  ]
   const previousFindingsPath =
     previousRound === undefined
       ? undefined
@@ -67,10 +79,13 @@ export async function reviewDeveloperSession({
             ...fileNames,
             findingsFileName: basename(previousFindingsPath)
           }),
-    givenDocumentPaths:
+    givenDocuments:
       previousFindingsPath === undefined
-        ? [taskFile, ...designPaths, reportPath]
-        : [taskFile, ...designPaths, reportPath, previousFindingsPath]
+        ? givenDocuments
+        : [
+            ...givenDocuments,
+            { path: previousFindingsPath, description: PREVIOUS_FINDINGS_DOCUMENT_DESCRIPTION }
+          ]
   })
   return {
     outcome: reviewerSession.verdict ?? NOT_FINISHED_ROUND_OUTCOME,

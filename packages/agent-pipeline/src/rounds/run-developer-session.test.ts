@@ -33,6 +33,8 @@ const CREATED_TEXT = 'Created by the developer.'
 const DESIGN_TEXT = 'The approved design of parseDuration.'
 const RUN_ID = 'run-of-the-test'
 const WORKFLOW_ID = 'workflow-of-the-test'
+const GIVEN_DOCUMENTS_HEADER =
+  'Documents given to you are files that you can read and cannot change:'
 const READ_TASK: TScriptedAnswer = {
   toolCalls: [
     { toolName: 'mastra_workspace_read_file', input: { path: '/given-documents/task.md' } }
@@ -281,6 +283,18 @@ describe('runDeveloperSession with an approved design', () => {
 
     expect(JSON.stringify(scriptedModel.prompts[1])).toContain(TASK_TEXT)
   })
+
+  it('tells the developer what the given task and the given design are', async () => {
+    const { scriptedModel } = await runSession({ answers: [SAY_DONE], hasDesign: true })
+
+    expect(scriptedModel.prompts[0]).toContainEqual({
+      role: 'system',
+      content:
+        GIVEN_DOCUMENTS_HEADER +
+        '\n- /given-documents/task.md: The task.' +
+        '\n- /given-documents/design.md: The design that the work step of the cycle "design" wrote in its last round.'
+    })
+  })
 })
 
 const FIRST_REPORT_TEXT = 'The report of the first round.'
@@ -395,6 +409,21 @@ describe('runDeveloperSession after a round that required changes', () => {
     await runLaterSession()
 
     expect(JSON.stringify(scriptedModel.prompts[1])).toContain(FIRST_FINDINGS_TEXT)
+  })
+
+  it('tells the developer what the given documents of the previous round are', async () => {
+    const { scriptedModel, runLaterSession } = await prepareLaterSession({ answers: [SAY_DONE] })
+
+    await runLaterSession()
+
+    expect(scriptedModel.prompts[0]).toContainEqual({
+      role: 'system',
+      content:
+        GIVEN_DOCUMENTS_HEADER +
+        '\n- /given-documents/task.md: The task.' +
+        '\n- /given-documents/report.md: The report that the work step wrote in the previous round.' +
+        '\n- /given-documents/findings.md: The findings that the review step wrote in the previous round.'
+    })
   })
 
   it('opens the next session of the task for the developer', async () => {

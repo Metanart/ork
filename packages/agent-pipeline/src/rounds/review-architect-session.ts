@@ -10,6 +10,11 @@ import {
 import { resolveRoundDocumentPath } from './resolve-round-document-path.js'
 import type { TReviewArchitectSessionOptions, TRound } from './round.types.js'
 import { DESIGN_DOCUMENT_KIND, FINDINGS_DOCUMENT_KIND } from './round-document-kinds.js'
+import {
+  CURRENT_DESIGN_DOCUMENT_DESCRIPTION,
+  PREVIOUS_FINDINGS_DOCUMENT_DESCRIPTION,
+  TASK_DOCUMENT_DESCRIPTION
+} from './round-given-document-descriptions.js'
 import { NOT_FINISHED_ROUND_OUTCOME } from './round-outcomes.js'
 import { runRoundSession } from './run-round-session.js'
 
@@ -37,6 +42,10 @@ export async function reviewArchitectSession({
   }
   const designPath = join(taskDirectory, design.path)
   const fileNames = { taskFileName: basename(taskFile), designFileName: basename(designPath) }
+  const givenDocuments = [
+    { path: taskFile, description: TASK_DOCUMENT_DESCRIPTION },
+    { path: designPath, description: CURRENT_DESIGN_DOCUMENT_DESCRIPTION }
+  ]
   const previousFindingsPath =
     previousRound === undefined
       ? undefined
@@ -61,10 +70,13 @@ export async function reviewArchitectSession({
             ...fileNames,
             findingsFileName: basename(previousFindingsPath)
           }),
-    givenDocumentPaths:
+    givenDocuments:
       previousFindingsPath === undefined
-        ? [taskFile, designPath]
-        : [taskFile, designPath, previousFindingsPath]
+        ? givenDocuments
+        : [
+            ...givenDocuments,
+            { path: previousFindingsPath, description: PREVIOUS_FINDINGS_DOCUMENT_DESCRIPTION }
+          ]
   })
   return {
     outcome: reviewerSession.verdict ?? NOT_FINISHED_ROUND_OUTCOME,

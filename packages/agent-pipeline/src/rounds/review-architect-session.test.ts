@@ -28,6 +28,8 @@ const TASK_TEXT = 'Add the function parseDuration to the work folder.'
 const NOTES_TEXT = 'The notes of the work folder.'
 const FILLED_SECTION_TEXT = 'The text of this section.'
 const RUN = { runId: 'run-of-the-test', workflowId: 'workflow-of-the-test' }
+const GIVEN_DOCUMENTS_HEADER =
+  'Documents given to you are files that you can read and cannot change:'
 const READ_NOTES: TScriptedAnswer = {
   toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/work/notes.txt' } }]
 }
@@ -278,6 +280,23 @@ describe('reviewArchitectSession after a round that required changes', () => {
     const promptText = JSON.stringify(reviewerModel.prompts[1])
     expect(promptText).toContain(SECOND_DESIGN_TEXT)
     expect(promptText).not.toContain(FIRST_DESIGN_TEXT)
+  })
+
+  it('tells the reviewer what the given design and the given findings of the previous round are', async () => {
+    const { reviewerModel, runLaterReview } = await prepareLaterReview({
+      reviewerAnswers: [SAY_DONE]
+    })
+
+    await runLaterReview()
+
+    expect(reviewerModel.prompts[0]).toContainEqual({
+      role: 'system',
+      content:
+        GIVEN_DOCUMENTS_HEADER +
+        '\n- /given-documents/task.md: The task.' +
+        '\n- /given-documents/design.md: The design that the work step wrote in this round.' +
+        '\n- /given-documents/findings.md: The findings that the review step wrote in the previous round.'
+    })
   })
 
   it('refuses a previous round in which the reviewer finished no findings', async () => {
