@@ -39,7 +39,7 @@ const allowedStatesByAction: Readonly<Record<TKernelAction, readonly TKernelStat
   'contribute-to-extension-point': ['registering'],
   'read-contributions': ['starting', 'running', 'stopping'],
   'subscribe-to-event': ['registering', 'starting'],
-  'publish-event': ['starting', 'running', 'stopping']
+  'publish-event': ['starting', 'running']
 }
 
 export function createKernelStateHolder(): IKernelStateHolder {

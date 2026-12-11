@@ -79,7 +79,7 @@ This is a summary of the rules that the stories below verify. If a story and the
   - nothing can be contributed once the registering state ends, and every read returns an immutable list.
 - **Events:**
   - subscribing — in the registering and starting states;
-  - publishing — from the starting state on.
+  - publishing — in the starting and running states.
 
 ### Order
 
@@ -91,11 +91,12 @@ This is a summary of the rules that the stories below verify. If a story and the
 
 ### Errors and events
 
-- **A `register` or `start` failure of module N** — no further `register` or `start` is called; the kernel moves to "stopping", so the `stop` hooks of the rollback run under the same rules as when the kernel stops; first the subscriptions of every module that was not started, module N included, are removed, then every module whose `register` was called is stopped in reverse order, module N and the modules that were not started included, and the kernel goes to "failed". A started module keeps its subscriptions until its own turn to stop comes.
+- **A `register` or `start` failure of module N** — no further `register` or `start` is called; the kernel moves to "stopping", so the `stop` hooks of the rollback run under the same rules as when the kernel stops; then every module whose `register` was called is stopped in reverse order, module N and the modules that were not started included, and the kernel goes to "failed".
 - **Errors in `stop`** — the remaining modules are still stopped, the errors are collected into one aggregate error.
 - **Publishing an event** completes when all handlers have finished.
 - **An event handler error** goes to the logger and affects neither the publisher nor other subscribers.
-- **When a module stops**, all its subscriptions are removed automatically, and the kernel waits for its handlers that are still running, before it calls its `stop` hook. Reason: a `stop` hook releases what its module holds, so no handler of the module may run while it does or after the kernel has stopped. A module does not receive the events published while its own `stop` hook runs.
+- **When a module stops**, all its subscriptions are removed automatically, and the kernel waits for its handlers that are still running, before it calls its `stop` hook. Reason: a `stop` hook releases what its module holds, so no handler of the module may run while it does or after the kernel has stopped.
+- **No event is published in "stopping"**, by a module or by the host, a `stop` hook included: `INVALID_STATE`. Reason: an event of a module reaches only the module and the modules that depend on it, and they stop before it, so an event published while the kernel stops reaches nobody or only some of them. The host tells the modules that the application is stopping with a kernel event it publishes before `stop` ([0016](../decisions/0016-orkestrator-module-graph-and-task-queue.md)).
 
 ### Error codes
 
@@ -342,7 +343,7 @@ The scoped access of a module takes the acting module as id and `dependsOn`, lik
 - **Rejections:**
   - publishing someone else's event → `KEY_NAMESPACE_MISMATCH`;
   - subscribing without a dependency on the owner → `EVENT_ACCESS_DENIED`.
-- **States:** publishing before the starting state → `INVALID_STATE`.
+- **States:** publishing outside the starting and running states → `INVALID_STATE`.
 - **Unsubscribing:**
   - the unsubscribe function removes the handler;
   - removing all subscriptions of a module at once works;
@@ -380,12 +381,13 @@ The kernel is created from a static list of module definitions; K10 replaces it 
   - asynchronous hooks run strictly one after another.
 - **Stopping:**
   - `stop` is called in reverse order; the state is "stopped";
-  - module subscriptions are removed before its `stop`: an event published while a module is stopping or after it has stopped does not reach its handler;
+  - module subscriptions are removed before its `stop`;
+  - an event published by a `stop` hook, or by the host while the kernel stops → `INVALID_STATE`, also in the rollback of a failed start;
   - the `stop` of a module is called only after its running handlers have finished, also in the rollback of a failed start.
 - **Resolution errors** (K4) during start move the kernel to "failed".
 - **Hook failures:**
   - a `register` failure of module X → no further `register` and no `start` is called, `stop` of X and of every module registered before it is called in reverse order, the state is "failed", `LIFECYCLE_FAILED` with id X and the original cause;
-  - a `start` failure of module N → the subscriptions of module N and of every module that was not started are removed before the first `stop` of the rollback, then every registered module is stopped in reverse order, module N and the modules that were not started included, the state is "failed", `LIFECYCLE_FAILED`;
+  - a `start` failure of module N → every registered module is stopped in reverse order, module N and the modules that were not started included, the state is "failed", `LIFECYCLE_FAILED`;
   - if the rollback also fails, its failures are attached to `LIFECYCLE_FAILED` as typed details: a list of module ids and causes, like the one of `STOP_FAILED`.
 - **Stop errors:** errors in `stop` do not prevent stopping the remaining modules, `STOP_FAILED` with the list of modules is thrown, the state is "stopped".
 - **Invalid state** — `INVALID_STATE`:
@@ -434,7 +436,7 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 - **Getting, reading and publishing.** The host gets services and reads contributions without dependency checks, in the same states as a module (K13):
   - the host gets any service from the registering state on;
   - the host reads the contributions of any extension point from the starting state on;
-  - the host publishes kernel events from the starting state on;
+  - the host publishes kernel events in the starting and running states;
   - all three end with the stopping state.
 - **Kernel state** is readable.
 - **Isolation:** modules have no access to the host API — it is not in the module context.
@@ -489,7 +491,7 @@ The kernel is created from a static list of module definitions; K10 replaces it 
   | contributing to an extension point        | registering                              |
   | reading contributions                     | starting, running, stopping              |
   | subscribing to an event                   | registering, starting                    |
-  | publishing an event                       | starting, running, stopping              |
+  | publishing an event                       | starting, running                        |
 
 - **Type test:** states and actions are closed sets, an unknown state or action does not compile.
 

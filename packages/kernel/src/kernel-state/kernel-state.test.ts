@@ -67,7 +67,7 @@ const actionStates: readonly IActionStates[] = [
   { action: 'contribute-to-extension-point', allowedIn: ['registering'] },
   { action: 'read-contributions', allowedIn: ['starting', 'running', 'stopping'] },
   { action: 'subscribe-to-event', allowedIn: ['registering', 'starting'] },
-  { action: 'publish-event', allowedIn: ['starting', 'running', 'stopping'] }
+  { action: 'publish-event', allowedIn: ['starting', 'running'] }
 ]
 
 interface IActionInState {

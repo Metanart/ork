@@ -153,22 +153,10 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
     return failures
   }
 
-  function unsubscribeUnstartedModuleHandlers(
-    startedContextsByDefinition: TContextsByDefinition
-  ): void {
-    for (const definition of contextsByDefinition.keys()) {
-      if (!startedContextsByDefinition.has(definition)) {
-        eventBus.unsubscribeModuleHandlers(definition.id)
-      }
-    }
-  }
-
   async function rollBackModules(
-    registeredContextsByDefinition: TContextsByDefinition,
-    startedContextsByDefinition: TContextsByDefinition
+    registeredContextsByDefinition: TContextsByDefinition
   ): Promise<IStopFailure[]> {
     stateHolder.transitionTo('stopping')
-    unsubscribeUnstartedModuleHandlers(startedContextsByDefinition)
     return stopModules(registeredContextsByDefinition)
   }
 
@@ -177,31 +165,25 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
       IModuleDefinition<IModuleContext>,
       IModuleContext
     >()
-    const noStartedContextsByDefinition: TContextsByDefinition = new Map()
     for (const [definition, context] of contextsByDefinition) {
       registeredContextsByDefinition.set(definition, context)
       try {
         await definition.register(context)
       } catch (cause) {
-        const failures = await rollBackModules(
-          registeredContextsByDefinition,
-          noStartedContextsByDefinition
-        )
+        const failures = await rollBackModules(registeredContextsByDefinition)
         throw createHookError('register', definition, cause, failures)
       }
     }
   }
 
   async function startModules(): Promise<void> {
-    const startedContextsByDefinition = new Map<IModuleDefinition<IModuleContext>, IModuleContext>()
     for (const [definition, context] of contextsByDefinition) {
       try {
         await definition.start?.(context)
       } catch (cause) {
-        const failures = await rollBackModules(contextsByDefinition, startedContextsByDefinition)
+        const failures = await rollBackModules(contextsByDefinition)
         throw createHookError('start', definition, cause, failures)
       }
-      startedContextsByDefinition.set(definition, context)
     }
   }
 

@@ -151,21 +151,18 @@ describe('createEventBus', () => {
       expect(payloads).toEqual([{ invoiceId: 'inv-1' }])
     })
 
-    it.each(['starting', 'running', 'stopping'] as const)(
-      'publishes in the %s state',
-      async (state) => {
-        const { eventBus, stateHolder } = createTestEventBus()
-        const payloads: IInvoicePaid[] = []
-        eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, (payload) => {
-          payloads.push(payload)
-        })
-        moveStateHolderFromRegisteringTo(stateHolder, state)
+    it.each(['starting', 'running'] as const)('publishes in the %s state', async (state) => {
+      const { eventBus, stateHolder } = createTestEventBus()
+      const payloads: IInvoicePaid[] = []
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, (payload) => {
+        payloads.push(payload)
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, state)
 
-        await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: 'inv-1' })
+      await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: 'inv-1' })
 
-        expect(payloads).toEqual([{ invoiceId: 'inv-1' }])
-      }
-    )
+      expect(payloads).toEqual([{ invoiceId: 'inv-1' }])
+    })
 
     it('completes publishing only after an asynchronous handler has finished', async () => {
       const { eventBus, stateHolder } = createTestEventBus()
@@ -500,7 +497,7 @@ describe('createEventBus', () => {
   })
 
   describe('states', () => {
-    it.each(['created', 'registering'] as const)(
+    it.each(['created', 'registering', 'stopping'] as const)(
       'rejects publishing in the %s state with INVALID_STATE',
       async (state) => {
         const { eventBus } = createTestEventBus(state)
@@ -828,7 +825,7 @@ describe('createEventBus', () => {
       await expect(publishing).rejects.toHaveProperty('moduleId', 'users')
     })
 
-    it.each(['created', 'registering'] as const)(
+    it.each(['created', 'registering', 'stopping'] as const)(
       'rejects publishing a kernel event in the %s state with INVALID_STATE',
       async (state) => {
         const { eventBus } = createTestEventBus(state)
