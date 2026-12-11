@@ -1,36 +1,48 @@
-import type { TAgentStepNotice, TAgentStepPlan, TSessionPreset } from './session.types.js'
+import type {
+  TAgentSessionLimit,
+  TAgentSessionLimitWarning,
+  TAgentSessionStopNotice,
+  TAgentStepPlan,
+  TSessionPreset
+} from './session.types.js'
 
-const NO_AGENT_STEP_LIMIT = Number.MAX_SAFE_INTEGER
+const NO_LIMIT = Number.MAX_SAFE_INTEGER
 
-function findWarningNotices({ notices }: TSessionPreset): readonly TAgentStepNotice[] {
+function findLimitWarning(
+  { notices }: TSessionPreset,
+  limit: TAgentSessionLimit
+): TAgentSessionLimitWarning | undefined {
   const warning = notices['warn-before-stop']
-  const agentStepCount = warning?.thresholdBySessionLimit['agent-step-count']
-  const instructions = warning?.instructionsBySessionLimit['agent-step-count']
-  return typeof agentStepCount === 'number' && typeof instructions === 'string'
-    ? [{ agentStepCount, instructions }]
-    : []
+  const threshold = warning?.thresholdBySessionLimit[limit]
+  const instructions = warning?.instructionsBySessionLimit[limit]
+  return typeof threshold === 'number' && typeof instructions === 'string'
+    ? { threshold, instructions }
+    : undefined
+}
+
+function findStopNotice({ notices }: TSessionPreset): TAgentSessionStopNotice | undefined {
+  const stopNotice = notices['write-handover']
+  if (stopNotice === null || stopNotice.instructions === null) {
+    return undefined
+  }
+  return {
+    instructions: stopNotice.instructions,
+    reservedAgentStepCount: stopNotice.reservedAgentStepCount
+  }
 }
 
 export function planAgentSteps(session: TSessionPreset): TAgentStepPlan {
-  const agentStepLimit = session.limits['agent-step-count']?.maximum
-  if (agentStepLimit === undefined) {
-    return {
-      agentStepLimit: NO_AGENT_STEP_LIMIT,
-      agentStepAllowance: NO_AGENT_STEP_LIMIT,
-      notices: []
-    }
-  }
-  const warningNotices = findWarningNotices(session)
-  const stopNotice = session.notices['write-handover']
-  if (stopNotice === null || stopNotice.instructions === null) {
-    return { agentStepLimit, agentStepAllowance: agentStepLimit, notices: warningNotices }
-  }
+  const agentStepLimit = session.limits['agent-step-count']?.maximum ?? NO_LIMIT
+  const stopNotice = findStopNotice(session)
   return {
     agentStepLimit,
-    agentStepAllowance: agentStepLimit + stopNotice.reservedAgentStepCount,
-    notices: [
-      ...warningNotices,
-      { agentStepCount: agentStepLimit, instructions: stopNotice.instructions }
-    ]
+    agentStepAllowance:
+      agentStepLimit === NO_LIMIT
+        ? NO_LIMIT
+        : agentStepLimit + (stopNotice?.reservedAgentStepCount ?? 0),
+    repeatedAgentStepLimit: session.limits['repeated-agent-step-count']?.maximum ?? NO_LIMIT,
+    agentStepWarning: findLimitWarning(session, 'agent-step-count'),
+    repeatedAgentStepWarning: findLimitWarning(session, 'repeated-agent-step-count'),
+    stopNotice
   }
 }
