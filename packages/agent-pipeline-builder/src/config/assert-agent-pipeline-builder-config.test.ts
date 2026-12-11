@@ -36,6 +36,44 @@ function buildConfigOfAgentPreset(agentPresetDefinition: Record<string, unknown>
   return { agentPresets: { developer: { role: 'developer', ...agentPresetDefinition } } }
 }
 
+const PIPELINE_PRESET_PATH = ['pipelinePresets', 'develop-and-review'] as const
+
+const DEVELOP_WORK_STEP_DEFINITION = { agentPresetName: 'developer', resultDocumentKind: 'report' }
+
+const DEVELOP_REVIEW_STEP_DEFINITION = { agentPresetName: 'reviewer' }
+
+const DEVELOP_ROUND_DEFINITION = {
+  steps: { work: DEVELOP_WORK_STEP_DEFINITION, review: DEVELOP_REVIEW_STEP_DEFINITION }
+}
+
+const DEVELOP_CYCLE_DEFINITION = { name: 'develop', round: DEVELOP_ROUND_DEFINITION }
+
+const DEVELOP_PIPELINE_PRESET_DEFINITION = { cycles: [DEVELOP_CYCLE_DEFINITION] }
+
+function buildConfigOfPipelinePreset(pipelinePresetDefinition: Record<string, unknown>): unknown {
+  return {
+    pipelinePresets: {
+      'develop-and-review': { ...DEVELOP_PIPELINE_PRESET_DEFINITION, ...pipelinePresetDefinition }
+    }
+  }
+}
+
+function buildConfigOfPipelineCycle(cycleDefinition: Record<string, unknown>): unknown {
+  return buildConfigOfPipelinePreset({
+    cycles: [{ ...DEVELOP_CYCLE_DEFINITION, ...cycleDefinition }]
+  })
+}
+
+function buildConfigOfPipelineRound(roundDefinition: Record<string, unknown>): unknown {
+  return buildConfigOfPipelineCycle({ round: { ...DEVELOP_ROUND_DEFINITION, ...roundDefinition } })
+}
+
+function buildConfigOfPipelineSteps(stepDefinitions: Record<string, unknown>): unknown {
+  return buildConfigOfPipelineRound({
+    steps: { ...DEVELOP_ROUND_DEFINITION.steps, ...stepDefinitions }
+  })
+}
+
 describe('assertAgentPipelineBuilderConfig', () => {
   it('accepts an empty config', () => {
     expect(catchConfigError({})).toBeNull()
@@ -99,6 +137,46 @@ describe('assertAgentPipelineBuilderConfig', () => {
         report: {
           purpose: 'A custom purpose.',
           sections: [{ heading: 'Summary', isRequired: true, instructions: 'Sum the work up.' }]
+        }
+      },
+      pipelinePresets: {
+        'design-then-develop': {
+          limits: { duration: 7_200_000, 'pipeline-step-count': 12, 'agent-session-count': null },
+          limitStopEffects: { cost: 'end-after-cycle' },
+          cycles: [
+            {
+              name: 'design',
+              round: {
+                steps: {
+                  work: { agentPresetName: 'architect', resultDocumentKind: 'design' },
+                  review: { agentPresetName: 'reviewer' }
+                }
+              }
+            },
+            {
+              name: 'develop',
+              givenDocuments: [{ cycleName: 'design', stepKind: 'work' }],
+              limits: { 'round-count': 2, cost: 10_000_000 },
+              limitStopEffects: { 'round-count': 'end-after-round' },
+              round: {
+                limits: { 'token-count': 1_000_000 },
+                limitStopEffects: { 'token-count': 'end-after-pipeline-step' },
+                steps: {
+                  work: {
+                    agentPresetName: 'frontend-developer',
+                    resultDocumentKind: 'report',
+                    limits: { 'agent-session-count': 2 },
+                    limitStopEffects: { 'agent-session-count': 'end-after-agent-session' }
+                  },
+                  review: {
+                    agentPresetName: 'reviewer',
+                    limits: { cost: 2_000_000 },
+                    limitStopEffects: { cost: 'interrupt' }
+                  }
+                }
+              }
+            }
+          ]
         }
       }
     }
@@ -563,6 +641,215 @@ describe('assertAgentPipelineBuilderConfig', () => {
     expect(findConfigProblems(config)).toStrictEqual([
       { path: ['documentKindForms', 'report', 'sections', wrongSectionIndex, 'heading'], code }
     ])
+  })
+
+  it.each([
+    {
+      title: 'a limit of a cycle that is switched off',
+      config: buildConfigOfPipelineCycle({ limits: { 'round-count': null } })
+    },
+    {
+      title: 'one round as the maximum of a cycle',
+      config: buildConfigOfPipelineCycle({ limits: { 'round-count': 1 } })
+    }
+  ])('accepts $title', ({ config }) => {
+    expect(catchConfigError(config)).toBeNull()
+  })
+
+  it.each([
+    {
+      title: 'a pipeline without cycles',
+      config: buildConfigOfPipelinePreset({ cycles: [] }),
+      path: ['cycles'],
+      code: 'too_small'
+    },
+    {
+      title: 'a limit of the pipeline of 0',
+      config: buildConfigOfPipelinePreset({ limits: { cost: 0 } }),
+      path: ['limits', 'cost'],
+      code: 'too_small'
+    },
+    {
+      title: 'the round count among the limits of the pipeline',
+      config: buildConfigOfPipelinePreset({ limits: { 'round-count': 3 } }),
+      path: ['limits', 'round-count'],
+      code: 'unrecognized_keys'
+    },
+    {
+      title: 'an unknown stop effect of a limit of the pipeline',
+      config: buildConfigOfPipelinePreset({ limitStopEffects: { duration: 'end-after-task' } }),
+      path: ['limitStopEffects', 'duration'],
+      code: 'invalid_value'
+    },
+    {
+      title: 'a misspelled key of the pipeline',
+      config: buildConfigOfPipelinePreset({ limts: { cost: 1 } }),
+      path: ['limts'],
+      code: 'unrecognized_keys'
+    },
+    {
+      title: 'a cycle without a name',
+      config: buildConfigOfPipelinePreset({ cycles: [{ round: DEVELOP_ROUND_DEFINITION }] }),
+      path: ['cycles', 0, 'name'],
+      code: 'invalid_type'
+    },
+    {
+      title: 'a limit of a cycle of 0',
+      config: buildConfigOfPipelineCycle({ limits: { 'round-count': 0 } }),
+      path: ['cycles', 0, 'limits', 'round-count'],
+      code: 'too_small'
+    },
+    {
+      title: 'the agent session count among the limits of a cycle',
+      config: buildConfigOfPipelineCycle({ limits: { 'agent-session-count': 4 } }),
+      path: ['cycles', 0, 'limits', 'agent-session-count'],
+      code: 'unrecognized_keys'
+    },
+    {
+      title: 'a stop effect of the pipeline for a limit of a cycle',
+      config: buildConfigOfPipelineCycle({
+        limitStopEffects: { 'round-count': 'end-after-cycle' }
+      }),
+      path: ['cycles', 0, 'limitStopEffects', 'round-count'],
+      code: 'invalid_value'
+    },
+    {
+      title: 'a given document of an unknown step kind',
+      config: buildConfigOfPipelineCycle({
+        givenDocuments: [{ cycleName: 'design', stepKind: 'test' }]
+      }),
+      path: ['cycles', 0, 'givenDocuments', 0, 'stepKind'],
+      code: 'invalid_value'
+    },
+    {
+      title: 'a given document without the name of its cycle',
+      config: buildConfigOfPipelineCycle({ givenDocuments: [{ stepKind: 'work' }] }),
+      path: ['cycles', 0, 'givenDocuments', 0, 'cycleName'],
+      code: 'invalid_type'
+    },
+    {
+      title: 'a limit of a round of 0',
+      config: buildConfigOfPipelineRound({ limits: { duration: 0 } }),
+      path: ['cycles', 0, 'round', 'limits', 'duration'],
+      code: 'too_small'
+    },
+    {
+      title: 'the round count among the limits of a round',
+      config: buildConfigOfPipelineRound({ limits: { 'round-count': 1 } }),
+      path: ['cycles', 0, 'round', 'limits', 'round-count'],
+      code: 'unrecognized_keys'
+    },
+    {
+      title: 'a stop effect of a cycle for a limit of a round',
+      config: buildConfigOfPipelineRound({ limitStopEffects: { cost: 'end-after-round' } }),
+      path: ['cycles', 0, 'round', 'limitStopEffects', 'cost'],
+      code: 'invalid_value'
+    },
+    {
+      title: 'a round without the review step',
+      config: buildConfigOfPipelineRound({ steps: { work: DEVELOP_WORK_STEP_DEFINITION } }),
+      path: ['cycles', 0, 'round', 'steps', 'review'],
+      code: 'invalid_type'
+    },
+    {
+      title: 'a step of an unknown kind',
+      config: buildConfigOfPipelineSteps({ test: DEVELOP_REVIEW_STEP_DEFINITION }),
+      path: ['cycles', 0, 'round', 'steps', 'test'],
+      code: 'unrecognized_keys'
+    },
+    {
+      title: 'a limit of a step of 0',
+      config: buildConfigOfPipelineSteps({
+        work: { ...DEVELOP_WORK_STEP_DEFINITION, limits: { 'agent-session-count': 0 } }
+      }),
+      path: ['cycles', 0, 'round', 'steps', 'work', 'limits', 'agent-session-count'],
+      code: 'too_small'
+    },
+    {
+      title: 'the round count among the limits of a step',
+      config: buildConfigOfPipelineSteps({
+        review: { ...DEVELOP_REVIEW_STEP_DEFINITION, limits: { 'round-count': 1 } }
+      }),
+      path: ['cycles', 0, 'round', 'steps', 'review', 'limits', 'round-count'],
+      code: 'unrecognized_keys'
+    },
+    {
+      title: 'a stop effect of a round for a limit of a step',
+      config: buildConfigOfPipelineSteps({
+        review: {
+          ...DEVELOP_REVIEW_STEP_DEFINITION,
+          limitStopEffects: { cost: 'end-after-pipeline-step' }
+        }
+      }),
+      path: ['cycles', 0, 'round', 'steps', 'review', 'limitStopEffects', 'cost'],
+      code: 'invalid_value'
+    },
+    {
+      title: 'a step without an agent preset',
+      config: buildConfigOfPipelineSteps({ review: {} }),
+      path: ['cycles', 0, 'round', 'steps', 'review', 'agentPresetName'],
+      code: 'invalid_type'
+    },
+    {
+      title: 'a work step without the kind of its result',
+      config: buildConfigOfPipelineSteps({ work: { agentPresetName: 'developer' } }),
+      path: ['cycles', 0, 'round', 'steps', 'work', 'resultDocumentKind'],
+      code: 'invalid_value'
+    },
+    {
+      title: 'the reference as the result of the work step',
+      config: buildConfigOfPipelineSteps({
+        work: { ...DEVELOP_WORK_STEP_DEFINITION, resultDocumentKind: 'reference' }
+      }),
+      path: ['cycles', 0, 'round', 'steps', 'work', 'resultDocumentKind'],
+      code: 'invalid_value'
+    },
+    {
+      title: 'a kind of the result of the review step',
+      config: buildConfigOfPipelineSteps({
+        review: { ...DEVELOP_REVIEW_STEP_DEFINITION, resultDocumentKind: 'findings' }
+      }),
+      path: ['cycles', 0, 'round', 'steps', 'review', 'resultDocumentKind'],
+      code: 'unrecognized_keys'
+    },
+    {
+      title: 'a misspelled key of the work step',
+      config: buildConfigOfPipelineSteps({
+        work: { ...DEVELOP_WORK_STEP_DEFINITION, limts: { cost: 1 } }
+      }),
+      path: ['cycles', 0, 'round', 'steps', 'work', 'limts'],
+      code: 'unrecognized_keys'
+    }
+  ])('rejects $title in a pipeline preset', ({ config, path, code }) => {
+    expect(findConfigProblems(config)).toStrictEqual([
+      { path: [...PIPELINE_PRESET_PATH, ...path], code }
+    ])
+  })
+
+  it.each([
+    { pipelinePresetName: '../develop' },
+    { pipelinePresetName: 'Develop-and-review' },
+    { pipelinePresetName: 'develop and review' },
+    { pipelinePresetName: '' }
+  ])(
+    'rejects the name "$pipelinePresetName" of a pipeline preset that is not in kebab case',
+    ({ pipelinePresetName }) => {
+      const config = {
+        pipelinePresets: { [pipelinePresetName]: DEVELOP_PIPELINE_PRESET_DEFINITION }
+      }
+
+      expect(findConfigProblems(config)).toStrictEqual([
+        { path: ['pipelinePresets', pipelinePresetName], code: 'invalid_key' }
+      ])
+    }
+  )
+
+  it('accepts a name of a pipeline preset in kebab case with digits', () => {
+    const config = {
+      pipelinePresets: { 'develop-and-review-2': DEVELOP_PIPELINE_PRESET_DEFINITION }
+    }
+
+    expect(catchConfigError(config)).toBeNull()
   })
 
   it('reports every unknown key as a problem of its own', () => {

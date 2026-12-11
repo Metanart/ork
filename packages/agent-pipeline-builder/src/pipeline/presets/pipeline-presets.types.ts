@@ -97,6 +97,8 @@ export type TPipelinePreset = {
   cycles: readonly TPipelineCyclePreset[]
 }
 
+export type TPipelinePresetByName = Readonly<Record<string, TPipelinePreset>>
+
 export type TPipelineCyclePresetBuildParameters = {
   cycleDefinition: TPipelineCyclePresetDefinition
   earlierCycleDefinitions: readonly TPipelineCyclePresetDefinition[]

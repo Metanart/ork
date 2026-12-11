@@ -29,7 +29,7 @@ export type TAgentPipelineBuilderErrorCode =
   | 'config-file-not-loaded'
   /** The config file has no default export, or its default export is not an object. */
   | 'config-file-without-config'
-  /** The config has a value of a wrong kind, a number outside its range, an unknown key, a wrong heading of a section or a name of an agent preset that cannot be the name of its file. */
+  /** The config has a value of a wrong kind, a number outside its range, an unknown key, a wrong heading of a section, a pipeline without cycles or a name of a preset that is not in kebab case. */
   | 'invalid-config'
   /** The arguments of the command name no command, an unknown command or an unknown option. */
   | 'invalid-command-arguments'
