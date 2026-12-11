@@ -75,6 +75,7 @@ export type {
   TPipelineRoundPresetDefinition,
   TPipelineStepPreset,
   TPipelineStepPresetDefinition,
+  TPipelineStepSessionTask,
   TPipelineWorkStepPresetDefinition
 } from './pipeline/presets/pipeline-presets.types.js'
 export type {

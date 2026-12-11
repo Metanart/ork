@@ -2,6 +2,10 @@ import type { TAgentPreset } from '../../agent/presets/agent-presets.types.js'
 import type { TAgentTool } from '../../agent/tools/agent-tools.types.js'
 import { AgentPipelineBuilderError } from '../../errors/agent-pipeline-builder-error.js'
 import { buildLimitSettings } from '../../shared/limits/build-limit-settings.js'
+import {
+  buildPipelineRoundGivenDocumentDescription,
+  PIPELINE_TASK_GIVEN_DOCUMENT_DESCRIPTION
+} from '../scopes/step/documents/pipeline-given-document-descriptions.js'
 import type {
   TPipelineRoundGivenDocument,
   TPipelineRoundGivenDocumentDefinition
@@ -15,6 +19,7 @@ import { PIPELINE_STEP_LIMITS } from '../scopes/step/limits/pipeline-step-limits
 import type { TPipelineStepLimit } from '../scopes/step/limits/pipeline-step-limits.types.js'
 import type { TPipelineStepStopEffect } from '../scopes/step/stops/pipeline-step-stop-effects.types.js'
 
+import { buildPipelineStepSessionTask } from './build-pipeline-step-session-task.js'
 import type {
   TPipelineStepPreset,
   TPipelineStepPresetBuildParameters
@@ -83,14 +88,17 @@ function buildRoundGivenDocuments(
   const roundGivenDocumentDefinitions: readonly TPipelineRoundGivenDocumentDefinition[] =
     ROUND_GIVEN_DOCUMENTS_BY_PIPELINE_STEP_KIND[parameters.stepKind]
 
-  return roundGivenDocumentDefinitions.map(
-    (roundGivenDocumentDefinition): TPipelineRoundGivenDocument => ({
+  return roundGivenDocumentDefinitions.map(({ round, stepKind }): TPipelineRoundGivenDocument => {
+    const documentKind = parameters.resultDocumentKindByStepKind[stepKind]
+
+    return {
       source: 'round',
-      round: roundGivenDocumentDefinition.round,
-      stepKind: roundGivenDocumentDefinition.stepKind,
-      documentKind: parameters.resultDocumentKindByStepKind[roundGivenDocumentDefinition.stepKind]
-    })
-  )
+      round,
+      stepKind,
+      documentKind,
+      description: buildPipelineRoundGivenDocumentDescription({ round, stepKind, documentKind })
+    }
+  })
 }
 
 export function buildPipelineStepPreset(
@@ -104,8 +112,9 @@ export function buildPipelineStepPreset(
   return {
     agentPresetName: parameters.stepDefinition.agentPresetName,
     resultDocumentKind: parameters.resultDocumentKindByStepKind[parameters.stepKind],
+    sessionTask: buildPipelineStepSessionTask(parameters),
     givenDocuments: [
-      { source: 'task' },
+      { source: 'task', description: PIPELINE_TASK_GIVEN_DOCUMENT_DESCRIPTION },
       ...parameters.cycleGivenDocuments,
       ...buildRoundGivenDocuments(parameters)
     ],
