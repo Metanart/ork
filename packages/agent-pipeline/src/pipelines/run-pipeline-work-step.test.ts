@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -10,18 +11,24 @@ import {
   createScriptedPipelineAgents,
   createScriptedRoundAgent,
   createWriteDocumentAnswer,
+  DOCUMENT_KIND_PRESET_BY_KIND,
   FINISH_DESIGN,
+  FINISH_HANDOVER,
   openScriptedPipelineRun,
   readSystemMessageContents,
   REVIEWER_ANSWERS_WITH_APPROVAL,
   REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
   SAY_DONE,
+  SCRIPTED_PIPELINE_TASK_TEXT,
   SUBMIT_CHANGES_REQUIRED,
   type TScriptedAnswer,
   type TScriptedAnswersByAgentPresetName,
   type TScriptedPipelineAgents,
   type TScriptedPipelineRun,
-  useTemporaryDirectories
+  type TScriptedRoundAgentOptions,
+  useTemporaryDirectories,
+  WRITE_HANDOVER,
+  writeFilledDocumentText
 } from '@/test-fixtures'
 
 import type { TPipelineRun } from './pipeline-run.types.js'
@@ -35,6 +42,8 @@ const ROUND_COUNT_LIMIT_TEXT =
   'The cycle of the pipeline you work in has a limit on its rounds, and the first round counts too. Leave nothing for a later round that you can finish in this one.'
 const FIRST_DESIGN_TEXT = 'The design of the first round.'
 const SECOND_DESIGN_TEXT = 'The design of the second round.'
+const FILLED_DESIGN_TEXT = writeFilledDocumentText(DOCUMENT_KIND_PRESET_BY_KIND.design)
+const READ_TASK = createReadGivenDocumentAnswer('task.md')
 
 const createTemporaryDirectory = useTemporaryDirectories()
 
@@ -45,6 +54,23 @@ async function openRun(
     tasksDirectory: join(await createTemporaryDirectory(), 'tasks'),
     answersByAgentPresetName
   })
+}
+
+async function runArchitectWorkStep(
+  answers: readonly TScriptedAnswer[],
+  agentOptions: TScriptedRoundAgentOptions
+): Promise<TScriptedPipelineRun> {
+  const scriptedPipelineRun = await openRun({})
+  const { pipelineRun, designCyclePreset, stepOptions } = scriptedPipelineRun
+  const { roundAgent } = createScriptedRoundAgent('architect', answers, agentOptions)
+  await runPipelineWorkStep({
+    ...stepOptions,
+    agentByName: { ...stepOptions.agentByName, architect: roundAgent.agent },
+    agentPresetByName: { ...stepOptions.agentPresetByName, architect: roundAgent.agentPreset },
+    pipelineRun,
+    cyclePreset: designCyclePreset
+  })
+  return scriptedPipelineRun
 }
 
 type TLaterStep = {
@@ -142,6 +168,18 @@ describe('runPipelineWorkStep', () => {
     )
   })
 
+  it('gives the session the task of the run as a given document', async () => {
+    const { pipelineRun, designCyclePreset, scriptedAgents, stepOptions } = await openRun({
+      architect: [READ_TASK, SAY_DONE]
+    })
+
+    await runPipelineWorkStep({ ...stepOptions, pipelineRun, cyclePreset: designCyclePreset })
+
+    expect(JSON.stringify(scriptedAgents.scriptedModelByName.architect.prompts[1])).toContain(
+      SCRIPTED_PIPELINE_TASK_TEXT
+    )
+  })
+
   it('tells the session its given documents and the limit texts of its step', async () => {
     const { pipelineRun, designCyclePreset, scriptedAgents, stepOptions } = await openRun({
       architect: [SAY_DONE]
@@ -176,6 +214,58 @@ describe('runPipelineWorkStep', () => {
       sessionPath: 'sessions/001-architect',
       endReason: 'agent-ended',
       finishedDocuments: [expect.objectContaining({ kind: 'design' })]
+    })
+  })
+
+  it('names the finished documents of the session with their paths in the folder of the task', async () => {
+    const { pipelineRun, designCyclePreset, stepOptions } = await openRun({
+      architect: ARCHITECT_ANSWERS_WITH_DESIGN
+    })
+
+    const workSession = await runPipelineWorkStep({
+      ...stepOptions,
+      pipelineRun,
+      cyclePreset: designCyclePreset
+    })
+
+    expect(workSession.finishedDocuments).toEqual([
+      { kind: 'design', path: 'sessions/001-architect/documents/design.md' }
+    ])
+  })
+
+  it('keeps the finished documents of the session in the folder of the task', async () => {
+    const { taskFolder, pipelineRun, designCyclePreset, stepOptions } = await openRun({
+      architect: ARCHITECT_ANSWERS_WITH_DESIGN
+    })
+
+    await runPipelineWorkStep({ ...stepOptions, pipelineRun, cyclePreset: designCyclePreset })
+
+    expect(
+      await readFile(
+        join(taskFolder.taskDirectory, 'sessions', '001-architect', 'documents', 'design.md'),
+        'utf8'
+      )
+    ).toBe(FILLED_DESIGN_TEXT)
+  })
+
+  it('returns the session with the count of its steps and its tokens and without a verdict', async () => {
+    const { pipelineRun, designCyclePreset, stepOptions } = await openRun({
+      architect: ARCHITECT_ANSWERS_WITH_DESIGN
+    })
+
+    const workSession = await runPipelineWorkStep({
+      ...stepOptions,
+      pipelineRun,
+      cyclePreset: designCyclePreset
+    })
+
+    expect(workSession).toMatchObject({
+      verdict: null,
+      agentStepCount: 3,
+      inputTokenCount: 36,
+      outputTokenCount: 15,
+      cachedInputTokenCount: 0,
+      totalTokenCount: 51
     })
   })
 
@@ -228,6 +318,59 @@ describe('runPipelineWorkStep', () => {
     )
   })
 
+  it('records the end of the session in the journal of the task', async () => {
+    const { taskFolder, pipelineRun, designCyclePreset, stepOptions } = await openRun({
+      architect: ARCHITECT_ANSWERS_WITH_DESIGN
+    })
+
+    await runPipelineWorkStep({ ...stepOptions, pipelineRun, cyclePreset: designCyclePreset })
+
+    expect(await readTaskJournal(taskFolder)).toMatchObject([
+      { type: 'session-started' },
+      {
+        type: 'session-finished',
+        number: 1,
+        status: 'agent-ended',
+        contractFiles: [{ kind: 'design', path: 'sessions/001-architect/documents/design.md' }],
+        usage: { inputTokens: 36, outputTokens: 15, cachedInputTokens: 0, totalTokens: 51 }
+      }
+    ])
+  })
+
+  it('records in the journal of the task that the step limit ended the session', async () => {
+    const { taskFolder } = await runArchitectWorkStep([READ_TASK, READ_TASK, READ_TASK], {
+      agentStepLimit: 2
+    })
+
+    expect(await readTaskJournal(taskFolder)).toMatchObject([
+      { type: 'session-started' },
+      { type: 'session-finished', status: 'agent-step-limit' }
+    ])
+  })
+
+  it('records in the journal of the task that the same steps in a row ended the session', async () => {
+    const { taskFolder } = await runArchitectWorkStep([READ_TASK, READ_TASK, READ_TASK], {})
+
+    expect(await readTaskJournal(taskFolder)).toMatchObject([
+      { type: 'session-started' },
+      { type: 'session-finished', status: 'repeated-agent-step-limit' }
+    ])
+  })
+
+  it('records the tokens that the model reports in the journal of the task', async () => {
+    const { taskFolder } = await runArchitectWorkStep([SAY_DONE], {
+      usage: { inputTokens: 12, outputTokens: 5, totalTokens: 20, cachedInputTokens: 8 }
+    })
+
+    expect(await readTaskJournal(taskFolder)).toMatchObject([
+      { type: 'session-started' },
+      {
+        type: 'session-finished',
+        usage: { inputTokens: 12, outputTokens: 5, cachedInputTokens: 8, totalTokens: 20 }
+      }
+    ])
+  })
+
   it('refuses a step whose agent preset has no agent', async () => {
     const { pipelineRun, designCyclePreset, stepOptions } = await openRun({})
 
@@ -235,6 +378,22 @@ describe('runPipelineWorkStep', () => {
       runPipelineWorkStep({
         ...stepOptions,
         agentByName: {},
+        pipelineRun,
+        cyclePreset: designCyclePreset
+      })
+    ).rejects.toMatchObject({
+      code: 'PIPELINE_AGENT_MISSING',
+      details: { agentPresetName: 'architect' }
+    })
+  })
+
+  it('refuses a step whose agent has no agent preset', async () => {
+    const { pipelineRun, designCyclePreset, stepOptions } = await openRun({})
+
+    await expect(
+      runPipelineWorkStep({
+        ...stepOptions,
+        agentPresetByName: {},
         pipelineRun,
         cyclePreset: designCyclePreset
       })
@@ -314,6 +473,44 @@ describe('runPipelineWorkStep after a round that required changes', () => {
     ).rejects.toMatchObject({
       code: 'PIPELINE_DOCUMENT_MISSING',
       details: { cycleName: 'design', stepKind: 'review', documentKind: 'findings' }
+    })
+  })
+
+  it('refuses a previous round whose review finished another document and no findings', async () => {
+    const { scriptedPipelineRun, pipelineRun, laterStepOptions } = await runFirstDesignRound(
+      [WRITE_HANDOVER, FINISH_HANDOVER, SUBMIT_CHANGES_REQUIRED, SAY_DONE],
+      { architect: [SAY_DONE] }
+    )
+
+    await expect(
+      runPipelineWorkStep({
+        ...laterStepOptions,
+        pipelineRun,
+        cyclePreset: scriptedPipelineRun.designCyclePreset
+      })
+    ).rejects.toMatchObject({
+      code: 'PIPELINE_DOCUMENT_MISSING',
+      details: { cycleName: 'design', stepKind: 'review', documentKind: 'findings' }
+    })
+  })
+
+  it('refuses a previous round whose work step finished no result', async () => {
+    const { pipelineRun, designCyclePreset, stepOptions } = await openRun({
+      architect: [SAY_DONE]
+    })
+
+    await expect(
+      runPipelineWorkStep({
+        ...stepOptions,
+        pipelineRun: {
+          ...pipelineRun,
+          cycles: [{ name: 'design', rounds: [{ outcome: 'changes-required', sessions: [] }] }]
+        },
+        cyclePreset: designCyclePreset
+      })
+    ).rejects.toMatchObject({
+      code: 'PIPELINE_DOCUMENT_MISSING',
+      details: { cycleName: 'design', stepKind: 'work', documentKind: 'design' }
     })
   })
 

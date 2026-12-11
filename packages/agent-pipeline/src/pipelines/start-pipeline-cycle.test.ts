@@ -49,6 +49,15 @@ describe('startPipelineCycle', () => {
     expect(pipelineRun).toBeUndefined()
   })
 
+  it('starts no next cycle after a cycle that ran no round', () => {
+    const pipelineRun = startPipelineCycle({
+      pipelineRun: { ...PIPELINE_RUN, cycles: [{ name: 'design', rounds: [] }] },
+      cycleName: 'develop'
+    })
+
+    expect(pipelineRun).toBeUndefined()
+  })
+
   it('starts no next cycle after a cycle whose last round did not finish', () => {
     const pipelineRun = startPipelineCycle({
       pipelineRun: {

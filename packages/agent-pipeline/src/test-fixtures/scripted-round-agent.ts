@@ -1,7 +1,11 @@
-import { buildAgentPreset, buildDocumentKindPresets } from '@metanart/agent-pipeline-builder'
+import {
+  buildAgentPreset,
+  buildDocumentKindPresets,
+  type TAgentPreset
+} from '@metanart/agent-pipeline-builder'
 
 import { createAgentFromPreset } from '@/agents'
-import type { TRoundAgent, TRoundRole } from '@/rounds'
+import type { TPipelineAgent } from '@/pipelines'
 
 import {
   createScriptedModel,
@@ -15,7 +19,7 @@ const MODEL_NAME = 'test-provider/test-model'
 export const DOCUMENT_KIND_PRESET_BY_KIND = buildDocumentKindPresets()
 
 export type TScriptedRoundAgent = {
-  readonly roundAgent: TRoundAgent
+  readonly roundAgent: TPipelineAgent
   readonly scriptedModel: TScriptedModel
 }
 
@@ -25,7 +29,7 @@ export type TScriptedRoundAgentOptions = {
 }
 
 export function createScriptedRoundAgent(
-  role: TRoundRole,
+  role: TAgentPreset['role'],
   answers: readonly TScriptedAnswer[],
   { usage, agentStepLimit }: TScriptedRoundAgentOptions = {}
 ): TScriptedRoundAgent {

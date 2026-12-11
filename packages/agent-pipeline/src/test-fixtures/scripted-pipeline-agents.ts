@@ -1,19 +1,20 @@
 import type { TAgentPresetByName } from '@metanart/agent-pipeline-builder'
 
 import type { TAgentByName } from '@/agents'
-import type { TRoundRole } from '@/rounds'
 
 import type { TScriptedAnswer, TScriptedModel } from './scripted-model.js'
 import { createScriptedRoundAgent } from './scripted-round-agent.js'
 
+type TScriptedAgentPresetName = 'architect' | 'developer' | 'reviewer'
+
 export type TScriptedAnswersByAgentPresetName = Partial<
-  Readonly<Record<TRoundRole, readonly TScriptedAnswer[]>>
+  Readonly<Record<TScriptedAgentPresetName, readonly TScriptedAnswer[]>>
 >
 
 export type TScriptedPipelineAgents = {
   readonly agentByName: TAgentByName
   readonly agentPresetByName: TAgentPresetByName
-  readonly scriptedModelByName: Readonly<Record<TRoundRole, TScriptedModel>>
+  readonly scriptedModelByName: Readonly<Record<TScriptedAgentPresetName, TScriptedModel>>
 }
 
 export function createScriptedPipelineAgents(

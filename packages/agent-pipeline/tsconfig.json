@@ -10,7 +10,6 @@
       "@/config": ["./src/config/public-api.ts"],
       "@/github": ["./src/github/public-api.ts"],
       "@/pipelines": ["./src/pipelines/public-api.ts"],
-      "@/rounds": ["./src/rounds/public-api.ts"],
       "@/rules": ["./src/rules/public-api.ts"],
       "@/tasks": ["./src/tasks/public-api.ts"],
       "@/test-fixtures": ["./src/test-fixtures/public-api.ts"],

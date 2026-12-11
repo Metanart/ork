@@ -27,9 +27,8 @@ const AGENT_PIPELINE_DOMAIN_IMPORTS = {
   config: [],
   worktrees: [],
   pipelines: ['agents', 'tasks', 'worktrees'],
-  rounds: ['agents', 'tasks', 'worktrees'],
   workflows: ['pipelines'],
-  'test-fixtures': ['agents', 'pipelines', 'rounds', 'tasks', 'worktrees']
+  'test-fixtures': ['agents', 'pipelines', 'tasks', 'worktrees']
 }
 
 function createPublicApiSelector(domains) {

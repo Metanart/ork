@@ -1,6 +1,8 @@
+import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+import { readTaskJournal } from '@/tasks'
 import {
   ARCHITECT_ANSWERS_WITH_DESIGN,
   createReadGivenDocumentAnswer,
@@ -8,19 +10,22 @@ import {
   createScriptedRoundAgent,
   createWriteDocumentAnswer,
   FINISH_DESIGN,
+  FINISH_FINDINGS,
   openScriptedPipelineRun,
   readSystemMessageContents,
   REVIEWER_ANSWERS_WITH_APPROVAL,
   REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED,
   SAY_DONE,
+  SUBMIT_CHANGES_REQUIRED,
   type TScriptedAnswer,
   type TScriptedAnswersByAgentPresetName,
   type TScriptedPipelineAgents,
   type TScriptedPipelineRun,
-  useTemporaryDirectories
+  useTemporaryDirectories,
+  WRITE_FINDINGS
 } from '@/test-fixtures'
 
-import type { TPipelineRun } from './pipeline-run.types.js'
+import type { TPipelineRun, TPipelineSession } from './pipeline-run.types.js'
 import { reviewPipelineWorkStep } from './review-pipeline-work-step.js'
 import { runPipelineWorkStep } from './run-pipeline-work-step.js'
 
@@ -39,6 +44,7 @@ function createArchitectAnswers(designText: string): readonly TScriptedAnswer[] 
 }
 
 type TReviewedRound = TScriptedPipelineRun & {
+  readonly workSession: TPipelineSession
   readonly reviewedRun: TPipelineRun
 }
 
@@ -54,6 +60,7 @@ async function runDesignRound(
   const workSession = await runPipelineWorkStep(stepRunOptions)
   return {
     ...scriptedPipelineRun,
+    workSession,
     reviewedRun: await reviewPipelineWorkStep({ ...stepRunOptions, workSession })
   }
 }
@@ -85,6 +92,7 @@ async function runLaterDesignRound(
   return {
     ...firstReviewedRound,
     laterAgents,
+    workSession,
     reviewedRun: await reviewPipelineWorkStep({ ...laterStepOptions, workSession })
   }
 }
@@ -170,6 +178,49 @@ describe('reviewPipelineWorkStep', () => {
         }
       ],
       reviewerCallCount: 0
+    })
+  })
+
+  it('adds a round that did not finish without a review when the work step finished another document and no result', async () => {
+    const { reviewedRun, scriptedAgents } = await runDesignRound({
+      architect: [WRITE_FINDINGS, FINISH_FINDINGS, SAY_DONE],
+      reviewer: REVIEWER_ANSWERS_WITH_APPROVAL
+    })
+
+    expect({
+      rounds: reviewedRun.cycles.at(-1)?.rounds,
+      reviewerCallCount: scriptedAgents.scriptedModelByName.reviewer.prompts.length
+    }).toEqual({
+      rounds: [
+        {
+          outcome: 'not-finished',
+          sessions: [
+            expect.objectContaining({
+              stepKind: 'work',
+              finishedDocuments: [expect.objectContaining({ kind: 'findings' })]
+            })
+          ]
+        }
+      ],
+      reviewerCallCount: 0
+    })
+  })
+
+  it('opens no session of the review step when the work step finished no result', async () => {
+    const { taskFolder } = await runDesignRound({
+      architect: [SAY_DONE],
+      reviewer: REVIEWER_ANSWERS_WITH_APPROVAL
+    })
+
+    expect({
+      sessionFolders: await readdir(taskFolder.sessionsDirectory),
+      journal: await readTaskJournal(taskFolder)
+    }).toMatchObject({
+      sessionFolders: ['001-architect'],
+      journal: [
+        { type: 'session-started', agentId: 'architect' },
+        { type: 'session-finished', number: 1 }
+      ]
     })
   })
 
@@ -275,5 +326,48 @@ describe('reviewPipelineWorkStep after a round that required changes', () => {
       'changes-required',
       'approved'
     ])
+  })
+
+  it('refuses a previous round whose review finished no findings', async () => {
+    const { reviewedRun, workSession, designCyclePreset, stepOptions } = await runDesignRound({
+      architect: ARCHITECT_ANSWERS_WITH_DESIGN,
+      reviewer: [SUBMIT_CHANGES_REQUIRED, SAY_DONE]
+    })
+
+    await expect(
+      reviewPipelineWorkStep({
+        ...stepOptions,
+        pipelineRun: reviewedRun,
+        cyclePreset: designCyclePreset,
+        workSession
+      })
+    ).rejects.toMatchObject({
+      code: 'PIPELINE_DOCUMENT_MISSING',
+      details: { cycleName: 'design', stepKind: 'review', documentKind: 'findings' }
+    })
+  })
+
+  it('starts no session for a previous round that it refuses', async () => {
+    const { taskFolder, reviewedRun, workSession, designCyclePreset, stepOptions } =
+      await runDesignRound({
+        architect: ARCHITECT_ANSWERS_WITH_DESIGN,
+        reviewer: [SUBMIT_CHANGES_REQUIRED, SAY_DONE]
+      })
+    const laterAgents = createScriptedPipelineAgents({ reviewer: REVIEWER_ANSWERS_WITH_APPROVAL })
+    const journalBeforeStep = await readTaskJournal(taskFolder)
+
+    await reviewPipelineWorkStep({
+      ...stepOptions,
+      agentByName: laterAgents.agentByName,
+      agentPresetByName: laterAgents.agentPresetByName,
+      pipelineRun: reviewedRun,
+      cyclePreset: designCyclePreset,
+      workSession
+    }).catch(() => undefined)
+
+    expect({
+      reviewerCallCount: laterAgents.scriptedModelByName.reviewer.prompts.length,
+      journal: await readTaskJournal(taskFolder)
+    }).toEqual({ reviewerCallCount: 0, journal: journalBeforeStep })
   })
 })
