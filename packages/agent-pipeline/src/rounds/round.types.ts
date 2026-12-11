@@ -10,6 +10,7 @@ import type { TAgentByName, TRunAgentSessionOptions } from '@/agents'
 import type { TTaskFolder } from '@/tasks'
 
 import type {
+  designThenDevelopResultSchema,
   finishedDocumentSchema,
   roundOutcomeSchema,
   roundSchema,
@@ -39,6 +40,8 @@ export type TTaskRounds = z.infer<typeof taskRoundsSchema>
 
 export type TTaskRoundsResult = z.infer<typeof taskRoundsResultSchema>
 
+export type TDesignThenDevelopResult = z.infer<typeof designThenDevelopResultSchema>
+
 export type TRoundAgent = Pick<TRunAgentSessionOptions, 'agent' | 'agentPreset'>
 
 export type TRoundAgents = {
@@ -65,6 +68,7 @@ export type TRunDeveloperSessionOptions = TRoundTask &
   TRoundRun &
   TRoundSettings & {
     readonly developer: TRoundAgent
+    readonly designPath?: string | undefined
     readonly previousRound?: TRound | undefined
   }
 
@@ -73,6 +77,7 @@ export type TReviewDeveloperSessionOptions = TRoundTask &
   TRoundSettings & {
     readonly reviewer: TRoundAgent
     readonly developerSession: TRoundSession
+    readonly designPath?: string | undefined
     readonly previousRound?: TRound | undefined
   }
 
@@ -101,6 +106,11 @@ export type TOpenTaskRoundsOptions = TTaskRoundsInput &
     readonly worktreeSettings?: TWorktreeSettings | undefined
   }
 
+export type TConcludeDesignThenDevelopOptions = {
+  readonly designTaskRounds: TTaskRounds
+  readonly developTaskRounds?: TTaskRounds | undefined
+}
+
 export type TShouldRepeatRoundOptions = {
   readonly rounds: readonly TRound[]
   readonly roundLimit: number
@@ -123,8 +133,12 @@ export type TRunRoundSessionOptions = TRoundRun & {
   readonly givenDocumentPaths: readonly string[]
 }
 
-export type TReviewerSessionTaskOptions = {
+export type TDeveloperSessionTaskOptions = {
   readonly taskFileName: string
+  readonly designFileName?: string | undefined
+}
+
+export type TReviewerSessionTaskOptions = TDeveloperSessionTaskOptions & {
   readonly reportFileName: string
 }
 

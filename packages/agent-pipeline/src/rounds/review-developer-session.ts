@@ -25,6 +25,7 @@ export async function reviewDeveloperSession({
   reviewer,
   documentKindPresetByKind,
   developerSession,
+  designPath,
   previousRound
 }: TReviewDeveloperSessionOptions): Promise<TRound> {
   const taskFolder = await openTaskFolder({ tasksDirectory, taskId, task })
@@ -36,7 +37,12 @@ export async function reviewDeveloperSession({
     return { outcome: NOT_FINISHED_ROUND_OUTCOME, sessions: [developerSession] }
   }
   const reportPath = join(taskDirectory, report.path)
-  const fileNames = { taskFileName: basename(taskFile), reportFileName: basename(reportPath) }
+  const fileNames = {
+    taskFileName: basename(taskFile),
+    reportFileName: basename(reportPath),
+    designFileName: designPath === undefined ? undefined : basename(designPath)
+  }
+  const designPaths = designPath === undefined ? [] : [designPath]
   const previousFindingsPath =
     previousRound === undefined
       ? undefined
@@ -63,8 +69,8 @@ export async function reviewDeveloperSession({
           }),
     givenDocumentPaths:
       previousFindingsPath === undefined
-        ? [taskFile, reportPath]
-        : [taskFile, reportPath, previousFindingsPath]
+        ? [taskFile, ...designPaths, reportPath]
+        : [taskFile, ...designPaths, reportPath, previousFindingsPath]
   })
   return {
     outcome: reviewerSession.verdict ?? NOT_FINISHED_ROUND_OUTCOME,

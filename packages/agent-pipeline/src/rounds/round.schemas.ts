@@ -56,6 +56,7 @@ export const taskRoundsSchema = roundTaskSchema.extend({
   workDirectory: workDirectorySchema,
   branch: branchSchema.optional(),
   taskDirectory: z.string().min(1),
+  designPath: z.string().min(1).optional(),
   rounds: z.array(roundSchema)
 })
 
@@ -65,4 +66,9 @@ export const taskRoundsResultSchema = z.object({
   workDirectory: workDirectorySchema,
   branch: branchSchema.optional(),
   rounds: z.array(roundSchema)
+})
+
+export const designThenDevelopResultSchema = taskRoundsResultSchema.omit({ rounds: true }).extend({
+  designRounds: z.array(roundSchema),
+  developRounds: z.array(roundSchema)
 })
