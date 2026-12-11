@@ -311,6 +311,139 @@ describe('createKernel types with a context extension', () => {
   })
 })
 
+describe('createKernel types of a module written in the module list of an environment kernel', () => {
+  const defineEnvironmentModule = defineModule<IModuleContext & IServerContext>
+
+  it('gives a module written as an object the fields the context extension returns', () => {
+    createKernel({
+      modules: [
+        {
+          id: 'billing',
+          version: '1.0.0',
+          dependsOn: [],
+          register: (context) => {
+            expectTypeOf(context).toEqualTypeOf<IModuleContext & IServerContext>()
+          }
+        }
+      ],
+      contextExtension: serverContextExtension
+    })
+  })
+
+  it('gives a module written as an object the fields an inline context extension returns', () => {
+    createKernel({
+      modules: [
+        {
+          id: 'billing',
+          version: '1.0.0',
+          dependsOn: [],
+          register(context) {
+            expectTypeOf(context.http).toEqualTypeOf<IHttpServer>()
+          }
+        }
+      ],
+      contextExtension: () => ({ http })
+    })
+  })
+
+  it('gives a module written as an object in the list of an asynchronous module source the fields the context extension returns', () => {
+    createKernel({
+      modules: async () => [
+        {
+          id: 'billing',
+          version: '1.0.0',
+          dependsOn: [],
+          register: (context) => {
+            expectTypeOf(context).toEqualTypeOf<IModuleContext & IServerContext>()
+          }
+        }
+      ],
+      contextExtension: serverContextExtension
+    })
+  })
+
+  it('gives a module written as an object the fields of a context extension that reads the manifest and is written before the module list', () => {
+    createKernel({
+      contextExtension: (manifest) => ({ http, title: manifest.id }),
+      modules: [
+        {
+          id: 'billing',
+          version: '1.0.0',
+          dependsOn: [],
+          register: (context) => {
+            expectTypeOf(context.http).toEqualTypeOf<IHttpServer>()
+            expectTypeOf(context.title).toEqualTypeOf<string>()
+          }
+        }
+      ]
+    })
+  })
+
+  it('gives a module written as an object no field of a context extension that reads the manifest and is written after the module list', () => {
+    createKernel({
+      modules: [
+        {
+          id: 'billing',
+          version: '1.0.0',
+          dependsOn: [],
+          register: (context) => {
+            expectTypeOf(context).not.toHaveProperty('http')
+          }
+        }
+      ],
+      contextExtension: (manifest) => ({ http, title: manifest.id })
+    })
+  })
+
+  it('gives a module that defineModule defines in the module list only the base module context', () => {
+    createKernel({
+      contextExtension: serverContextExtension,
+      modules: [
+        defineModule({
+          id: 'billing',
+          version: '1.0.0',
+          dependsOn: [],
+          register: (context) => {
+            expectTypeOf(context).toEqualTypeOf<IModuleContext>()
+          }
+        })
+      ]
+    })
+  })
+
+  it('gives a module that defineModule defines in the module list the fields of the environment when the kernel is given the environment type', () => {
+    createKernel<IServerContext>({
+      modules: [
+        defineModule({
+          id: 'billing',
+          version: '1.0.0',
+          dependsOn: [],
+          register: (context) => {
+            expectTypeOf(context).toEqualTypeOf<IModuleContext & IServerContext>()
+          }
+        })
+      ],
+      contextExtension: serverContextExtension
+    })
+  })
+
+  it('gives a module that a function of the environment defines in the module list the fields of the environment', () => {
+    createKernel({
+      modules: [
+        defineEnvironmentModule({
+          id: 'billing',
+          version: '1.0.0',
+          dependsOn: [],
+          register: (context) => {
+            expectTypeOf(context).toEqualTypeOf<IModuleContext & IServerContext>()
+          }
+        })
+      ],
+      contextExtension: (manifest) => ({ http, title: manifest.id })
+    })
+  })
+})
+
 describe('createKernel types without a context extension', () => {
   it('accepts modules whose hooks take the base module context when the host gives a logger', () => {
     createKernel({ modules: [defineBaseModule()], logger })

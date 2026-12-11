@@ -450,7 +450,8 @@ The kernel is created from a static list of module definitions; K10 replaces it 
 - **Type test:**
   - a kernel given a context extension accepts module definitions whose hooks take the base module context together with the fields the context extension returns;
   - a module definition whose hooks need a field the context extension does not return does not compile;
-  - a kernel without a context extension accepts only module definitions whose hooks take the base module context.
+  - a kernel without a context extension accepts only module definitions whose hooks take the base module context;
+  - a module written as an object in the module list of a kernel given a context extension gets the fields the extension returns, unless the extension reads the manifest and is written after the module list; a module that `defineModule` defines there with no context type gets them only when the kernel is given the type of the environment.
 
 ### K12. End-to-end scenario and public API
 

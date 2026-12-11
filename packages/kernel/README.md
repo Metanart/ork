@@ -66,11 +66,16 @@ The check covers the shape of the definition as well as the manifest rules, beca
 - the version is a string. Otherwise `INVALID_MANIFEST` with the module id;
 - `register` is a function, and `start` and `stop` are functions or absent. Otherwise `INVALID_DEFINITION` with the module id.
 
-The hooks of a definition take the base module context, `IModuleContext`, unless a context type is given: it is the default of both `defineModule` and `IModuleDefinition`. A module of an environment gives its context type, such as `defineModule<IModuleContext & IServerContext>(…)`. The kernel does not infer the context type from the context extension, so a module defined right in the module list of an environment kernel gives it as well. An environment can give its modules a function of its own:
+The hooks of a definition take the base module context, `IModuleContext`, unless a context type is given: it is the default of both `defineModule` and `IModuleDefinition`. A module of an environment gives its context type, such as `defineModule<IModuleContext & IServerContext>(…)`. An environment can give its modules a function of its own:
 
 ```ts
 const defineServerModule = defineModule<IModuleContext & IServerContext>
 ```
+
+A module written right in the module list of an environment kernel gets its context type from the context extension only in some forms. Reason: TypeScript types a call written inside the options of `createKernel` before it infers the fields of the environment from the context extension.
+
+- A module written as an object gets the fields the context extension returns, in a static list and in the list of an asynchronous module source. A context extension that reads the manifest is written before `modules`: written after it, it gives the hooks none of its fields.
+- A module that `defineModule` defines with no context type gets only the base module context, wherever the context extension is written. It gives its context type, or it is defined by the function of the environment, or the kernel is given the type of the environment: `createKernel<IServerContext>({ … })`.
 
 The kernel does not rely on `defineModule`. At start it checks every definition by the same manifest rules, whether or not the definition came from `defineModule`. Creating a kernel checks nothing: a definition that is invalid fails `start`.
 
