@@ -64,13 +64,24 @@ describe('readTaskJournal', () => {
       })
     },
     {
-      case: 'is a worktree-opened record of a created worktree without its base commit',
+      case: 'lacks the base commit of a created worktree',
       line: JSON.stringify({
         type: 'worktree-opened',
         openedAt: '2026-12-11T09:00:00.000Z',
         worktreeDirectory: 'the-worktree-of-the-task',
         branch: 'pipeline/add-sum-function',
         baseRef: 'main',
+        isCreated: true
+      })
+    },
+    {
+      case: 'lacks the base ref of a created worktree',
+      line: JSON.stringify({
+        type: 'worktree-opened',
+        openedAt: '2026-12-11T09:00:00.000Z',
+        worktreeDirectory: 'the-worktree-of-the-task',
+        branch: 'pipeline/add-sum-function',
+        baseCommit: '0123456789abcdef0123456789abcdef01234567',
         isCreated: true
       })
     }
