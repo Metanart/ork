@@ -6,8 +6,8 @@ import type {
   IModuleExtensionPoints
 } from '../extension-point/extension-point.js'
 import type { ILogger } from '../logger/logger.js'
-import type { IModuleManifest } from '../module-definition/module-definition.js'
 import { defineModule } from '../module-definition/module-definition.js'
+import type { IModuleManifest } from '../module-manifest/module-manifest.js'
 import type { IModuleServices, IServiceRegistry } from '../service-registry/service-registry.js'
 
 import type { IModuleContext, TContextExtension } from './module-context.js'

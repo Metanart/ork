@@ -15,8 +15,8 @@ import { createExtensionPointRegistry } from '../extension-point/extension-point
 import type { IKernelStateHolder } from '../kernel-state/kernel-state.js'
 import { createKernelStateHolder } from '../kernel-state/kernel-state.js'
 import { createEventKey, createExtensionPointKey, createServiceKey } from '../keys/keys.js'
-import type { IModuleManifest } from '../module-definition/module-definition.js'
 import { defineModule } from '../module-definition/module-definition.js'
+import type { IModuleManifest } from '../module-manifest/module-manifest.js'
 import type { IServiceRegistry } from '../service-registry/service-registry.js'
 import { createServiceRegistry } from '../service-registry/service-registry.js'
 

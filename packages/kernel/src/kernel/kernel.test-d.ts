@@ -5,8 +5,9 @@ import type { TKernelState } from '../kernel-state/kernel-state.js'
 import { createEventKey, createExtensionPointKey, createServiceKey } from '../keys/keys.js'
 import type { ILogger } from '../logger/logger.js'
 import type { IModuleContext, TContextExtension } from '../module-context/module-context.js'
-import type { IModuleDefinition, IModuleManifest } from '../module-definition/module-definition.js'
+import type { IModuleDefinition } from '../module-definition/module-definition.js'
 import { defineModule } from '../module-definition/module-definition.js'
+import type { IModuleManifest } from '../module-manifest/module-manifest.js'
 
 import type { IEnvironmentKernelOptions, IKernel, IKernelOptions, TModuleSource } from './kernel.js'
 import { createKernel } from './kernel.js'
@@ -166,6 +167,21 @@ describe('createKernel types', () => {
     createKernel({ modules: [definition] })
   })
 
+  it('passes the base module context to the hooks of a module defined in the module list', () => {
+    createKernel({
+      modules: [
+        defineModule({
+          id: 'users',
+          version: '1.0.0',
+          dependsOn: [],
+          register: (context) => {
+            expectTypeOf(context).toEqualTypeOf<IModuleContext>()
+          }
+        })
+      ]
+    })
+  })
+
   it('accepts a module whose hooks do not use the module context', () => {
     const definition = defineModule({
       id: 'users',
@@ -224,6 +240,22 @@ describe('createKernel types with a context extension', () => {
 
   it('accepts modules whose hooks take only the base module context', () => {
     createKernel({ modules: [defineBaseModule()], contextExtension: serverContextExtension })
+  })
+
+  it('accepts a module defined with no context type whose hooks use the base module context', () => {
+    const definition = defineModule({
+      id: 'users',
+      version: '1.0.0',
+      dependsOn: [],
+      register: (context) => {
+        context.logger.info('registered')
+      }
+    })
+
+    createKernel({
+      modules: [definition, defineServerModule()],
+      contextExtension: serverContextExtension
+    })
   })
 
   it('accepts modules of the base module context and of the environment in one list', () => {

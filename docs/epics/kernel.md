@@ -48,7 +48,7 @@ This is a summary of the rules that the stories below verify. If a story and the
 - **Manifest:** id, version (non-empty string), `dependsOn` — a list of ids. A module cannot depend on itself, duplicates in `dependsOn` are forbidden.
 - **Module definition:** the manifest plus hooks `register` (required), `start` and `stop` (optional). Hooks may be asynchronous. `register` is required by the type of the module definition only: neither `defineModule` nor the check of the definitions at start looks at the hooks.
 - **Module definitions are checked at start**, before the module order is resolved, by the same manifest rules as `defineModule`, whether or not the definition came from `defineModule`. An invalid definition rejects `start` with the error `defineModule` throws for it, the kernel moves to "failed" and no hook is called.
-- **Module context** is generic: the kernel provides the base part, and the environment (server or web kernel) adds extra fields.
+- **Module context** is generic: the kernel provides the base part, and the environment (server or web kernel) adds extra fields. The hooks of a module definition with no context type take the base module context: it is the default of `defineModule` and of the module definition type. Reason: a module that needs only the base context is the common case, and with no default its hooks got `unknown` even inside the module list of `createKernel`. A module of an environment gives its context type.
 
 ### Keys
 
@@ -253,7 +253,8 @@ Order:
 - self-dependency, a duplicate in `dependsOn`, an empty version → `INVALID_MANIFEST`;
 - the type of the module definition requires `register`; `start` and `stop` are optional; `defineModule` does not check the hooks at run time;
 - the result is immutable;
-- type test: the module context type is set by the environment parameter, and context fields outside it are not accessible.
+- type test: the module context type is set by the environment parameter, and context fields outside it are not accessible;
+- type test: with no context type, the hooks of a definition take the base module context, whether the definition is made by `defineModule`, typed as a module definition or defined in the module list of `createKernel`, and a kernel with a context extension accepts it.
 
 **Done when:** the module definition is exported from the package and an environment can set its own context type.
 

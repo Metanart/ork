@@ -6,8 +6,8 @@ import type {
 } from '../extension-point/extension-point.js'
 import type { IActingModule } from '../key-access/key-access.js'
 import type { ILogger } from '../logger/logger.js'
-import type { IModuleManifest } from '../module-definition/module-definition.js'
 import { createModuleLogger } from '../module-logger/module-logger.js'
+import type { IModuleManifest } from '../module-manifest/module-manifest.js'
 import type { IModuleServices, IServiceRegistry } from '../service-registry/service-registry.js'
 
 export interface IModuleContext {

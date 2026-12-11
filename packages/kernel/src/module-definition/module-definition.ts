@@ -1,15 +1,11 @@
 import { KernelError } from '../errors/errors.js'
+import type { IModuleContext } from '../module-context/module-context.js'
 import { assertModuleId } from '../module-id/module-id.js'
-
-export interface IModuleManifest {
-  readonly id: string
-  readonly version: string
-  readonly dependsOn: readonly string[]
-}
+import type { IModuleManifest } from '../module-manifest/module-manifest.js'
 
 export type TModuleHook<GContext> = (context: GContext) => void | Promise<void>
 
-export interface IModuleDefinition<GContext = unknown> extends IModuleManifest {
+export interface IModuleDefinition<GContext = IModuleContext> extends IModuleManifest {
   readonly register: TModuleHook<GContext>
   readonly start?: TModuleHook<GContext>
   readonly stop?: TModuleHook<GContext>
@@ -59,7 +55,7 @@ export function assertManifest(manifest: IModuleManifest): void {
   }
 }
 
-export function defineModule<GContext>(
+export function defineModule<GContext = IModuleContext>(
   definition: IModuleDefinition<GContext>
 ): IModuleDefinition<GContext> {
   assertManifest(definition)

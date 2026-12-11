@@ -59,6 +59,12 @@ A module needs no dependency on `kernel` to use kernel keys: see [Access](#acces
 
 `defineModule` checks the manifest and returns a frozen definition that holds only the manifest and the hooks. The result is a copy, so changing the object that was passed in does not change the definition. That `register` is present is required by the type, not checked at run time.
 
+The hooks of a definition take the base module context, `IModuleContext`, unless a context type is given: it is the default of both `defineModule` and `IModuleDefinition`. A module of an environment gives its context type, such as `defineModule<IModuleContext & IServerContext>(…)`. The kernel does not infer the context type from the context extension, so a module defined right in the module list of an environment kernel gives it as well. An environment can give its modules a function of its own:
+
+```ts
+const defineServerModule = defineModule<IModuleContext & IServerContext>
+```
+
 The kernel does not rely on `defineModule`. At start it checks every definition by the same manifest rules, whether or not the definition came from `defineModule`. Creating a kernel checks nothing: a definition that is invalid fails `start`.
 
 ## Keys
