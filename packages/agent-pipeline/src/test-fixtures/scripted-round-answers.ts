@@ -51,6 +51,22 @@ export const FINISH_FINDINGS: TScriptedAnswer = {
   toolCalls: [{ toolName: 'finish-document', input: { documentKind: 'findings' } }]
 }
 
+export const WRITE_DESIGN: TScriptedAnswer = {
+  toolCalls: [
+    {
+      toolName: WRITE_FILE_TOOL_NAME,
+      input: {
+        path: '/documents/design.md',
+        content: writeFilledDocumentText(DOCUMENT_KIND_PRESET_BY_KIND.design)
+      }
+    }
+  ]
+}
+
+export const FINISH_DESIGN: TScriptedAnswer = {
+  toolCalls: [{ toolName: 'finish-document', input: { documentKind: 'design' } }]
+}
+
 export const SUBMIT_APPROVED: TScriptedAnswer = {
   toolCalls: [{ toolName: 'submit-verdict', input: { verdict: 'approved' } }]
 }
@@ -62,7 +78,7 @@ export const SUBMIT_CHANGES_REQUIRED: TScriptedAnswer = {
 export const SAY_DONE: TScriptedAnswer = { text: 'The work is done.' }
 
 export function createWriteDocumentAnswer(
-  documentKind: 'report' | 'findings',
+  documentKind: 'report' | 'findings' | 'design',
   sectionText: string
 ): TScriptedAnswer {
   return {
@@ -103,5 +119,11 @@ export const REVIEWER_ANSWERS_WITH_APPROVAL: readonly TScriptedAnswer[] = [
   WRITE_FINDINGS,
   FINISH_FINDINGS,
   SUBMIT_APPROVED,
+  SAY_DONE
+]
+
+export const ARCHITECT_ANSWERS_WITH_DESIGN: readonly TScriptedAnswer[] = [
+  WRITE_DESIGN,
+  FINISH_DESIGN,
   SAY_DONE
 ]

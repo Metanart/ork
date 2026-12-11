@@ -1,4 +1,5 @@
 import type {
+  TDesignRoundAgents,
   TRoundAgent,
   TRoundAgents,
   TRoundRole,
@@ -25,6 +26,13 @@ function selectRoundAgent(
 export function selectRoundAgents(options: TSelectRoundAgentsOptions): TRoundAgents {
   return {
     developer: selectRoundAgent('developer', options),
+    reviewer: selectRoundAgent('reviewer', options)
+  }
+}
+
+export function selectDesignRoundAgents(options: TSelectRoundAgentsOptions): TDesignRoundAgents {
+  return {
+    architect: selectRoundAgent('architect', options),
     reviewer: selectRoundAgent('reviewer', options)
   }
 }

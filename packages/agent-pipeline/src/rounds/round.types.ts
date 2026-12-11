@@ -41,7 +41,15 @@ export type TTaskRoundsResult = z.infer<typeof taskRoundsResultSchema>
 
 export type TRoundAgent = Pick<TRunAgentSessionOptions, 'agent' | 'agentPreset'>
 
-export type TRoundAgents = Readonly<Record<TRoundRole, TRoundAgent>>
+export type TRoundAgents = {
+  readonly developer: TRoundAgent
+  readonly reviewer: TRoundAgent
+}
+
+export type TDesignRoundAgents = {
+  readonly architect: TRoundAgent
+  readonly reviewer: TRoundAgent
+}
 
 export type TRoundRun = {
   readonly runId: string
@@ -65,6 +73,21 @@ export type TReviewDeveloperSessionOptions = TRoundTask &
   TRoundSettings & {
     readonly reviewer: TRoundAgent
     readonly developerSession: TRoundSession
+    readonly previousRound?: TRound | undefined
+  }
+
+export type TRunArchitectSessionOptions = TRoundTask &
+  TRoundRun &
+  TRoundSettings & {
+    readonly architect: TRoundAgent
+    readonly previousRound?: TRound | undefined
+  }
+
+export type TReviewArchitectSessionOptions = TRoundTask &
+  TRoundRun &
+  TRoundSettings & {
+    readonly reviewer: TRoundAgent
+    readonly architectSession: TRoundSession
     readonly previousRound?: TRound | undefined
   }
 
@@ -106,6 +129,15 @@ export type TReviewerSessionTaskOptions = {
 }
 
 export type TRepeatedSessionTaskOptions = TReviewerSessionTaskOptions & {
+  readonly findingsFileName: string
+}
+
+export type TDesignReviewerSessionTaskOptions = {
+  readonly taskFileName: string
+  readonly designFileName: string
+}
+
+export type TRepeatedDesignSessionTaskOptions = TDesignReviewerSessionTaskOptions & {
   readonly findingsFileName: string
 }
 
