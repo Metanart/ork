@@ -14,6 +14,20 @@ export {
   type TScriptedUsage
 } from './scripted-model.js'
 export {
+  createScriptedPipelineAgents,
+  type TScriptedAnswersByAgentPresetName,
+  type TScriptedPipelineAgents
+} from './scripted-pipeline-agents.js'
+export {
+  DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+  openScriptedPipelineRun,
+  readSystemMessageContents,
+  SCRIPTED_PIPELINE_TASK_ID,
+  SCRIPTED_PIPELINE_TASK_TEXT,
+  type TOpenScriptedPipelineRunOptions,
+  type TScriptedPipelineRun
+} from './scripted-pipeline-run.js'
+export {
   createScriptedRoundAgent,
   DOCUMENT_KIND_PRESET_BY_KIND,
   type TScriptedRoundAgent,
