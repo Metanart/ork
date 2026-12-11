@@ -15,6 +15,7 @@ import type {
   roundSchema,
   roundSessionSchema,
   roundTaskSchema,
+  taskRoundsInputSchema,
   taskRoundsResultSchema,
   taskRoundsSchema
 } from './round.schemas.js'
@@ -31,6 +32,8 @@ export type TRoundSession = z.infer<typeof roundSessionSchema>
 export type TRoundOutcome = z.infer<typeof roundOutcomeSchema>
 
 export type TRound = z.infer<typeof roundSchema>
+
+export type TTaskRoundsInput = z.infer<typeof taskRoundsInputSchema>
 
 export type TTaskRounds = z.infer<typeof taskRoundsSchema>
 
@@ -65,7 +68,15 @@ export type TReviewDeveloperSessionOptions = TRoundTask &
     readonly previousRound?: TRound | undefined
   }
 
-export type TOpenTaskRoundsOptions = TRoundTask & Pick<TRoundSettings, 'tasksDirectory'>
+export type TWorktreeSettings = {
+  readonly repositoryDirectory: string
+  readonly worktreesDirectory: string
+}
+
+export type TOpenTaskRoundsOptions = TTaskRoundsInput &
+  Pick<TRoundSettings, 'tasksDirectory'> & {
+    readonly worktreeSettings?: TWorktreeSettings | undefined
+  }
 
 export type TShouldRepeatRoundOptions = {
   readonly rounds: readonly TRound[]
@@ -103,6 +114,10 @@ export type TSelectRoundAgentsOptions = {
   readonly agentPresetByName: TAgentPresetByName
 }
 
-export type TRoundErrorCode = 'ROUND_AGENT_MISSING' | 'ROUND_DOCUMENT_MISSING'
+export type TRoundErrorCode =
+  | 'ROUND_AGENT_MISSING'
+  | 'ROUND_DOCUMENT_MISSING'
+  | 'ROUND_WORK_FOLDER_CONFLICT'
+  | 'ROUND_REPOSITORY_MISSING'
 
 export type TRoundErrorDetails = Readonly<Record<string, string>>

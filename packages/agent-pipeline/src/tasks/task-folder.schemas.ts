@@ -43,7 +43,30 @@ export const sessionFinishedRecordSchema = z.object({
   usage: sessionUsageSchema.optional()
 })
 
+const worktreeOpenedFieldsSchema = z.object({
+  type: z.literal('worktree-opened'),
+  openedAt: z.iso.datetime(),
+  worktreeDirectory: z.string().min(1),
+  branch: z.string().min(1)
+})
+
+export const createdWorktreeRecordSchema = worktreeOpenedFieldsSchema.extend({
+  baseRef: z.string().min(1),
+  baseCommit: z.string().min(1),
+  isCreated: z.literal(true)
+})
+
+export const existingWorktreeRecordSchema = worktreeOpenedFieldsSchema.extend({
+  isCreated: z.literal(false)
+})
+
+export const worktreeOpenedRecordSchema = z.discriminatedUnion('isCreated', [
+  createdWorktreeRecordSchema,
+  existingWorktreeRecordSchema
+])
+
 export const taskJournalRecordSchema = z.discriminatedUnion('type', [
   sessionStartedRecordSchema,
-  sessionFinishedRecordSchema
+  sessionFinishedRecordSchema,
+  worktreeOpenedRecordSchema
 ])

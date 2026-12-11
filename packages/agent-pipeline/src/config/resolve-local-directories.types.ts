@@ -1,6 +1,8 @@
 export type TLocalDirectories = {
   readonly dataDirectory: string
   readonly workspaceDirectory: string
+  readonly worktreesDirectory: string
+  readonly repositoryDirectory?: string
   readonly rulesDirectory?: string
 }
 

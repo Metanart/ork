@@ -8,13 +8,20 @@ import { ROUND_ROLES } from './round-roles.js'
 
 const countSchema = z.number().int().nonnegative()
 
+const workDirectorySchema = z
+  .string()
+  .refine((workDirectory) => isAbsolute(workDirectory), 'The work folder is not an absolute path')
+
+const branchSchema = z.string().min(1)
+
 export const roundTaskSchema = z.object({
   taskId: z.string(),
   task: z.string().min(1),
-  workDirectory: z
-    .string()
-    .refine((workDirectory) => isAbsolute(workDirectory), 'The work folder is not an absolute path')
-    .optional()
+  workDirectory: workDirectorySchema.optional()
+})
+
+export const taskRoundsInputSchema = roundTaskSchema.extend({
+  baseRef: z.string().min(1).optional()
 })
 
 export const finishedDocumentSchema = z.object({
@@ -46,6 +53,8 @@ export const roundSchema = z.object({
 })
 
 export const taskRoundsSchema = roundTaskSchema.extend({
+  workDirectory: workDirectorySchema,
+  branch: branchSchema.optional(),
   taskDirectory: z.string().min(1),
   rounds: z.array(roundSchema)
 })
@@ -53,5 +62,7 @@ export const taskRoundsSchema = roundTaskSchema.extend({
 export const taskRoundsResultSchema = z.object({
   outcome: roundOutcomeSchema,
   taskDirectory: z.string().min(1),
+  workDirectory: workDirectorySchema,
+  branch: branchSchema.optional(),
   rounds: z.array(roundSchema)
 })

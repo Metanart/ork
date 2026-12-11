@@ -1,5 +1,11 @@
 export { GithubSettingsError } from './github-settings-error.js'
-export { dataDirectory, rulesDirectory, workspaceDirectory } from './local-directories.js'
+export {
+  dataDirectory,
+  repositoryDirectory,
+  rulesDirectory,
+  workspaceDirectory,
+  worktreesDirectory
+} from './local-directories.js'
 export { readGithubSettings } from './read-github-settings.js'
 export type {
   TEnvironment,

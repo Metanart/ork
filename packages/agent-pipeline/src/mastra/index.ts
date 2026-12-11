@@ -6,7 +6,7 @@ import {
 } from '@metanart/agent-pipeline-builder'
 
 import { createAgentsFromPresets } from '@/agents'
-import { workspaceDirectory } from '@/config'
+import { repositoryDirectory, workspaceDirectory, worktreesDirectory } from '@/config'
 import { selectRoundAgents } from '@/rounds'
 import { createDevelopAndReviewWorkflow, DEVELOP_AND_REVIEW_WORKFLOW_ID } from '@/workflows'
 
@@ -27,7 +27,9 @@ export const mastra = new Mastra({
       ...selectRoundAgents({ agentByName, agentPresetByName }),
       documentKindPresetByKind,
       tasksDirectory: workspaceDirectory,
-      roundLimit: ROUND_LIMIT
+      roundLimit: ROUND_LIMIT,
+      worktreeSettings:
+        repositoryDirectory === undefined ? undefined : { repositoryDirectory, worktreesDirectory }
     })
   }
 })

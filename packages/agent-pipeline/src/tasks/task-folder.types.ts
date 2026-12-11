@@ -1,10 +1,13 @@
 import type { z } from 'zod'
 
 import type {
+  createdWorktreeRecordSchema,
+  existingWorktreeRecordSchema,
   sessionFinishedRecordSchema,
   sessionStartedRecordSchema,
   sessionUsageSchema,
-  taskJournalRecordSchema
+  taskJournalRecordSchema,
+  worktreeOpenedRecordSchema
 } from './task-folder.schemas.js'
 
 export type TTaskFolder = {
@@ -56,6 +59,16 @@ export type TSessionUsage = z.infer<typeof sessionUsageSchema>
 export type TSessionStartedRecord = z.infer<typeof sessionStartedRecordSchema>
 
 export type TSessionFinishedRecord = z.infer<typeof sessionFinishedRecordSchema>
+
+export type TWorktreeOpenedRecord = z.infer<typeof worktreeOpenedRecordSchema>
+
+type TCreatedWorktreeRecord = z.infer<typeof createdWorktreeRecordSchema>
+
+type TExistingWorktreeRecord = z.infer<typeof existingWorktreeRecordSchema>
+
+export type TRecordTaskWorktreeOptions =
+  | Omit<TCreatedWorktreeRecord, 'type' | 'openedAt'>
+  | Omit<TExistingWorktreeRecord, 'type' | 'openedAt'>
 
 export type TTaskJournalRecord = z.infer<typeof taskJournalRecordSchema>
 
