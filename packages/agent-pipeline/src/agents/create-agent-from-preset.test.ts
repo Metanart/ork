@@ -13,6 +13,8 @@ import {
 import { openSessionDocuments } from './documents/open-session-documents.js'
 import { readFinishedDocumentKinds } from './documents/read-finished-document-kinds.js'
 import { resolveDocumentFilePath } from './documents/session-document-paths.js'
+import { resolveGivenDocumentsDirectory } from './given-documents/given-document-paths.js'
+import { openGivenDocuments } from './given-documents/open-given-documents.js'
 import { createSessionRequestContext } from './session/session-request-context.js'
 import { writeFilledDocumentText } from './test-fixtures/document-texts.js'
 import {
@@ -41,6 +43,7 @@ const FINISH_REPORT: TScriptedAnswer = {
   toolCalls: [{ toolName: 'finish-document', input: { documentKind: 'report' } }]
 }
 const SAY_DONE: TScriptedAnswer = { text: 'The work is done.' }
+const GIVEN_REPORT_TEXT = 'The report of another agent.'
 const WRITE_FINDINGS: TScriptedAnswer = {
   toolCalls: [
     {
@@ -215,6 +218,31 @@ function readSystemText(scriptedModel: TScriptedModel): string {
         : false
     )
   )
+}
+
+async function runGivenDocumentSession(
+  answers: readonly TScriptedAnswer[],
+  hasGivenDocuments = true
+): Promise<{ readonly sessionDirectory: string; readonly scriptedModel: TScriptedModel }> {
+  const temporaryDirectory = await createTemporaryDirectory()
+  const sessionDirectory = join(temporaryDirectory, 'session')
+  const givenReportPath = join(temporaryDirectory, 'report.md')
+  await writeFile(givenReportPath, GIVEN_REPORT_TEXT)
+  await openGivenDocuments({
+    sessionDirectory,
+    givenDocumentPaths: hasGivenDocuments ? [givenReportPath] : []
+  })
+  await openSessionDocuments({
+    sessionDirectory,
+    writtenDocumentKinds: buildDeveloperPreset().writtenDocumentKinds,
+    documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND
+  })
+  const scriptedModel = createScriptedModel(answers)
+  await createDeveloperAgent(scriptedModel).generate('Go on with the work.', {
+    requestContext: createSessionRequestContext({ sessionDirectory }),
+    maxSteps: answers.length
+  })
+  return { sessionDirectory, scriptedModel }
 }
 
 function matchToolResult(toolName: string, toolOutput: unknown): unknown {
@@ -716,5 +744,55 @@ describe('a reviewer in a session', () => {
       })
     )
     expect(await readSessionVerdict(sessionDirectory)).toBeNull()
+  })
+})
+
+describe('an agent in a session with given documents', () => {
+  it('reads a document given to the session', async () => {
+    const { scriptedModel } = await runGivenDocumentSession([
+      {
+        toolCalls: [
+          { toolName: 'mastra_workspace_read_file', input: { path: '/given-documents/report.md' } }
+        ]
+      },
+      SAY_DONE
+    ])
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(GIVEN_REPORT_TEXT)
+  })
+
+  it('cannot change a document given to the session', async () => {
+    const { sessionDirectory } = await runGivenDocumentSession([
+      {
+        toolCalls: [
+          {
+            toolName: 'mastra_workspace_write_file',
+            input: { path: '/given-documents/report.md', content: 'A changed report.' }
+          }
+        ]
+      },
+      SAY_DONE
+    ])
+
+    expect(
+      await readFile(join(resolveGivenDocumentsDirectory(sessionDirectory), 'report.md'), 'utf8')
+    ).toBe(GIVEN_REPORT_TEXT)
+  })
+
+  it('is told where the documents given to the session are', async () => {
+    const { scriptedModel } = await runGivenDocumentSession([SAY_DONE])
+
+    expect(readSystemText(scriptedModel)).toContain(
+      JSON.stringify(
+        '\n\nDocuments given to you are files that you can read and cannot change: ' +
+          '/given-documents/report.md.'
+      ).slice(1, -1)
+    )
+  })
+
+  it('is told nothing about given documents in a session that was given none', async () => {
+    const { scriptedModel } = await runGivenDocumentSession([SAY_DONE], false)
+
+    expect(readSystemText(scriptedModel)).not.toContain('given')
   })
 })

@@ -1,6 +1,7 @@
 import type { TAgentPreset, TWrittenDocumentKind } from '@metanart/agent-pipeline-builder'
 
 import { formatDocumentMountPath } from '../documents/session-document-paths.js'
+import { formatGivenDocumentMountPath } from '../given-documents/given-document-paths.js'
 import { FINISH_DOCUMENT_TOOL_NAME } from '../tools/agent-tool-names.js'
 import { WORK_MOUNT_PATH } from '../workspace/work-mount-path.js'
 
@@ -24,6 +25,14 @@ function formatDocumentLocationInstructions(
       FINISH_DOCUMENT_TOOL_NAME +
       '" when it is complete.'
   ].join(' ')
+}
+
+function formatGivenDocumentInstructions(givenDocumentNames: readonly string[]): string {
+  return (
+    'Documents given to you are files that you can read and cannot change: ' +
+    givenDocumentNames.map(formatGivenDocumentMountPath).join(', ') +
+    '.'
+  )
 }
 
 function formatWorkFolderInstructions({ capabilities }: TAgentPreset): string {
@@ -54,7 +63,8 @@ function formatWorkFolderInstructions({ capabilities }: TAgentPreset): string {
 
 export function buildAgentInstructions({
   agentPreset,
-  hasWorkDirectory
+  hasWorkDirectory,
+  givenDocumentNames
 }: TBuildAgentInstructionsOptions): string {
   const { instructions, writtenDocumentKinds } = agentPreset
   return [
@@ -62,6 +72,7 @@ export function buildAgentInstructions({
     writtenDocumentKinds.length === 0
       ? ''
       : formatDocumentLocationInstructions(writtenDocumentKinds),
+    givenDocumentNames.length === 0 ? '' : formatGivenDocumentInstructions(givenDocumentNames),
     hasWorkDirectory ? formatWorkFolderInstructions(agentPreset) : ''
   ]
     .filter((paragraph) => paragraph !== '')

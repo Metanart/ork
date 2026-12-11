@@ -1,5 +1,6 @@
 import { Agent } from '@mastra/core/agent'
 
+import { readGivenDocumentNames } from './given-documents/read-given-document-names.js'
 import { buildAgentInstructions } from './instructions/build-agent-instructions.js'
 import { findSessionDirectory, findWorkDirectory } from './session/session-request-context.js'
 import { createAgentTools } from './tools/create-agent-tools.js'
@@ -10,6 +11,12 @@ import { AgentAdapterError } from './agent-adapter-error.js'
 const TOOL_CALL_CONCURRENCY = 1
 
 const resolveModelByName: TAgentModelResolver = (modelName) => modelName
+
+async function readSessionGivenDocumentNames(
+  sessionDirectory: string | undefined
+): Promise<string[]> {
+  return sessionDirectory === undefined ? [] : readGivenDocumentNames(sessionDirectory)
+}
 
 export function createAgentFromPreset({
   agentPresetName,
@@ -29,23 +36,29 @@ export function createAgentFromPreset({
   return new Agent({
     id: agentPresetName,
     name: agentPresetName,
-    instructions: ({ requestContext }) =>
+    instructions: async ({ requestContext }) =>
       buildAgentInstructions({
         agentPreset,
-        hasWorkDirectory: findWorkDirectory(requestContext) !== undefined
+        hasWorkDirectory: findWorkDirectory(requestContext) !== undefined,
+        givenDocumentNames: await readSessionGivenDocumentNames(
+          findSessionDirectory(requestContext)
+        )
       }),
     model: resolveModel(modelName),
     tools: createAgentTools({ agentPresetName, agentPreset, documentKindPresetByKind }),
     defaultOptions: { toolCallConcurrency: TOOL_CALL_CONCURRENCY },
-    workspace: ({ requestContext }) => {
+    workspace: async ({ requestContext }) => {
       const sessionDirectory = findSessionDirectory(requestContext)
-      return sessionDirectory === undefined
-        ? undefined
-        : createSessionWorkspace({
-            sessionDirectory,
-            workDirectory: findWorkDirectory(requestContext),
-            agentPreset
-          })
+      if (sessionDirectory === undefined) {
+        return undefined
+      }
+      const givenDocumentNames = await readGivenDocumentNames(sessionDirectory)
+      return createSessionWorkspace({
+        sessionDirectory,
+        workDirectory: findWorkDirectory(requestContext),
+        agentPreset,
+        hasGivenDocuments: givenDocumentNames.length > 0
+      })
     }
   })
 }
