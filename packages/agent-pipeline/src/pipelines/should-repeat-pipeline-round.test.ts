@@ -93,6 +93,18 @@ describe('shouldRepeatPipelineRound', () => {
     expect(isRepeated).toBe(false)
   })
 
+  it('repeats no round that required changes in a run that a limit of the pipeline stopped', () => {
+    const isRepeated = shouldRepeatPipelineRound({
+      pipelineRun: {
+        ...runDevelopCycle(['changes-required']),
+        stop: { scope: 'pipeline', limit: 'pipeline-step-count' }
+      },
+      cyclePreset: buildDevelopCyclePreset(3)
+    })
+
+    expect(isRepeated).toBe(false)
+  })
+
   it('repeats no round in a cycle that ran no round', () => {
     const isRepeated = shouldRepeatPipelineRound({
       pipelineRun: runDevelopCycle([]),

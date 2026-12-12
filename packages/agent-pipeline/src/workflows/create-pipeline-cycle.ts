@@ -5,7 +5,8 @@ import {
   reviewPipelineWorkStep,
   runPipelineWorkStep,
   shouldRepeatPipelineRound,
-  startPipelineCycle
+  startPipelineCycle,
+  stopPipelineRunAtLimits
 } from '@/pipelines'
 
 import { workedPipelineRunSchema } from './pipeline-workflow.schemas.js'
@@ -18,17 +19,38 @@ import type {
 export function createPipelineCycle({
   workflowId,
   cyclePreset,
+  pipelineLimits,
   ...pipelineSettings
 }: TCreatePipelineCycleOptions): TPipelineCycleStep {
   const startStep = createStep({
     id: 'start',
     inputSchema: pipelineRunSchema,
     outputSchema: pipelineRunSchema,
-    execute: ({ inputData, bail }) =>
-      Promise.resolve(
-        startPipelineCycle({ pipelineRun: inputData, cycleName: cyclePreset.name }) ??
-          bail(inputData)
-      )
+    execute: ({ inputData, bail }) => {
+      const startedRun = startPipelineCycle({ pipelineRun: inputData, cycleName: cyclePreset.name })
+      if (startedRun === undefined) {
+        return Promise.resolve(bail(inputData))
+      }
+      const stoppedRun = stopPipelineRunAtLimits({
+        pipelineRun: inputData,
+        pipelineLimits,
+        startingScope: 'cycle'
+      })
+      return Promise.resolve(stoppedRun === undefined ? startedRun : bail(stoppedRun))
+    }
+  })
+  const startRoundStep = createStep({
+    id: 'start-round',
+    inputSchema: pipelineRunSchema,
+    outputSchema: pipelineRunSchema,
+    execute: ({ inputData, bail }) => {
+      const stoppedRun = stopPipelineRunAtLimits({
+        pipelineRun: inputData,
+        pipelineLimits,
+        startingScope: 'round'
+      })
+      return Promise.resolve(stoppedRun === undefined ? inputData : bail(stoppedRun))
+    }
   })
   const workStep = createStep({
     id: 'work',
@@ -56,7 +78,8 @@ export function createPipelineCycle({
         workflowId,
         pipelineRun,
         cyclePreset,
-        workSession
+        workSession,
+        pipelineLimits
       })
   })
   const roundStep = createWorkflow({
@@ -64,6 +87,7 @@ export function createPipelineCycle({
     inputSchema: pipelineRunSchema,
     outputSchema: pipelineRunSchema
   })
+    .then(startRoundStep)
     .then(workStep)
     .then(reviewStep)
     .commit() as TPipelineRoundStep

@@ -68,7 +68,14 @@ export function createPipelineWorkflow({
   return pipelinePreset.cycles
     .reduce(
       (workflow, cyclePreset) =>
-        workflow.then(createPipelineCycle({ ...pipelineSettings, workflowId, cyclePreset })),
+        workflow.then(
+          createPipelineCycle({
+            ...pipelineSettings,
+            workflowId,
+            cyclePreset,
+            pipelineLimits: pipelinePreset.limits
+          })
+        ),
       openedWorkflow
     )
     .then(concludeStep)

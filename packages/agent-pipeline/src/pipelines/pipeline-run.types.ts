@@ -23,7 +23,8 @@ import type {
   pipelineRunInputSchema,
   pipelineRunResultSchema,
   pipelineRunSchema,
-  pipelineSessionSchema
+  pipelineSessionSchema,
+  pipelineStopSchema
 } from './pipeline-run.schemas.js'
 
 export type TFinishedDocument = z.infer<typeof finishedDocumentSchema>
@@ -35,6 +36,8 @@ export type TPipelineRoundOutcome = z.infer<typeof pipelineRoundOutcomeSchema>
 export type TPipelineRound = z.infer<typeof pipelineRoundSchema>
 
 export type TPipelineCycleRun = z.infer<typeof pipelineCycleRunSchema>
+
+export type TPipelineStop = z.infer<typeof pipelineStopSchema>
 
 export type TPipelineRun = z.infer<typeof pipelineRunSchema>
 
@@ -82,6 +85,7 @@ export type TRunPipelineWorkStepOptions = TWorkflowRunIds &
 export type TReviewPipelineWorkStepOptions = TRunPipelineWorkStepOptions & {
   /** The session of the work step in the round that the review step ends. */
   readonly workSession: TPipelineSession
+  readonly pipelineLimits: TPipelinePreset['limits']
 }
 
 export type TRunPipelineStepSessionOptions = TRunPipelineWorkStepOptions & {
@@ -161,6 +165,10 @@ type TPipelineLimitSettings = TPipelinePreset['limits']
 
 type TPipelineCycleLimitSettings = TPipelineCyclePreset['limits']
 
+export type TPipelineStopEffect = NonNullable<
+  TPipelineLimitSettings[keyof TPipelineLimitSettings]
+>['stopEffect']
+
 type TPipelineRoundLimitSettings = TPipelineCyclePreset['round']['limits']
 
 type TPipelineStepLimitSettings = TPipelineStepPreset['limits']
@@ -169,9 +177,7 @@ export type TEnforcedPipelineLimit =
   | {
       readonly scope: 'pipeline'
       readonly limit: keyof TPipelineLimitSettings
-      readonly stopEffect: NonNullable<
-        TPipelineLimitSettings[keyof TPipelineLimitSettings]
-      >['stopEffect']
+      readonly stopEffect: TPipelineStopEffect
     }
   | {
       readonly scope: 'cycle'
@@ -203,4 +209,12 @@ export type TPipelineLimitScopeDetails =
 export type TPipelineLimitScopeSettings = {
   readonly scopeDetails: TPipelineLimitScopeDetails
   readonly limitSettings: Readonly<Record<string, { readonly stopEffect: string } | null>>
+}
+
+export type TPipelineStartingScope = Exclude<TPipelineLimitScopeDetails['scope'], 'pipeline'>
+
+export type TStopPipelineRunAtLimitsOptions = {
+  readonly pipelineRun: TPipelineRun
+  readonly pipelineLimits: TPipelinePreset['limits']
+  readonly startingScope: TPipelineStartingScope
 }

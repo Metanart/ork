@@ -2,6 +2,8 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+import { buildPipelinePreset } from '@metanart/agent-pipeline-builder'
+
 import { readTaskJournal } from '@/tasks'
 import {
   ARCHITECT_ANSWERS_WITH_DESIGN,
@@ -9,6 +11,7 @@ import {
   createScriptedPipelineAgents,
   createScriptedRoundAgent,
   createWriteDocumentAnswer,
+  DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
   FINISH_DESIGN,
   FINISH_FINDINGS,
   openScriptedPipelineRun,
@@ -272,6 +275,88 @@ describe('reviewPipelineWorkStep after a work session that a limit ended', () =>
       },
       rounds: [{ outcome: 'not-finished', sessions: [workSession] }],
       reviewerCallCount: 0
+    })
+  })
+})
+
+async function runDesignRoundWithStepCount(
+  architectAnswers: readonly TScriptedAnswer[],
+  stepCountStopEffect: 'end-after-pipeline-step' | 'end-after-round'
+): Promise<TReviewedRound> {
+  const scriptedPipelineRun = await openScriptedPipelineRun({
+    tasksDirectory: join(await createTemporaryDirectory(), 'tasks'),
+    answersByAgentPresetName: {
+      architect: architectAnswers,
+      reviewer: REVIEWER_ANSWERS_WITH_APPROVAL
+    }
+  })
+  const { pipelineRun, designCyclePreset, scriptedAgents, stepOptions } = scriptedPipelineRun
+  const stepRunOptions = { ...stepOptions, pipelineRun, cyclePreset: designCyclePreset }
+  const workSession = await runPipelineWorkStep(stepRunOptions)
+  const { limits: pipelineLimits } = buildPipelinePreset(
+    {
+      ...DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+      limits: { 'pipeline-step-count': 1 },
+      limitStopEffects: { 'pipeline-step-count': stepCountStopEffect }
+    },
+    scriptedAgents.agentPresetByName
+  )
+  return {
+    ...scriptedPipelineRun,
+    workSession,
+    reviewedRun: await reviewPipelineWorkStep({ ...stepRunOptions, workSession, pipelineLimits })
+  }
+}
+
+describe('reviewPipelineWorkStep with a step count of the pipeline', () => {
+  it('adds a round that did not finish without a review when the work step reached the step count', async () => {
+    const { reviewedRun, workSession, scriptedAgents } = await runDesignRoundWithStepCount(
+      ARCHITECT_ANSWERS_WITH_DESIGN,
+      'end-after-pipeline-step'
+    )
+
+    expect({
+      rounds: reviewedRun.cycles.at(-1)?.rounds,
+      stop: reviewedRun.stop,
+      reviewerCallCount: scriptedAgents.scriptedModelByName.reviewer.prompts.length
+    }).toEqual({
+      rounds: [{ outcome: 'not-finished', sessions: [workSession] }],
+      stop: { scope: 'pipeline', limit: 'pipeline-step-count' },
+      reviewerCallCount: 0
+    })
+  })
+
+  it('reviews the work when the step count lets the round of the work step finish', async () => {
+    const { reviewedRun } = await runDesignRoundWithStepCount(
+      ARCHITECT_ANSWERS_WITH_DESIGN,
+      'end-after-round'
+    )
+
+    expect({ rounds: reviewedRun.cycles.at(-1)?.rounds, stop: reviewedRun.stop }).toEqual({
+      rounds: [
+        {
+          outcome: 'approved',
+          sessions: [
+            expect.objectContaining({ stepKind: 'work' }),
+            expect.objectContaining({ stepKind: 'review', verdict: 'approved' })
+          ]
+        }
+      ],
+      stop: undefined
+    })
+  })
+
+  it('records no stop of the step count when the work step finished no result for a review', async () => {
+    const { reviewedRun } = await runDesignRoundWithStepCount([SAY_DONE], 'end-after-pipeline-step')
+
+    expect({ rounds: reviewedRun.cycles.at(-1)?.rounds, stop: reviewedRun.stop }).toEqual({
+      rounds: [
+        {
+          outcome: 'not-finished',
+          sessions: [expect.objectContaining({ stepKind: 'work', finishedDocuments: [] })]
+        }
+      ],
+      stop: undefined
     })
   })
 })
