@@ -1,6 +1,8 @@
 import type { TKernelErrorCode } from '../errors/errors.js'
 import { KernelError } from '../errors/errors.js'
 import type { IKey, TKeyKind } from '../keys/keys.js'
+import { getKeyOwnerId } from '../keys/keys.js'
+import { KERNEL_ID } from '../module-id/module-id.js'
 
 export interface IActingModule {
   readonly id: string
@@ -18,7 +20,8 @@ export function freezeActingModule(module: IActingModule): IActingModule {
 }
 
 export function assertKeyOwnership(module: IActingModule, key: IKey): void {
-  if (key.isKernel || key.ownerId !== module.id) {
+  const ownerId = getKeyOwnerId(key.id)
+  if (ownerId === KERNEL_ID || ownerId !== module.id) {
     throw new KernelError('KEY_NAMESPACE_MISMATCH', {
       message: `Module "${module.id}" does not own the key "${key.id}"`,
       moduleId: module.id
@@ -27,7 +30,7 @@ export function assertKeyOwnership(module: IActingModule, key: IKey): void {
 }
 
 export function assertHostKeyOwnership(key: IKey): void {
-  if (!key.isKernel) {
+  if (getKeyOwnerId(key.id) !== KERNEL_ID) {
     throw new KernelError('KEY_NAMESPACE_MISMATCH', {
       message: `The key "${key.id}" is not a kernel key`
     })
@@ -35,8 +38,9 @@ export function assertHostKeyOwnership(key: IKey): void {
 }
 
 export function assertKeyAccess(module: IActingModule, key: IKey): void {
+  const ownerId = getKeyOwnerId(key.id)
   const isAllowed =
-    key.isKernel || key.ownerId === module.id || module.dependsOn.includes(key.ownerId)
+    ownerId === KERNEL_ID || ownerId === module.id || module.dependsOn.includes(ownerId)
   if (!isAllowed) {
     throw new KernelError(accessDeniedCodesByKeyKind[key.kind], {
       message: `Module "${module.id}" has no access to the key "${key.id}"`,

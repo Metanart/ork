@@ -49,7 +49,7 @@ export function createExtensionPointRegistry(
     if (contributionsByKeyId.has(key.id)) {
       throw new KernelError('DUPLICATE_EXTENSION_POINT', {
         message: `The extension point "${key.id}" is already declared`,
-        ...(moduleId === undefined ? {} : { moduleId })
+        moduleId
       })
     }
     contributionsByKeyId.set(key.id, [])
@@ -68,7 +68,7 @@ export function createExtensionPointRegistry(
     if (contributions === undefined) {
       throw new KernelError('EXTENSION_POINT_NOT_FOUND', {
         message: `The extension point "${key.id}" is not declared`,
-        ...(moduleId === undefined ? {} : { moduleId })
+        moduleId
       })
     }
     return contributions

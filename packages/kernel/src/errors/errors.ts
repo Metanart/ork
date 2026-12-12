@@ -1,6 +1,7 @@
 export type TKernelErrorCode =
   | 'INVALID_ID'
   | 'INVALID_MANIFEST'
+  | 'INVALID_DEFINITION'
   | 'DUPLICATE_MODULE'
   | 'MISSING_DEPENDENCY'
   | 'DEPENDENCY_CYCLE'
@@ -17,6 +18,7 @@ export type TKernelErrorCode =
   | 'STOP_FAILED'
   | 'MODULE_SOURCE_FAILED'
   | 'DUPLICATE_CONTEXT_FIELD'
+  | 'INVALID_CONTEXT_EXTENSION'
 
 export interface IMissingDependency {
   readonly moduleId: string
@@ -48,7 +50,7 @@ export type TKernelErrorDetails<GCode extends TKernelErrorCode> =
 
 interface IKernelErrorBaseOptions {
   readonly message: string
-  readonly moduleId?: string
+  readonly moduleId?: string | undefined
   readonly cause?: unknown
 }
 
@@ -115,9 +117,11 @@ function hasKernelErrorMark(error: unknown): error is KernelError {
   return typeof error === 'object' && error !== null && kernelErrorMark in error
 }
 
+export function isKernelError(error: unknown): error is KernelError
 export function isKernelError<GCode extends TKernelErrorCode>(
   error: unknown,
   code: GCode
-): error is KernelError<GCode> {
-  return hasKernelErrorMark(error) && error.code === code
+): error is KernelError<GCode>
+export function isKernelError(error: unknown, code?: TKernelErrorCode): boolean {
+  return hasKernelErrorMark(error) && (code === undefined || error.code === code)
 }

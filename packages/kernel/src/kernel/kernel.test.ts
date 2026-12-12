@@ -7,16 +7,17 @@ import {
   expectKernelError,
   expectKernelErrorRejection
 } from '../../test/fixtures/expect-kernel-error.js'
+import { installFakeConsole } from '../../test/fixtures/fake-console.js'
 import { createRecordingLogger } from '../../test/fixtures/recording-logger.js'
-import { KernelError } from '../errors/errors.js'
+import { isKernelError, KernelError } from '../errors/errors.js'
 import type { TKernelState } from '../kernel-state/kernel-state.js'
 import { createEventKey, createExtensionPointKey, createServiceKey } from '../keys/keys.js'
-import type { TLogLevel } from '../logger/logger.js'
+import type { ILogger } from '../logger/logger.js'
 import type { IModuleContext } from '../module-context/module-context.js'
-import type { IModuleManifest } from '../module-definition/module-definition.js'
 import { defineModule } from '../module-definition/module-definition.js'
+import type { IModuleManifest } from '../module-manifest/module-manifest.js'
 
-import type { IKernel } from './kernel.js'
+import type { IKernel, IKernelOptions } from './kernel.js'
 import { createKernel } from './kernel.js'
 
 interface IUsersService {
@@ -30,11 +31,6 @@ interface IMenuItem {
 interface IDeferred {
   readonly promise: Promise<void>
   readonly resolve: () => void
-}
-
-interface IConsoleCall {
-  readonly level: TLogLevel
-  readonly values: readonly unknown[]
 }
 
 interface IClock {
@@ -84,10 +80,20 @@ function createServerContext(): IServerContext {
   return { http: { route: () => {} } }
 }
 
+class ServerContext implements IServerContext {
+  readonly http = { route: (): void => {} }
+}
+
 function listReachableValues(context: object): readonly unknown[] {
   return Object.values(context).flatMap((field: unknown) =>
     typeof field === 'object' && field !== null ? [field, ...Object.values(field)] : [field]
   )
+}
+
+function createKernelWithUntypedModules(modules: unknown): IKernel {
+  const options: IKernelOptions = { modules: [] }
+  Reflect.set(options, 'modules', modules)
+  return createKernel(options)
 }
 
 function createDeferred(): IDeferred {
@@ -102,24 +108,6 @@ async function flushMicrotasks(): Promise<void> {
   for (let turn = 0; turn < 20; turn += 1) {
     await Promise.resolve()
   }
-}
-
-function installFakeConsole(): readonly IConsoleCall[] {
-  const calls: IConsoleCall[] = []
-  const createRecordingMethod =
-    (level: TLogLevel) =>
-    (...values: unknown[]): void => {
-      calls.push({ level, values })
-    }
-  vi.stubGlobal('console', {
-    debug: createRecordingMethod('debug'),
-    info: createRecordingMethod('info'),
-    warn: createRecordingMethod('warn'),
-    error: createRecordingMethod('error'),
-    log: () => {},
-    trace: () => {}
-  })
-  return calls
 }
 
 describe('createKernel', () => {
@@ -519,36 +507,95 @@ describe('createKernel', () => {
       expect(journal.entries.slice(2)).toEqual(['stop billing'])
     })
 
-    it('does not deliver an event to a module that has already stopped', async () => {
+    it('rejects an event published by a stop hook with INVALID_STATE in the STOP_FAILED failures', async () => {
       const journal = createCallJournal()
-      const receivedPayloads: string[] = []
       const kernel = createKernel({
         modules: [
           journal.defineModule({
             id: 'users',
-            start: async (context) => {
-              await context.eventBus.publish(userRemovedKey, 'published in start')
-            },
             stop: async (context) => {
               await context.eventBus.publish(userRemovedKey, 'published in stop')
-            }
-          }),
-          journal.defineModule({
-            id: 'audit',
-            dependsOn: ['users'],
-            register: (context) => {
-              context.eventBus.subscribe(userRemovedKey, (payload) => {
-                receivedPayloads.push(payload)
-              })
             }
           })
         ]
       })
       await kernel.start()
 
-      await kernel.stop()
+      const error = await kernel.stop().then(
+        () => undefined,
+        (rejection: unknown) => rejection
+      )
 
-      expect(receivedPayloads).toEqual(['published in start'])
+      expectKernelError(error, 'STOP_FAILED')
+      expect(error.details.failures.map(({ moduleId }) => moduleId)).toEqual(['users'])
+      expect(isKernelError(error.details.failures[0]?.cause, 'INVALID_STATE')).toBe(true)
+    })
+
+    it('calls the stop hook of a module only after its running event handler has finished', async () => {
+      const journal = createCallJournal()
+      const handlerReleased = createDeferred()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'audit',
+            register: (context) => {
+              context.eventBus.subscribe(shutdownRequestedKey, async () => {
+                await handlerReleased.promise
+                journal.record('handler audit finished')
+              })
+            }
+          })
+        ]
+      })
+      await kernel.start()
+      const publishing = kernel.publishKernelEvent(shutdownRequestedKey, 'requested')
+
+      const stopping = kernel.stop()
+      await flushMicrotasks()
+      const stopEntriesBeforeRelease = journal.entries.slice(2)
+      handlerReleased.resolve()
+      await stopping
+      await publishing
+
+      expect(stopEntriesBeforeRelease).toEqual([])
+      expect(journal.entries.slice(2)).toEqual(['handler audit finished', 'stop audit'])
+    })
+
+    it('logs the failure of a running event handler before the stop hook of its module and completes stop', async () => {
+      const journal = createCallJournal()
+      const handlerReleased = createDeferred()
+      const logger: ILogger = {
+        debug: () => {},
+        info: () => {},
+        warn: () => {},
+        error: (_message, fields) => {
+          journal.record(`error ${String(fields?.moduleId)}`)
+        }
+      }
+      const kernel = createKernel({
+        logger,
+        modules: [
+          journal.defineModule({
+            id: 'audit',
+            register: (context) => {
+              context.eventBus.subscribe(shutdownRequestedKey, async () => {
+                await handlerReleased.promise
+                throw new Error('audit handler failed')
+              })
+            }
+          })
+        ]
+      })
+      await kernel.start()
+      const publishing = kernel.publishKernelEvent(shutdownRequestedKey, 'requested')
+
+      const stopping = kernel.stop()
+      await flushMicrotasks()
+      handlerReleased.resolve()
+      await expect(stopping).resolves.toBeUndefined()
+      await publishing
+
+      expect(journal.entries.slice(2)).toEqual(['error audit', 'stop audit'])
     })
   })
 
@@ -818,6 +865,47 @@ describe('createKernel', () => {
       expect(moduleSource).toHaveBeenCalledTimes(1)
     })
 
+    it.each([[{ default: [] }], [undefined], ['users'], [new Set()]])(
+      'rejects start with MODULE_SOURCE_FAILED carrying no cause when the asynchronous module source returns %s, which is not a list',
+      async (returnedModules) => {
+        const kernel = createKernelWithUntypedModules(async () => returnedModules)
+
+        const starting = kernel.start()
+
+        await expectKernelErrorRejection(starting, 'MODULE_SOURCE_FAILED')
+        await expect(starting).rejects.not.toHaveProperty('cause')
+      }
+    )
+
+    it.each([[{ default: [] }], [null], ['users'], [new Set()]])(
+      'creates a kernel in the created state when the static module source %s is not a list',
+      (modules) => {
+        const kernel = createKernelWithUntypedModules(modules)
+
+        expect(kernel.getState()).toBe('created')
+      }
+    )
+
+    it.each([[{ default: [] }], [null], ['users'], [new Set()]])(
+      'rejects start with MODULE_SOURCE_FAILED carrying no cause when the static module source %s is not a list',
+      async (modules) => {
+        const kernel = createKernelWithUntypedModules(modules)
+
+        const starting = kernel.start()
+
+        await expectKernelErrorRejection(starting, 'MODULE_SOURCE_FAILED')
+        await expect(starting).rejects.not.toHaveProperty('cause')
+      }
+    )
+
+    it('is in the failed state after the module source returns something that is not a list', async () => {
+      const kernel = createKernelWithUntypedModules(async () => ({ default: [] }))
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(kernel.getState()).toBe('failed')
+    })
+
     it('rejects start with DUPLICATE_MODULE, not MODULE_SOURCE_FAILED, when the asynchronous module source returns two modules with the same id', async () => {
       const journal = createCallJournal()
       const kernel = createKernel({
@@ -1031,6 +1119,71 @@ describe('createKernel', () => {
       await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
     })
 
+    it('rejects start with INVALID_DEFINITION carrying no module id when the module list holds a value that is not an object', async () => {
+      const journal = createCallJournal()
+      const modules = [journal.defineModule({ id: 'users' })]
+      Reflect.set(modules, 1, null)
+      const kernel = createKernel({ modules })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'INVALID_DEFINITION')
+      await expect(starting).rejects.toHaveProperty('moduleId', undefined)
+    })
+
+    it('rejects start with INVALID_DEFINITION carrying the module id when a plain definition has no register hook', async () => {
+      const journal = createCallJournal()
+      const definition = journal.createDefinition({ id: 'billing', dependsOn: ['users'] })
+      Reflect.deleteProperty(definition, 'register')
+      const kernel = createKernel({ modules: [journal.defineModule({ id: 'users' }), definition] })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'INVALID_DEFINITION')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
+    })
+
+    it('rejects start with INVALID_DEFINITION carrying the module id when a plain definition has a stop hook that is not a function', async () => {
+      const journal = createCallJournal()
+      const definition = journal.createDefinition({ id: 'billing', dependsOn: ['users'] })
+      Reflect.set(definition, 'stop', 42)
+      const kernel = createKernel({ modules: [journal.defineModule({ id: 'users' }), definition] })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'INVALID_DEFINITION')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
+    })
+
+    it('rejects start with INVALID_MANIFEST carrying the module id when a plain definition has no version', async () => {
+      const journal = createCallJournal()
+      const definition = journal.createDefinition({ id: 'billing', dependsOn: ['users'] })
+      Reflect.deleteProperty(definition, 'version')
+      const kernel = createKernel({ modules: [journal.defineModule({ id: 'users' }), definition] })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'INVALID_MANIFEST')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
+    })
+
+    it('calls no hook of any module, valid ones included, when a module definition has a hook that is not a function', async () => {
+      const journal = createCallJournal()
+      const definition = journal.createDefinition({ id: 'billing', dependsOn: ['users'] })
+      Reflect.set(definition, 'start', true)
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({ id: 'users' }),
+          definition,
+          journal.defineModule({ id: 'app', dependsOn: ['billing'] })
+        ]
+      })
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(journal.entries).toEqual([])
+    })
+
     it('checks the module definitions before it resolves the module order', async () => {
       const journal = createCallJournal()
       const kernel = createKernel({
@@ -1097,7 +1250,7 @@ describe('createKernel', () => {
   })
 
   describe('register failures', () => {
-    it('calls no further hook after a register hook fails', async () => {
+    it('calls the stop hooks of the failed module and of the modules registered before it in reverse module order and no other hook', async () => {
       const journal = createCallJournal()
       const kernel = createKernel({
         modules: [
@@ -1115,7 +1268,12 @@ describe('createKernel', () => {
 
       await expect(kernel.start()).rejects.toThrow()
 
-      expect(journal.entries).toEqual(['register users', 'register billing'])
+      expect(journal.entries).toEqual([
+        'register users',
+        'register billing',
+        'stop billing',
+        'stop users'
+      ])
     })
 
     it('rejects start with LIFECYCLE_FAILED carrying the id of the failed module and the original cause', async () => {
@@ -1164,10 +1322,15 @@ describe('createKernel', () => {
       await expectKernelErrorRejection(starting, 'LIFECYCLE_FAILED')
       await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
       await expect(starting).rejects.toHaveProperty('cause', cause)
-      expect(journal.entries).toEqual(['register users', 'register billing'])
+      expect(journal.entries).toEqual([
+        'register users',
+        'register billing',
+        'stop billing',
+        'stop users'
+      ])
     })
 
-    it('attaches no rollback failures to a register failure', async () => {
+    it('attaches no rollback failures when the rollback after a register failure succeeds', async () => {
       const journal = createCallJournal()
       const kernel = createKernel({
         modules: [
@@ -1181,6 +1344,102 @@ describe('createKernel', () => {
       })
 
       await expect(kernel.start()).rejects.toHaveProperty('details.failures', [])
+    })
+
+    it('keeps stopping the registered modules and attaches the rollback failures with module ids and causes to LIFECYCLE_FAILED after a register failure', async () => {
+      const journal = createCallJournal()
+      const registerCause = new Error('billing register failed')
+      const billingCause = new Error('billing stop failed')
+      const usersCause = new Error('users stop rejected')
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            stop: async () => {
+              await Promise.resolve()
+              throw usersCause
+            }
+          }),
+          journal.defineModule({
+            id: 'billing',
+            dependsOn: ['users'],
+            register: () => {
+              throw registerCause
+            },
+            stop: () => {
+              throw billingCause
+            }
+          })
+        ]
+      })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'LIFECYCLE_FAILED')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
+      await expect(starting).rejects.toHaveProperty('cause', registerCause)
+      await expect(starting).rejects.toHaveProperty('details.failures', [
+        { moduleId: 'billing', cause: billingCause },
+        { moduleId: 'users', cause: usersCause }
+      ])
+      expect(journal.entries.slice(2)).toEqual(['stop billing', 'stop users'])
+    })
+
+    it('is in the stopping state while stop hooks run during the rollback after a register failure', async () => {
+      const journal = createCallJournal()
+      const observedStates: TKernelState[] = []
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            stop: () => {
+              observedStates.push(kernel.getState())
+            }
+          }),
+          journal.defineModule({
+            id: 'billing',
+            dependsOn: ['users'],
+            register: () => {
+              throw new Error('billing register failed')
+            }
+          })
+        ]
+      })
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(observedStates).toEqual(['stopping'])
+    })
+
+    it('rejects an event published by a stop hook during the rollback after a register failure with INVALID_STATE in the rollback failures', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            stop: async (context) => {
+              await context.eventBus.publish(userRemovedKey, 'published in rollback')
+            }
+          }),
+          journal.defineModule({
+            id: 'billing',
+            dependsOn: ['users'],
+            register: () => {
+              throw new Error('billing register failed')
+            }
+          })
+        ]
+      })
+
+      const error = await kernel.start().then(
+        () => undefined,
+        (rejection: unknown) => rejection
+      )
+
+      expectKernelError(error, 'LIFECYCLE_FAILED')
+      expect(error.moduleId).toBe('billing')
+      expect(error.details.failures.map(({ moduleId }) => moduleId)).toEqual(['users'])
+      expect(isKernelError(error.details.failures[0]?.cause, 'INVALID_STATE')).toBe(true)
     })
 
     it('is in the failed state after a register hook fails', async () => {
@@ -1203,7 +1462,7 @@ describe('createKernel', () => {
   })
 
   describe('start failures', () => {
-    it('stops the previously started modules in reverse order and starts no further module', async () => {
+    it('stops every registered module in reverse module order, the failed and the not started ones included, and starts no further module', async () => {
       const journal = createCallJournal()
       const kernel = createKernel({
         modules: [
@@ -1230,6 +1489,8 @@ describe('createKernel', () => {
         'start users',
         'start billing',
         'start app',
+        'stop reports',
+        'stop app',
         'stop billing',
         'stop users'
       ])
@@ -1297,7 +1558,7 @@ describe('createKernel', () => {
       expect(kernel.getState()).toBe('failed')
     })
 
-    it('keeps stopping the started modules when a stop hook fails during the rollback', async () => {
+    it('keeps stopping the registered modules when a stop hook fails during the rollback', async () => {
       const journal = createCallJournal()
       const kernel = createKernel({
         modules: [
@@ -1321,7 +1582,44 @@ describe('createKernel', () => {
 
       await expect(kernel.start()).rejects.toThrow()
 
-      expect(journal.entries.slice(6)).toEqual(['stop billing', 'stop users'])
+      expect(journal.entries.slice(6)).toEqual(['stop app', 'stop billing', 'stop users'])
+    })
+
+    it('attaches the stop failures of the failed module and of a module that was not started to LIFECYCLE_FAILED', async () => {
+      const journal = createCallJournal()
+      const appStopCause = new Error('app stop failed')
+      const reportsStopCause = new Error('reports stop failed')
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({ id: 'users' }),
+          journal.defineModule({
+            id: 'app',
+            dependsOn: ['users'],
+            start: () => {
+              throw new Error('app start failed')
+            },
+            stop: () => {
+              throw appStopCause
+            }
+          }),
+          journal.defineModule({
+            id: 'reports',
+            dependsOn: ['app'],
+            stop: () => {
+              throw reportsStopCause
+            }
+          })
+        ]
+      })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'LIFECYCLE_FAILED')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'app')
+      await expect(starting).rejects.toHaveProperty('details.failures', [
+        { moduleId: 'reports', cause: reportsStopCause },
+        { moduleId: 'app', cause: appStopCause }
+      ])
     })
 
     it('attaches the rollback failures with module ids and causes to LIFECYCLE_FAILED', async () => {
@@ -1367,132 +1665,25 @@ describe('createKernel', () => {
       expect(kernel.getState()).toBe('failed')
     })
 
-    it('does not deliver an event published during the rollback to the module whose start hook failed when it subscribed in its register hook', async () => {
+    it('calls the stop hook of a module during the rollback only after its running event handler has finished', async () => {
       const journal = createCallJournal()
-      const receivingModuleIds: string[] = []
+      const handlerReleased = createDeferred()
       const kernel = createKernel({
         modules: [
           journal.defineModule({
             id: 'users',
-            register: (context) => {
-              context.eventBus.subscribe(userRemovedKey, () => {
-                receivingModuleIds.push('users')
-              })
-            },
-            stop: async (context) => {
-              await context.eventBus.publish(userRemovedKey, 'published in rollback')
-            }
-          }),
-          journal.defineModule({
-            id: 'billing',
-            dependsOn: ['users'],
-            register: (context) => {
-              context.eventBus.subscribe(userRemovedKey, () => {
-                receivingModuleIds.push('billing')
-              })
-            },
-            start: () => {
-              throw new Error('billing start failed')
-            }
-          }),
-          journal.defineModule({ id: 'audit', dependsOn: ['users'] })
-        ]
-      })
-
-      await expect(kernel.start()).rejects.toThrow()
-
-      expect(receivingModuleIds).toEqual(['users'])
-    })
-
-    it('does not deliver an event published during the rollback to the module whose start hook failed when it subscribed in that start hook', async () => {
-      const journal = createCallJournal()
-      const receivingModuleIds: string[] = []
-      const kernel = createKernel({
-        modules: [
-          journal.defineModule({
-            id: 'users',
-            register: (context) => {
-              context.eventBus.subscribe(userRemovedKey, () => {
-                receivingModuleIds.push('users')
-              })
-            },
-            stop: async (context) => {
-              await context.eventBus.publish(userRemovedKey, 'published in rollback')
-            }
-          }),
-          journal.defineModule({
-            id: 'billing',
-            dependsOn: ['users'],
             start: (context) => {
-              context.eventBus.subscribe(userRemovedKey, () => {
-                receivingModuleIds.push('billing')
-              })
-              throw new Error('billing start failed')
-            }
-          }),
-          journal.defineModule({ id: 'audit', dependsOn: ['users'] })
-        ]
-      })
-
-      await expect(kernel.start()).rejects.toThrow()
-
-      expect(receivingModuleIds).toEqual(['users'])
-    })
-
-    it('does not deliver an event published during the rollback to a module that was not started', async () => {
-      const journal = createCallJournal()
-      const receivingModuleIds: string[] = []
-      const kernel = createKernel({
-        modules: [
-          journal.defineModule({
-            id: 'users',
-            register: (context) => {
-              context.eventBus.subscribe(userRemovedKey, () => {
-                receivingModuleIds.push('users')
-              })
-            },
-            stop: async (context) => {
-              await context.eventBus.publish(userRemovedKey, 'published in rollback')
-            }
-          }),
-          journal.defineModule({
-            id: 'billing',
-            dependsOn: ['users'],
-            start: () => {
-              throw new Error('billing start failed')
+              void context.eventBus.publish(userRemovedKey, 'published in start')
             }
           }),
           journal.defineModule({
             id: 'audit',
             dependsOn: ['users'],
             register: (context) => {
-              context.eventBus.subscribe(userRemovedKey, () => {
-                receivingModuleIds.push('audit')
+              context.eventBus.subscribe(userRemovedKey, async () => {
+                await handlerReleased.promise
+                journal.record('handler audit finished')
               })
-            }
-          })
-        ]
-      })
-
-      await expect(kernel.start()).rejects.toThrow()
-
-      expect(receivingModuleIds).toEqual(['users'])
-    })
-
-    it('delivers an event published during the rollback to a started module that is not stopped yet', async () => {
-      const journal = createCallJournal()
-      const receivedPayloads: string[] = []
-      const kernel = createKernel({
-        modules: [
-          journal.defineModule({
-            id: 'users',
-            register: (context) => {
-              context.eventBus.subscribe(userRemovedKey, (payload) => {
-                receivedPayloads.push(payload)
-              })
-            },
-            stop: async (context) => {
-              await context.eventBus.publish(userRemovedKey, 'published in rollback')
             }
           }),
           journal.defineModule({
@@ -1501,17 +1692,28 @@ describe('createKernel', () => {
             start: () => {
               throw new Error('billing start failed')
             }
-          }),
-          journal.defineModule({ id: 'audit', dependsOn: ['users'] })
+          })
         ]
       })
 
-      await expect(kernel.start()).rejects.toThrow()
+      const starting = kernel.start()
+      await flushMicrotasks()
+      const stopEntriesBeforeRelease = journal.entries.filter(
+        (entry) => entry.startsWith('stop') || entry.startsWith('handler')
+      )
+      handlerReleased.resolve()
+      await expect(starting).rejects.toThrow()
 
-      expect(receivedPayloads).toEqual(['published in rollback'])
+      expect(stopEntriesBeforeRelease).toEqual(['stop billing'])
+      expect(journal.entries.slice(6)).toEqual([
+        'stop billing',
+        'handler audit finished',
+        'stop audit',
+        'stop users'
+      ])
     })
 
-    it('is in the starting state while stop hooks run during the rollback', async () => {
+    it('is in the stopping state while stop hooks run during the rollback after a start failure', async () => {
       const journal = createCallJournal()
       const observedStates: TKernelState[] = []
       const kernel = createKernel({
@@ -1535,10 +1737,40 @@ describe('createKernel', () => {
 
       await expect(kernel.start()).rejects.toThrow()
 
-      expect(observedStates).toEqual(['starting'])
+      expect(observedStates).toEqual(['stopping'])
     })
 
-    it('rejects start with LIFECYCLE_FAILED carrying the id of the failed module when an event is published during the rollback', async () => {
+    it('rejects a subscription from a stop hook during the rollback with INVALID_STATE in the rollback failures', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            stop: (context) => {
+              context.eventBus.subscribe(userRemovedKey, () => {})
+            }
+          }),
+          journal.defineModule({
+            id: 'billing',
+            dependsOn: ['users'],
+            start: () => {
+              throw new Error('billing start failed')
+            }
+          })
+        ]
+      })
+
+      const error = await kernel.start().then(
+        () => undefined,
+        (rejection: unknown) => rejection
+      )
+
+      expectKernelError(error, 'LIFECYCLE_FAILED')
+      expect(error.details.failures.map(({ moduleId }) => moduleId)).toEqual(['users'])
+      expect(isKernelError(error.details.failures[0]?.cause, 'INVALID_STATE')).toBe(true)
+    })
+
+    it('rejects an event published by a stop hook during the rollback after a start failure with INVALID_STATE in the rollback failures', async () => {
       const journal = createCallJournal()
       const kernel = createKernel({
         modules: [
@@ -1551,31 +1783,25 @@ describe('createKernel', () => {
           journal.defineModule({
             id: 'billing',
             dependsOn: ['users'],
-            register: (context) => {
-              context.eventBus.subscribe(userRemovedKey, () => {})
-            },
             start: () => {
               throw new Error('billing start failed')
-            }
-          }),
-          journal.defineModule({
-            id: 'audit',
-            dependsOn: ['users'],
-            register: (context) => {
-              context.eventBus.subscribe(userRemovedKey, () => {})
             }
           })
         ]
       })
 
-      const starting = kernel.start()
+      const error = await kernel.start().then(
+        () => undefined,
+        (rejection: unknown) => rejection
+      )
 
-      await expectKernelErrorRejection(starting, 'LIFECYCLE_FAILED')
-      await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
-      await expect(starting).rejects.toHaveProperty('details.failures', [])
+      expectKernelError(error, 'LIFECYCLE_FAILED')
+      expect(error.moduleId).toBe('billing')
+      expect(error.details.failures.map(({ moduleId }) => moduleId)).toEqual(['users'])
+      expect(isKernelError(error.details.failures[0]?.cause, 'INVALID_STATE')).toBe(true)
     })
 
-    it('is in the failed state after a rollback during which an event is published', async () => {
+    it('is in the failed state after a rollback in which a stop hook publishes an event', async () => {
       const journal = createCallJournal()
       const kernel = createKernel({
         modules: [
@@ -2472,6 +2698,22 @@ describe('createKernel', () => {
 
       await expectKernelErrorRejection(publishing, 'INVALID_STATE')
     })
+
+    it('rejects a kernel event the host publishes while the kernel is stopping with INVALID_STATE', async () => {
+      const journal = createCallJournal()
+      const usersStopped = createDeferred()
+      const kernel = createKernel({
+        modules: [journal.defineModule({ id: 'users', stop: () => usersStopped.promise })]
+      })
+      await kernel.start()
+      const stopping = kernel.stop()
+
+      const publishing = kernel.publishKernelEvent(shutdownRequestedKey, 'update')
+
+      await expectKernelErrorRejection(publishing, 'INVALID_STATE')
+      usersStopped.resolve()
+      await stopping
+    })
   })
 
   describe('logger', () => {
@@ -2531,6 +2773,44 @@ describe('createKernel', () => {
         moduleId: 'audit',
         cause
       })
+    })
+
+    it('starts when the logger the host gives fails to record an event handler error during start', async () => {
+      installFakeConsole()
+      const journal = createCallJournal()
+      const failLogging = (): never => {
+        throw new Error('log transport is down')
+      }
+      const logger: ILogger = {
+        debug: failLogging,
+        info: failLogging,
+        warn: failLogging,
+        error: failLogging
+      }
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({
+            id: 'users',
+            start: async (context) => {
+              await context.eventBus.publish(userRemovedKey, 'user-1')
+            }
+          }),
+          journal.defineModule({
+            id: 'audit',
+            dependsOn: ['users'],
+            register: (context) => {
+              context.eventBus.subscribe(userRemovedKey, () => {
+                throw new Error('audit handler failed')
+              })
+            }
+          })
+        ],
+        logger
+      })
+
+      await kernel.start()
+
+      expect(kernel.getState()).toBe('running')
     })
 
     it('does not write to the console when the host gives a logger', async () => {
@@ -2862,6 +3142,51 @@ describe('createKernel', () => {
       const kernel = createKernel({
         modules: [journal.defineModule({ id: 'users' })],
         contextExtension: () => ({ logger })
+      })
+
+      await expect(kernel.start()).rejects.toThrow()
+
+      expect(kernel.getState()).toBe('failed')
+    })
+
+    it('rejects start with INVALID_CONTEXT_EXTENSION carrying the id of the module the context extension returns a class instance for', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({ id: 'users' }),
+          journal.defineModule({ id: 'billing', dependsOn: ['users'] })
+        ],
+        contextExtension: (manifest): IServerContext =>
+          manifest.id === 'billing' ? new ServerContext() : createServerContext()
+      })
+
+      const starting = kernel.start()
+
+      await expectKernelErrorRejection(starting, 'INVALID_CONTEXT_EXTENSION')
+      await expect(starting).rejects.toHaveProperty('moduleId', 'billing')
+    })
+
+    it('calls no register hook, not even of the modules before it, when the context extension returns a class instance for a module that is not the first', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [
+          journal.defineModule({ id: 'users' }),
+          journal.defineModule({ id: 'billing', dependsOn: ['users'] })
+        ],
+        contextExtension: (manifest): IServerContext =>
+          manifest.id === 'billing' ? new ServerContext() : createServerContext()
+      })
+
+      await expectKernelErrorRejection(kernel.start(), 'INVALID_CONTEXT_EXTENSION')
+
+      expect(journal.entries).toEqual([])
+    })
+
+    it('is in the failed state after the context extension returns a class instance', async () => {
+      const journal = createCallJournal()
+      const kernel = createKernel({
+        modules: [journal.defineModule({ id: 'users' })],
+        contextExtension: () => new ServerContext()
       })
 
       await expect(kernel.start()).rejects.toThrow()

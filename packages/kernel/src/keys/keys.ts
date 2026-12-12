@@ -25,15 +25,23 @@ export interface IExtensionPointKey<in out GContribution> extends ITypedKey<
 
 export interface IEventKey<in out GPayload> extends ITypedKey<'event', GPayload> {}
 
+const KEY_ID_SEPARATOR = '.'
+
+export function getKeyOwnerId(keyId: string): string {
+  const [ownerId = ''] = keyId.split(KEY_ID_SEPARATOR)
+  return ownerId
+}
+
 function createKey<GKind extends TKeyKind, GValue>(
   kind: GKind,
   keyId: string
 ): ITypedKey<GKind, GValue> {
-  const [ownerId = '', ...nameSegments] = keyId.split('.')
-  const isValid = nameSegments.length > 0 && [ownerId, ...nameSegments].every(isValidModuleIdFormat)
+  const segments = keyId.split(KEY_ID_SEPARATOR)
+  const isValid = segments.length > 1 && segments.every(isValidModuleIdFormat)
   if (!isValid) {
     throw new KernelError('INVALID_ID', { message: `Invalid key id "${keyId}"` })
   }
+  const ownerId = getKeyOwnerId(keyId)
   const key: IKey<GKind> = { kind, id: keyId, ownerId, isKernel: ownerId === KERNEL_ID }
   return Object.freeze(key) as ITypedKey<GKind, GValue>
 }

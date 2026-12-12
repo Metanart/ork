@@ -15,8 +15,8 @@ import { createExtensionPointRegistry } from '../extension-point/extension-point
 import type { IKernelStateHolder } from '../kernel-state/kernel-state.js'
 import { createKernelStateHolder } from '../kernel-state/kernel-state.js'
 import { createEventKey, createExtensionPointKey, createServiceKey } from '../keys/keys.js'
-import type { IModuleManifest } from '../module-definition/module-definition.js'
 import { defineModule } from '../module-definition/module-definition.js'
+import type { IModuleManifest } from '../module-manifest/module-manifest.js'
 import type { IServiceRegistry } from '../service-registry/service-registry.js'
 import { createServiceRegistry } from '../service-registry/service-registry.js'
 
@@ -100,6 +100,18 @@ function createUsersService(): IUsersService {
 
 function createHttpServer(): IHttpServer {
   return { route: () => {} }
+}
+
+class DatabaseContext {
+  readonly databaseName = 'billing'
+
+  describeDatabase(): string {
+    return `database ${this.databaseName}`
+  }
+}
+
+function createFieldsWithoutPrototype(): { readonly databaseName: string } {
+  return Object.assign(Object.create(null) as object, { databaseName: 'billing' })
 }
 
 describe('createModuleContext', () => {
@@ -487,6 +499,89 @@ describe('createModuleContext', () => {
 
       expectKernelError(error, 'DUPLICATE_CONTEXT_FIELD')
       expect(error.moduleId).toBe('billing')
+    })
+
+    it('rejects a context extension that returns a class instance with INVALID_CONTEXT_EXTENSION carrying the module id', () => {
+      const { createContextOptions } = createTestKernel()
+
+      const error = captureError(() =>
+        createModuleContext({
+          ...createContextOptions(billingManifest),
+          contextExtension: () => new DatabaseContext()
+        })
+      )
+
+      expectKernelError(error, 'INVALID_CONTEXT_EXTENSION')
+      expect(error.moduleId).toBe('billing')
+    })
+
+    it('rejects a context extension that returns an array with INVALID_CONTEXT_EXTENSION', () => {
+      const { createContextOptions } = createTestKernel()
+
+      const error = captureError(() =>
+        createModuleContext({
+          ...createContextOptions(billingManifest),
+          contextExtension: () => [createHttpServer()]
+        })
+      )
+
+      expectKernelError(error, 'INVALID_CONTEXT_EXTENSION')
+    })
+
+    it('rejects a context extension that returns a field with a getter with INVALID_CONTEXT_EXTENSION carrying the module id', () => {
+      const { createContextOptions } = createTestKernel()
+
+      const error = captureError(() =>
+        createModuleContext({
+          ...createContextOptions(billingManifest),
+          contextExtension: () => ({
+            get databaseName(): string {
+              return 'billing'
+            }
+          })
+        })
+      )
+
+      expectKernelError(error, 'INVALID_CONTEXT_EXTENSION')
+      expect(error.moduleId).toBe('billing')
+    })
+
+    it('rejects a context extension that returns a non-enumerable field with INVALID_CONTEXT_EXTENSION', () => {
+      const { createContextOptions } = createTestKernel()
+
+      const error = captureError(() =>
+        createModuleContext({
+          ...createContextOptions(billingManifest),
+          contextExtension: () =>
+            Object.defineProperty({}, 'databaseName', { value: 'billing', enumerable: false })
+        })
+      )
+
+      expectKernelError(error, 'INVALID_CONTEXT_EXTENSION')
+    })
+
+    it('adds the fields of a context extension that returns an object without a prototype', () => {
+      const { createContextOptions } = createTestKernel()
+
+      const context = createModuleContext({
+        ...createContextOptions(billingManifest),
+        contextExtension: createFieldsWithoutPrototype
+      })
+
+      expect(context.databaseName).toBe('billing')
+    })
+
+    it('keeps a class instance held in a field of the context extension as it is', () => {
+      const { createContextOptions } = createTestKernel()
+      const database = new DatabaseContext()
+
+      const context = createModuleContext({
+        ...createContextOptions(billingManifest),
+        contextExtension: () => ({ database })
+      })
+
+      expect(context.database).toBe(database)
+      expect(context.database.describeDatabase()).toBe('database billing')
     })
   })
 })

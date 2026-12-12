@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { captureError } from '../../test/fixtures/capture-error.js'
 import { expectKernelError } from '../../test/fixtures/expect-kernel-error.js'
+import { installFailingConsole, installFakeConsole } from '../../test/fixtures/fake-console.js'
 import {
   createActingModule,
   moveStateHolderFromRegisteringTo,
@@ -13,6 +14,7 @@ import { isKernelError } from '../errors/errors.js'
 import type { IKernelStateHolder, TKernelState } from '../kernel-state/kernel-state.js'
 import { createKernelStateHolder } from '../kernel-state/kernel-state.js'
 import { createEventKey } from '../keys/keys.js'
+import type { ILogger } from '../logger/logger.js'
 
 import type { IEventBus } from './event-bus.js'
 import { createEventBus } from './event-bus.js'
@@ -56,6 +58,21 @@ function createTestEventBus(state: TKernelState = 'registering'): ITestEventBus 
   return { eventBus, stateHolder, records }
 }
 
+function createEventBusWithFailingLogger(loggerError: Error): Omit<ITestEventBus, 'records'> {
+  const stateHolder = createKernelStateHolder()
+  moveStateHolderTo(stateHolder, 'registering')
+  const failLogging = (): never => {
+    throw loggerError
+  }
+  const logger: ILogger = {
+    debug: failLogging,
+    info: failLogging,
+    warn: failLogging,
+    error: failLogging
+  }
+  return { eventBus: createEventBus({ stateHolder, logger }), stateHolder }
+}
+
 function createDeferred(): IDeferred {
   let resolve: () => void = () => {}
   const promise = new Promise<void>((resolvePromise) => {
@@ -75,6 +92,10 @@ function findErrorRecords(records: readonly ILogRecord[]): readonly ILogRecord[]
 }
 
 describe('createEventBus', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   describe('delivery', () => {
     it('delivers the payload to a subscriber that depends on the owner', async () => {
       const { eventBus, stateHolder } = createTestEventBus()
@@ -151,21 +172,18 @@ describe('createEventBus', () => {
       expect(payloads).toEqual([{ invoiceId: 'inv-1' }])
     })
 
-    it.each(['starting', 'running', 'stopping'] as const)(
-      'publishes in the %s state',
-      async (state) => {
-        const { eventBus, stateHolder } = createTestEventBus()
-        const payloads: IInvoicePaid[] = []
-        eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, (payload) => {
-          payloads.push(payload)
-        })
-        moveStateHolderFromRegisteringTo(stateHolder, state)
+    it.each(['starting', 'running'] as const)('publishes in the %s state', async (state) => {
+      const { eventBus, stateHolder } = createTestEventBus()
+      const payloads: IInvoicePaid[] = []
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, (payload) => {
+        payloads.push(payload)
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, state)
 
-        await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: 'inv-1' })
+      await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: 'inv-1' })
 
-        expect(payloads).toEqual([{ invoiceId: 'inv-1' }])
-      }
-    )
+      expect(payloads).toEqual([{ invoiceId: 'inv-1' }])
+    })
 
     it('completes publishing only after an asynchronous handler has finished', async () => {
       const { eventBus, stateHolder } = createTestEventBus()
@@ -380,6 +398,96 @@ describe('createEventBus', () => {
     })
   })
 
+  describe('logger failures', () => {
+    it('completes publishing successfully when the logger fails to record a handler error', async () => {
+      installFakeConsole()
+      const { eventBus, stateHolder } = createEventBusWithFailingLogger(
+        new Error('log transport is down')
+      )
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {
+        throw new Error('notifications failed')
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+
+      await expect(
+        eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: 'inv-1' })
+      ).resolves.toBeUndefined()
+    })
+
+    it('completes publishing only after the other handlers have finished when the logger fails', async () => {
+      installFakeConsole()
+      const { eventBus, stateHolder } = createEventBusWithFailingLogger(
+        new Error('log transport is down')
+      )
+      const auditReleased = createDeferred()
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {
+        throw new Error('notifications failed')
+      })
+      eventBus.createModuleEventBus(audit).subscribe(invoicePaidKey, async () => {
+        await auditReleased.promise
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+      let isPublishingCompleted = false
+
+      const publishing = eventBus
+        .createModuleEventBus(billing)
+        .publish(invoicePaidKey, { invoiceId: 'inv-1' })
+        .then(() => {
+          isPublishingCompleted = true
+        })
+      await flushMicrotasks()
+      const isCompletedWhileAuditRuns = isPublishingCompleted
+      auditReleased.resolve()
+      await publishing
+
+      expect(isCompletedWhileAuditRuns).toBe(false)
+      expect(isPublishingCompleted).toBe(true)
+    })
+
+    it('writes the handler error and the logger error to the console when the logger fails', async () => {
+      const consoleCalls = installFakeConsole()
+      const loggerError = new Error('log transport is down')
+      const handlerError = new Error('notifications failed')
+      const { eventBus, stateHolder } = createEventBusWithFailingLogger(loggerError)
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {
+        throw handlerError
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+
+      await eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: 'inv-1' })
+
+      expect(consoleCalls).toEqual([
+        {
+          level: 'error',
+          values: [
+            expect.any(String),
+            {
+              moduleId: 'notifications',
+              keyId: 'billing.invoice-paid',
+              cause: handlerError,
+              loggerError
+            }
+          ]
+        }
+      ])
+    })
+
+    it('completes publishing successfully when both the logger and the console fail', async () => {
+      installFailingConsole()
+      const { eventBus, stateHolder } = createEventBusWithFailingLogger(
+        new Error('log transport is down')
+      )
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {
+        throw new Error('notifications failed')
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+
+      await expect(
+        eventBus.createModuleEventBus(billing).publish(invoicePaidKey, { invoiceId: 'inv-1' })
+      ).resolves.toBeUndefined()
+    })
+  })
+
   describe('rejections', () => {
     it('rejects publishing an event of a dependency with KEY_NAMESPACE_MISMATCH', async () => {
       const { eventBus } = createTestEventBus('running')
@@ -500,7 +608,7 @@ describe('createEventBus', () => {
   })
 
   describe('states', () => {
-    it.each(['created', 'registering'] as const)(
+    it.each(['created', 'registering', 'stopping'] as const)(
       'rejects publishing in the %s state with INVALID_STATE',
       async (state) => {
         const { eventBus } = createTestEventBus(state)
@@ -620,6 +728,113 @@ describe('createEventBus', () => {
     })
   })
 
+  describe('running handlers', () => {
+    it('waits until the running handlers of a module have finished', async () => {
+      const { eventBus, stateHolder } = createTestEventBus()
+      const handlerReleased = createDeferred()
+      const calls: string[] = []
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, async () => {
+        await handlerReleased.promise
+        calls.push('handler finished')
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+      const publishing = eventBus
+        .createModuleEventBus(billing)
+        .publish(invoicePaidKey, { invoiceId: 'inv-1' })
+
+      const waiting = eventBus.waitForModuleHandlers('notifications').then(() => {
+        calls.push('waiting finished')
+      })
+      handlerReleased.resolve()
+      await waiting
+      await publishing
+
+      expect(calls).toEqual(['handler finished', 'waiting finished'])
+    })
+
+    it('waits for a running handler of a module after the subscriptions of the module are removed', async () => {
+      const { eventBus, stateHolder } = createTestEventBus()
+      const handlerReleased = createDeferred()
+      const calls: string[] = []
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, async () => {
+        await handlerReleased.promise
+        calls.push('handler finished')
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+      const publishing = eventBus
+        .createModuleEventBus(billing)
+        .publish(invoicePaidKey, { invoiceId: 'inv-1' })
+
+      eventBus.unsubscribeModuleHandlers('notifications')
+      const waiting = eventBus.waitForModuleHandlers('notifications').then(() => {
+        calls.push('waiting finished')
+      })
+      handlerReleased.resolve()
+      await waiting
+      await publishing
+
+      expect(calls).toEqual(['handler finished', 'waiting finished'])
+    })
+
+    it('does not wait for the running handlers of other modules', async () => {
+      const { eventBus, stateHolder } = createTestEventBus()
+      const auditReleased = createDeferred()
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, () => {})
+      eventBus.createModuleEventBus(audit).subscribe(invoicePaidKey, async () => {
+        await auditReleased.promise
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+      const publishing = eventBus
+        .createModuleEventBus(billing)
+        .publish(invoicePaidKey, { invoiceId: 'inv-1' })
+      let isWaitingFinished = false
+
+      const waiting = eventBus.waitForModuleHandlers('notifications').then(() => {
+        isWaitingFinished = true
+      })
+      await flushMicrotasks()
+      const isFinishedWhileAuditRuns = isWaitingFinished
+      auditReleased.resolve()
+      await waiting
+      await publishing
+
+      expect(isFinishedWhileAuditRuns).toBe(true)
+    })
+
+    it('finishes waiting at once when a module has no running handlers', async () => {
+      const { eventBus } = createTestEventBus()
+      let isWaitingFinished = false
+
+      const waiting = eventBus.waitForModuleHandlers('notifications').then(() => {
+        isWaitingFinished = true
+      })
+      await flushMicrotasks()
+      const isFinishedAtOnce = isWaitingFinished
+      await waiting
+
+      expect(isFinishedAtOnce).toBe(true)
+    })
+
+    it('finishes waiting when a running handler of the module fails', async () => {
+      const { eventBus, stateHolder } = createTestEventBus()
+      const handlerReleased = createDeferred()
+      eventBus.createModuleEventBus(notifications).subscribe(invoicePaidKey, async () => {
+        await handlerReleased.promise
+        throw new Error('notifications handler failed')
+      })
+      moveStateHolderFromRegisteringTo(stateHolder, 'running')
+      const publishing = eventBus
+        .createModuleEventBus(billing)
+        .publish(invoicePaidKey, { invoiceId: 'inv-1' })
+
+      const waiting = eventBus.waitForModuleHandlers('notifications')
+      handlerReleased.resolve()
+
+      await expect(waiting).resolves.toBeUndefined()
+      await publishing
+    })
+  })
+
   describe('kernel events', () => {
     it('delivers a kernel event published by the host to a module without dependencies', async () => {
       const { eventBus, stateHolder } = createTestEventBus()
@@ -721,7 +936,7 @@ describe('createEventBus', () => {
       await expect(publishing).rejects.toHaveProperty('moduleId', 'users')
     })
 
-    it.each(['created', 'registering'] as const)(
+    it.each(['created', 'registering', 'stopping'] as const)(
       'rejects publishing a kernel event in the %s state with INVALID_STATE',
       async (state) => {
         const { eventBus } = createTestEventBus(state)

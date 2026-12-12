@@ -1,6 +1,9 @@
 import { assertType, describe, expectTypeOf, it } from 'vitest'
 
-import type { IModuleDefinition, IModuleManifest } from './module-definition.js'
+import type { IModuleContext } from '../module-context/module-context.js'
+import type { IModuleManifest } from '../module-manifest/module-manifest.js'
+
+import type { IModuleDefinition } from './module-definition.js'
 import { defineModule } from './module-definition.js'
 
 interface IServerContext {
@@ -60,6 +63,34 @@ describe('defineModule types', () => {
         expectTypeOf(context).toEqualTypeOf<IServerContext>()
       }
     })
+  })
+
+  it('passes the base module context to every hook when no context type is given', () => {
+    defineModule({
+      id: 'billing',
+      version: '1.0.0',
+      dependsOn: [],
+      register: (context) => {
+        expectTypeOf(context).toEqualTypeOf<IModuleContext>()
+      },
+      start: (context) => {
+        expectTypeOf(context).toEqualTypeOf<IModuleContext>()
+      },
+      stop: (context) => {
+        expectTypeOf(context).toEqualTypeOf<IModuleContext>()
+      }
+    })
+  })
+
+  it('returns a module definition of the base module context when no context type is given', () => {
+    const definition = defineModule({
+      id: 'billing',
+      version: '1.0.0',
+      dependsOn: [],
+      register: () => {}
+    })
+
+    expectTypeOf(definition).toEqualTypeOf<IModuleDefinition<IModuleContext>>()
   })
 
   it('does not give hooks access to context fields outside the environment context type', () => {
@@ -161,6 +192,25 @@ describe('defineModule types', () => {
 describe('IModuleDefinition types', () => {
   it('is a module manifest', () => {
     expectTypeOf<IModuleDefinition<IServerContext>>().toExtend<IModuleManifest>()
+  })
+
+  it('passes the base module context to the hooks when no context type is given', () => {
+    expectTypeOf<IModuleDefinition['register']>().parameter(0).toEqualTypeOf<IModuleContext>()
+  })
+
+  it('passes the base module context to the hooks of a definition a function returns as a module definition', () => {
+    function createBillingModule(): IModuleDefinition {
+      return defineModule({
+        id: 'billing',
+        version: '1.0.0',
+        dependsOn: [],
+        register: (context) => {
+          expectTypeOf(context).toEqualTypeOf<IModuleContext>()
+        }
+      })
+    }
+
+    assertType<IModuleDefinition>(createBillingModule())
   })
 
   it('types the manifest fields', () => {

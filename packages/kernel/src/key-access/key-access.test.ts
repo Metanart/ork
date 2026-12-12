@@ -43,6 +43,15 @@ function moduleOf(moduleId: string, ...dependsOn: string[]): IActingModule {
   return { id: moduleId, dependsOn }
 }
 
+function forgeKey(
+  kind: TKeyKind,
+  keyId: string,
+  claimedOwnerId: string,
+  isClaimedKernel: boolean
+): IKey {
+  return { kind, id: keyId, ownerId: claimedOwnerId, isKernel: isClaimedKernel }
+}
+
 describe('freezeActingModule', () => {
   it('copies the id and dependsOn of the passed module', () => {
     const module = moduleOf('billing', 'users', 'shell')
@@ -101,7 +110,7 @@ describe('freezeActingModule', () => {
   })
 })
 
-describe.each(keyKinds)('assertKeyOwnership with a $kind key', ({ create }) => {
+describe.each(keyKinds)('assertKeyOwnership with a $kind key', ({ kind, create }) => {
   it('accepts a key whose owner is the acting module', () => {
     const module = moduleOf('users')
     const key = create('users.repository')
@@ -203,9 +212,36 @@ describe.each(keyKinds)('assertKeyOwnership with a $kind key', ({ create }) => {
     expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
     expect(error).toHaveProperty('moduleId', 'users')
   })
+
+  it('rejects a key whose id belongs to another module even when it names the acting module as its owner', () => {
+    const module = moduleOf('intruder')
+    const key = forgeKey(kind, 'billing.api', 'intruder', false)
+
+    const error = captureError(() => assertKeyOwnership(module, key))
+
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+    expect(error).toHaveProperty('moduleId', 'intruder')
+  })
+
+  it('rejects a key whose id is a kernel key id even when it names the acting module as its owner and is not marked as a kernel key', () => {
+    const module = moduleOf('intruder')
+    const key = forgeKey(kind, 'kernel.shutdown', 'intruder', false)
+
+    const error = captureError(() => assertKeyOwnership(module, key))
+
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
+    expect(error).toHaveProperty('moduleId', 'intruder')
+  })
+
+  it('accepts a key whose id belongs to the acting module whatever owner the key names', () => {
+    const module = moduleOf('users')
+    const key = forgeKey(kind, 'users.repository', 'billing', false)
+
+    expect(() => assertKeyOwnership(module, key)).not.toThrow()
+  })
 })
 
-describe.each(keyKinds)('assertHostKeyOwnership with a $kind key', ({ create }) => {
+describe.each(keyKinds)('assertHostKeyOwnership with a $kind key', ({ kind, create }) => {
   it('accepts a kernel key', () => {
     const key = create('kernel.logger')
 
@@ -264,105 +300,146 @@ describe.each(keyKinds)('assertHostKeyOwnership with a $kind key', ({ create }) 
     expectKernelError(error, 'KEY_NAMESPACE_MISMATCH')
     expect(error.moduleId).toBeUndefined()
   })
-})
 
-describe.each(keyKinds)('assertKeyAccess with a $kind key', ({ create, accessDeniedCode }) => {
-  it('allows a key of the acting module itself', () => {
-    const module = moduleOf('users')
-    const key = create('users.repository')
+  it('rejects a key whose id belongs to a module even when it is marked as a kernel key', () => {
+    const key = forgeKey(kind, 'users.repository', 'kernel', true)
 
-    expect(() => assertKeyAccess(module, key)).not.toThrow()
-  })
+    const error = captureError(() => assertHostKeyOwnership(key))
 
-  it('allows a kernel key to a module without dependencies', () => {
-    const module = moduleOf('users')
-    const key = create('kernel.logger')
-
-    expect(() => assertKeyAccess(module, key)).not.toThrow()
-  })
-
-  it('allows a kernel key with a multi-segment name to a module with dependencies', () => {
-    const module = moduleOf('billing', 'users')
-    const key = create('kernel.lifecycle.started')
-
-    expect(() => assertKeyAccess(module, key)).not.toThrow()
-  })
-
-  it('allows a key of a module in dependsOn', () => {
-    const module = moduleOf('billing', 'users')
-    const key = create('users.repository')
-
-    expect(() => assertKeyAccess(module, key)).not.toThrow()
-  })
-
-  it('allows a key of every module in dependsOn', () => {
-    const module = moduleOf('billing', 'users', 'shell', 'audit')
-
-    expect(() => assertKeyAccess(module, create('users.repository'))).not.toThrow()
-    expect(() => assertKeyAccess(module, create('shell.menu'))).not.toThrow()
-    expect(() => assertKeyAccess(module, create('audit.entry.written'))).not.toThrow()
-  })
-
-  it(`denies a key of a transitive dependency with ${accessDeniedCode}`, () => {
-    const module = moduleOf('app', 'billing')
-    const key = create('users.repository')
-
-    const error = captureError(() => assertKeyAccess(module, key))
-
-    expect(isKernelError(error, accessDeniedCode)).toBe(true)
-  })
-
-  it(`denies a key of an unrelated module with ${accessDeniedCode}`, () => {
-    const module = moduleOf('billing')
-    const key = create('users.repository')
-
-    const error = captureError(() => assertKeyAccess(module, key))
-
-    expect(isKernelError(error, accessDeniedCode)).toBe(true)
-  })
-
-  it(`denies a key of an unrelated module to a module with other dependencies with ${accessDeniedCode}`, () => {
-    const module = moduleOf('billing', 'shell', 'audit')
-    const key = create('users.repository')
-
-    const error = captureError(() => assertKeyAccess(module, key))
-
-    expect(isKernelError(error, accessDeniedCode)).toBe(true)
-  })
-
-  it(`denies a key of a module that depends on the acting module with ${accessDeniedCode}`, () => {
-    const module = moduleOf('users')
-    const key = create('billing.invoice')
-
-    const error = captureError(() => assertKeyAccess(module, key))
-
-    expect(isKernelError(error, accessDeniedCode)).toBe(true)
-  })
-
-  it(`denies a key whose owner only starts with a dependency id with ${accessDeniedCode}`, () => {
-    const module = moduleOf('billing', 'users')
-    const key = create('users-admin.repository')
-
-    const error = captureError(() => assertKeyAccess(module, key))
-
-    expect(isKernelError(error, accessDeniedCode)).toBe(true)
-  })
-
-  it('puts the acting module id on the access error of a transitive dependency', () => {
-    const module = moduleOf('app', 'billing')
-    const key = create('users.repository')
-
-    const error = captureError(() => assertKeyAccess(module, key))
-
-    expect(error).toHaveProperty('moduleId', 'app')
-  })
-
-  it('puts the acting module id on the access error of an unrelated module', () => {
-    const module = moduleOf('billing')
-    const key = create('users.repository')
-
-    const error = captureError(() => assertKeyAccess(module, key))
-
-    expect(error).toHaveProperty('moduleId', 'billing')
+    expect(isKernelError(error, 'KEY_NAMESPACE_MISMATCH')).toBe(true)
   })
 })
+
+describe.each(keyKinds)(
+  'assertKeyAccess with a $kind key',
+  ({ kind, create, accessDeniedCode }) => {
+    it('allows a key of the acting module itself', () => {
+      const module = moduleOf('users')
+      const key = create('users.repository')
+
+      expect(() => assertKeyAccess(module, key)).not.toThrow()
+    })
+
+    it('allows a kernel key to a module without dependencies', () => {
+      const module = moduleOf('users')
+      const key = create('kernel.logger')
+
+      expect(() => assertKeyAccess(module, key)).not.toThrow()
+    })
+
+    it('allows a kernel key with a multi-segment name to a module with dependencies', () => {
+      const module = moduleOf('billing', 'users')
+      const key = create('kernel.lifecycle.started')
+
+      expect(() => assertKeyAccess(module, key)).not.toThrow()
+    })
+
+    it('allows a key of a module in dependsOn', () => {
+      const module = moduleOf('billing', 'users')
+      const key = create('users.repository')
+
+      expect(() => assertKeyAccess(module, key)).not.toThrow()
+    })
+
+    it('allows a key of every module in dependsOn', () => {
+      const module = moduleOf('billing', 'users', 'shell', 'audit')
+
+      expect(() => assertKeyAccess(module, create('users.repository'))).not.toThrow()
+      expect(() => assertKeyAccess(module, create('shell.menu'))).not.toThrow()
+      expect(() => assertKeyAccess(module, create('audit.entry.written'))).not.toThrow()
+    })
+
+    it(`denies a key of a transitive dependency with ${accessDeniedCode}`, () => {
+      const module = moduleOf('app', 'billing')
+      const key = create('users.repository')
+
+      const error = captureError(() => assertKeyAccess(module, key))
+
+      expect(isKernelError(error, accessDeniedCode)).toBe(true)
+    })
+
+    it(`denies a key of an unrelated module with ${accessDeniedCode}`, () => {
+      const module = moduleOf('billing')
+      const key = create('users.repository')
+
+      const error = captureError(() => assertKeyAccess(module, key))
+
+      expect(isKernelError(error, accessDeniedCode)).toBe(true)
+    })
+
+    it(`denies a key of an unrelated module to a module with other dependencies with ${accessDeniedCode}`, () => {
+      const module = moduleOf('billing', 'shell', 'audit')
+      const key = create('users.repository')
+
+      const error = captureError(() => assertKeyAccess(module, key))
+
+      expect(isKernelError(error, accessDeniedCode)).toBe(true)
+    })
+
+    it(`denies a key of a module that depends on the acting module with ${accessDeniedCode}`, () => {
+      const module = moduleOf('users')
+      const key = create('billing.invoice')
+
+      const error = captureError(() => assertKeyAccess(module, key))
+
+      expect(isKernelError(error, accessDeniedCode)).toBe(true)
+    })
+
+    it(`denies a key whose owner only starts with a dependency id with ${accessDeniedCode}`, () => {
+      const module = moduleOf('billing', 'users')
+      const key = create('users-admin.repository')
+
+      const error = captureError(() => assertKeyAccess(module, key))
+
+      expect(isKernelError(error, accessDeniedCode)).toBe(true)
+    })
+
+    it('puts the acting module id on the access error of a transitive dependency', () => {
+      const module = moduleOf('app', 'billing')
+      const key = create('users.repository')
+
+      const error = captureError(() => assertKeyAccess(module, key))
+
+      expect(error).toHaveProperty('moduleId', 'app')
+    })
+
+    it('puts the acting module id on the access error of an unrelated module', () => {
+      const module = moduleOf('billing')
+      const key = create('users.repository')
+
+      const error = captureError(() => assertKeyAccess(module, key))
+
+      expect(error).toHaveProperty('moduleId', 'billing')
+    })
+
+    it(`denies a key whose id belongs to an unrelated module even when it is marked as a kernel key with ${accessDeniedCode}`, () => {
+      const module = moduleOf('billing')
+      const key = forgeKey(kind, 'users.repository', 'kernel', true)
+
+      const error = captureError(() => assertKeyAccess(module, key))
+
+      expect(isKernelError(error, accessDeniedCode)).toBe(true)
+      expect(error).toHaveProperty('moduleId', 'billing')
+    })
+
+    it(`denies a key whose id belongs to an unrelated module even when it names the acting module as its owner with ${accessDeniedCode}`, () => {
+      const module = moduleOf('billing')
+      const key = forgeKey(kind, 'users.repository', 'billing', false)
+
+      const error = captureError(() => assertKeyAccess(module, key))
+
+      expect(isKernelError(error, accessDeniedCode)).toBe(true)
+      expect(error).toHaveProperty('moduleId', 'billing')
+    })
+
+    it(`denies a key whose id belongs to an unrelated module even when it names a dependency as its owner with ${accessDeniedCode}`, () => {
+      const module = moduleOf('billing', 'shell')
+      const key = forgeKey(kind, 'users.repository', 'shell', false)
+
+      const error = captureError(() => assertKeyAccess(module, key))
+
+      expect(isKernelError(error, accessDeniedCode)).toBe(true)
+      expect(error).toHaveProperty('moduleId', 'billing')
+    })
+  }
+)

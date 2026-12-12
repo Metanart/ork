@@ -10,8 +10,9 @@ import type { ILogger } from '../logger/logger.js'
 import { createConsoleLogger } from '../logger/logger.js'
 import type { IModuleContext, TContextExtension } from '../module-context/module-context.js'
 import { createModuleContext } from '../module-context/module-context.js'
-import type { IModuleDefinition, IModuleManifest } from '../module-definition/module-definition.js'
-import { assertManifest } from '../module-definition/module-definition.js'
+import type { IModuleDefinition } from '../module-definition/module-definition.js'
+import { assertDefinition } from '../module-definition/module-definition.js'
+import type { IModuleManifest } from '../module-manifest/module-manifest.js'
 import { resolveModuleOrder } from '../resolution/resolution.js'
 import { createServiceRegistry } from '../service-registry/service-registry.js'
 
@@ -54,13 +55,19 @@ type TContextsByDefinition = ReadonlyMap<IModuleDefinition<IModuleContext>, IMod
 
 type TStartHookName = 'register' | 'start'
 
+function isList(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value)
+}
+
 export function createKernel<GEnvironmentContext extends object>(
   options: IEnvironmentKernelOptions<GEnvironmentContext>
 ): IKernel
 export function createKernel(options: IKernelOptions): IKernel
 export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions<object>): IKernel {
   const moduleSource =
-    typeof options.modules === 'function' ? options.modules : [...options.modules]
+    typeof options.modules === 'function' || !isList(options.modules)
+      ? options.modules
+      : [...options.modules]
   const contextExtension = 'contextExtension' in options ? options.contextExtension : undefined
   const logger = options.logger ?? createConsoleLogger()
   const stateHolder = createKernelStateHolder()
@@ -72,8 +79,8 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
   function createContextsByDefinition(
     modules: readonly IModuleDefinition<IModuleContext>[]
   ): TContextsByDefinition {
-    for (const definition of modules) {
-      assertManifest(definition)
+    for (const [index, definition] of modules.entries()) {
+      assertDefinition(definition, index)
     }
     return new Map(
       resolveModuleOrder(modules).map((definition) => [
@@ -138,55 +145,56 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
   }
 
   async function stopModules(
-    startedContextsByDefinition: TContextsByDefinition
+    contextsToStopByDefinition: TContextsByDefinition
   ): Promise<IStopFailure[]> {
     const failures: IStopFailure[] = []
-    for (const [definition, context] of [...startedContextsByDefinition].reverse()) {
+    for (const [definition, context] of [...contextsToStopByDefinition].reverse()) {
+      eventBus.unsubscribeModuleHandlers(definition.id)
+      await eventBus.waitForModuleHandlers(definition.id)
       try {
         await definition.stop?.(context)
       } catch (cause) {
         failures.push({ moduleId: definition.id, cause })
       }
-      eventBus.unsubscribeModuleHandlers(definition.id)
     }
     return failures
   }
 
-  function unsubscribeUnstartedModuleHandlers(
-    startedContextsByDefinition: TContextsByDefinition
-  ): void {
-    for (const definition of contextsByDefinition.keys()) {
-      if (!startedContextsByDefinition.has(definition)) {
-        eventBus.unsubscribeModuleHandlers(definition.id)
-      }
-    }
+  async function rollBackModules(
+    registeredContextsByDefinition: TContextsByDefinition
+  ): Promise<IStopFailure[]> {
+    stateHolder.transitionTo('stopping')
+    return stopModules(registeredContextsByDefinition)
   }
 
   async function registerModules(): Promise<void> {
+    const registeredContextsByDefinition = new Map<
+      IModuleDefinition<IModuleContext>,
+      IModuleContext
+    >()
     for (const [definition, context] of contextsByDefinition) {
+      registeredContextsByDefinition.set(definition, context)
       try {
         await definition.register(context)
       } catch (cause) {
-        throw createHookError('register', definition, cause, [])
+        const failures = await rollBackModules(registeredContextsByDefinition)
+        throw createHookError('register', definition, cause, failures)
       }
     }
   }
 
   async function startModules(): Promise<void> {
-    const startedContextsByDefinition = new Map<IModuleDefinition<IModuleContext>, IModuleContext>()
     for (const [definition, context] of contextsByDefinition) {
       try {
         await definition.start?.(context)
       } catch (cause) {
-        unsubscribeUnstartedModuleHandlers(startedContextsByDefinition)
-        const failures = await stopModules(startedContextsByDefinition)
+        const failures = await rollBackModules(contextsByDefinition)
         throw createHookError('start', definition, cause, failures)
       }
-      startedContextsByDefinition.set(definition, context)
     }
   }
 
-  async function getModules(): Promise<readonly IModuleDefinition<IModuleContext>[]> {
+  async function readModuleSource(): Promise<readonly IModuleDefinition<IModuleContext>[]> {
     if (typeof moduleSource !== 'function') {
       return moduleSource
     }
@@ -198,6 +206,16 @@ export function createKernel(options: IKernelOptions | IEnvironmentKernelOptions
         cause
       })
     }
+  }
+
+  async function getModules(): Promise<readonly IModuleDefinition<IModuleContext>[]> {
+    const modules = await readModuleSource()
+    if (!isList(modules)) {
+      throw new KernelError('MODULE_SOURCE_FAILED', {
+        message: 'The module source did not give a list of modules'
+      })
+    }
+    return modules
   }
 
   async function runStart(): Promise<void> {

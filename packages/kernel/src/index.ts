@@ -25,10 +25,7 @@ export { createEventKey, createExtensionPointKey, createServiceKey } from './key
 export type { ILogger, TLogFields } from './logger/logger.js'
 export { createConsoleLogger } from './logger/logger.js'
 export type { IModuleContext, TContextExtension } from './module-context/module-context.js'
-export type {
-  IModuleDefinition,
-  IModuleManifest,
-  TModuleHook
-} from './module-definition/module-definition.js'
+export type { IModuleDefinition, TModuleHook } from './module-definition/module-definition.js'
 export { defineModule } from './module-definition/module-definition.js'
+export type { IModuleManifest } from './module-manifest/module-manifest.js'
 export type { IModuleServices } from './service-registry/service-registry.js'

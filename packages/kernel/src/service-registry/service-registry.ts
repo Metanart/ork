@@ -39,7 +39,7 @@ export function createServiceRegistry(options: IServiceRegistryOptions): IServic
     if (servicesByKeyId.has(key.id)) {
       throw new KernelError('DUPLICATE_SERVICE', {
         message: `The service "${key.id}" is already provided`,
-        ...(moduleId === undefined ? {} : { moduleId })
+        moduleId
       })
     }
     servicesByKeyId.set(key.id, service)
@@ -52,7 +52,7 @@ export function createServiceRegistry(options: IServiceRegistryOptions): IServic
     if (!servicesByKeyId.has(key.id)) {
       throw new KernelError('SERVICE_NOT_FOUND', {
         message: `The service "${key.id}" is not provided`,
-        ...(moduleId === undefined ? {} : { moduleId })
+        moduleId
       })
     }
     return servicesByKeyId.get(key.id) as GService
