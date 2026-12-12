@@ -449,6 +449,18 @@ describe('runAgentSession', () => {
     expect(outcome.agentStepCount).toBe(3)
   })
 
+  it('asks the model in every step to cache the prompt up to the end of the step', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: [WRITE_REPORT, FINISH_REPORT, SAY_DONE]
+    })
+
+    expect(scriptedModel.providerOptionsByCall).toEqual(
+      Array.from({ length: 3 }, () =>
+        expect.objectContaining({ anthropic: { cacheControl: { type: 'ephemeral' } } })
+      )
+    )
+  })
+
   it('counts the tokens of all steps of the session', async () => {
     const { outcome } = await runDeveloperSession({
       answers: [WRITE_REPORT, FINISH_REPORT, SAY_DONE]
