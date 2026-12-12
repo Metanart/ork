@@ -30,8 +30,15 @@ export async function openPipelineRun({
       { taskId }
     )
   }
+  const startedAt = new Date().toISOString()
   const taskFolder = await openTaskFolder({ tasksDirectory, taskId, task })
-  const pipelineRun = { taskId, task, taskDirectory: taskFolder.taskDirectory, cycles: [] }
+  const pipelineRun = {
+    taskId,
+    task,
+    taskDirectory: taskFolder.taskDirectory,
+    startedAt,
+    cycles: []
+  }
   if (baseRef === undefined || worktreeSettings === undefined) {
     return { ...pipelineRun, workDirectory: workDirectory ?? taskFolder.workDirectory }
   }

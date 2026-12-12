@@ -1,6 +1,6 @@
 import { access, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   buildPipelinePreset,
@@ -44,6 +44,8 @@ const FIRST_FINDINGS_TEXT = 'The findings of the first round.'
 const SECOND_FINDINGS_TEXT = 'The findings of the second round.'
 const FIRST_DESIGN_TEXT = 'The design of the first round.'
 const SECOND_DESIGN_TEXT = 'The design of the second round.'
+const RUN_STARTED_AT = '2026-12-12T09:00:00.000Z'
+const AGENT_STEP_DURATION = 1000
 const READ_NOTES: TScriptedAnswer = {
   toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/work/notes.txt' } }]
 }
@@ -133,6 +135,18 @@ function limitPipelineTokens(
   }
 }
 
+function limitPipelineDuration(
+  pipelinePresetDefinition: TPipelinePresetDefinition,
+  duration: number,
+  stopEffect: 'end-after-pipeline-step' | 'end-after-round' | 'end-after-cycle'
+): TPipelinePresetDefinition {
+  return {
+    ...pipelinePresetDefinition,
+    limits: { duration },
+    limitStopEffects: { duration: stopEffect }
+  }
+}
+
 const createTemporaryDirectory = useTemporaryDirectories()
 
 type TWorkflowRunOptions = {
@@ -142,6 +156,7 @@ type TWorkflowRunOptions = {
   readonly hasWorkDirectory?: boolean
   readonly baseRef?: string
   readonly hasRepository?: boolean
+  readonly agentStepDuration?: number
 }
 
 type TWorkflowRun = {
@@ -160,7 +175,8 @@ async function runWorkflow({
   taskId = TASK_ID,
   hasWorkDirectory = false,
   baseRef,
-  hasRepository = baseRef !== undefined
+  hasRepository = baseRef !== undefined,
+  agentStepDuration
 }: TWorkflowRunOptions = {}): Promise<TWorkflowRun> {
   const temporaryDirectory = await createTemporaryDirectory()
   const tasksDirectory = join(temporaryDirectory, 'tasks')
@@ -172,10 +188,10 @@ async function runWorkflow({
   }
   await mkdir(workDirectory)
   await writeFile(join(workDirectory, 'notes.txt'), NOTES_TEXT)
-  const scriptedAgents = createScriptedPipelineAgents({
-    ...DEFAULT_ANSWERS_BY_AGENT_PRESET_NAME,
-    ...answersByAgentPresetName
-  })
+  const scriptedAgents = createScriptedPipelineAgents(
+    { ...DEFAULT_ANSWERS_BY_AGENT_PRESET_NAME, ...answersByAgentPresetName },
+    agentStepDuration === undefined ? {} : { agentStepDuration }
+  )
   const { agentByName, agentPresetByName } = scriptedAgents
   const workflow = createPipelineWorkflow({
     workflowId: WORKFLOW_ID,
@@ -1164,6 +1180,136 @@ describe('createPipelineWorkflow with a token count of the pipeline that ends a 
         }
       },
       developerCallCount: 1
+    })
+  })
+})
+
+describe('createPipelineWorkflow with a duration of the pipeline', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(RUN_STARTED_AT)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('stops before the step that would start after the run reached its duration', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineDuration(
+        DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+        3 * AGENT_STEP_DURATION,
+        'end-after-pipeline-step'
+      ),
+      agentStepDuration: AGENT_STEP_DURATION
+    })
+
+    expect({
+      result,
+      reviewerCallCount: scriptedAgents.scriptedModelByName.reviewer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'duration' },
+          cycles: [
+            {
+              name: 'design',
+              rounds: [{ outcome: 'not-finished', sessions: [{ agentPresetName: 'architect' }] }]
+            }
+          ]
+        }
+      },
+      reviewerCallCount: 0
+    })
+  })
+
+  it('starts the next step while the time from the start of the run is shorter than its duration', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineDuration(
+        DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+        3 * AGENT_STEP_DURATION + 1,
+        'end-after-pipeline-step'
+      ),
+      agentStepDuration: AGENT_STEP_DURATION
+    })
+
+    expect({
+      result,
+      developerCallCount: scriptedAgents.scriptedModelByName.developer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'duration' },
+          cycles: [{ name: 'design', rounds: [{ outcome: 'approved' }] }]
+        }
+      },
+      developerCallCount: 0
+    })
+  })
+
+  it('lets the round in which the run reached its duration finish and starts no round after it', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineDuration(
+        DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+        10 * AGENT_STEP_DURATION,
+        'end-after-round'
+      ),
+      answersByAgentPresetName: {
+        reviewer: [...REVIEWER_ANSWERS_WITH_APPROVAL, ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED]
+      },
+      agentStepDuration: AGENT_STEP_DURATION
+    })
+
+    expect({
+      result,
+      developerCallCount: scriptedAgents.scriptedModelByName.developer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'duration' },
+          cycles: [
+            { name: 'design', rounds: [{ outcome: 'approved' }] },
+            {
+              name: 'develop',
+              rounds: [
+                {
+                  outcome: 'changes-required',
+                  sessions: [{ agentPresetName: 'developer' }, { agentPresetName: 'reviewer' }]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      developerCallCount: DEVELOPER_ROUND_CALL_COUNT
+    })
+  })
+
+  it('lets the cycle in which the run reached its duration finish and starts no cycle after it', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineDuration(
+        DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+        AGENT_STEP_DURATION,
+        'end-after-cycle'
+      ),
+      agentStepDuration: AGENT_STEP_DURATION
+    })
+
+    expect({
+      result,
+      developerCallCount: scriptedAgents.scriptedModelByName.developer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'duration' },
+          cycles: [{ name: 'design', rounds: [{ outcome: 'approved' }] }]
+        }
+      },
+      developerCallCount: 0
     })
   })
 })

@@ -1,4 +1,5 @@
 import type {
+  TCountPipelineLimitUsageOptions,
   TPipelineLimitUsageCounter,
   TPipelineRun,
   TPipelineStartingScope,
@@ -16,15 +17,23 @@ const STARTING_SCOPES_WITHHELD_BY_STOP_EFFECT = {
   'end-after-cycle': ['cycle']
 } as const satisfies Readonly<Record<TPipelineStopEffect, readonly TPipelineStartingScope[]>>
 
-function countSpentPipelineTokens(pipelineRun: TPipelineRun): number {
+function measurePipelineDuration({
+  pipelineRun,
+  currentTime
+}: TCountPipelineLimitUsageOptions): number {
+  return currentTime - Date.parse(pipelineRun.startedAt)
+}
+
+function countSpentPipelineTokens({ pipelineRun }: TCountPipelineLimitUsageOptions): number {
   return countPipelineSessionTokens(listPipelineSessions(pipelineRun))
 }
 
-function countStartedPipelineSteps(pipelineRun: TPipelineRun): number {
+function countStartedPipelineSteps({ pipelineRun }: TCountPipelineLimitUsageOptions): number {
   return listPipelineSessions(pipelineRun).length
 }
 
 const PIPELINE_LIMIT_USAGE_COUNTERS = [
+  { limit: 'duration', countUsage: measurePipelineDuration },
   { limit: 'token-count', countUsage: countSpentPipelineTokens },
   { limit: 'pipeline-step-count', countUsage: countStartedPipelineSteps }
 ] as const satisfies readonly TPipelineLimitUsageCounter[]
@@ -41,13 +50,14 @@ function isStartingScopeWithheld(
 export function stopPipelineRunAtLimits({
   pipelineRun,
   pipelineLimits,
-  startingScope
+  startingScope,
+  currentTime
 }: TStopPipelineRunAtLimitsOptions): TPipelineRun | undefined {
   const stoppingCounter = PIPELINE_LIMIT_USAGE_COUNTERS.find(({ limit, countUsage }) => {
     const limitSetting = pipelineLimits[limit]
     return (
       limitSetting !== null &&
-      countUsage(pipelineRun) >= limitSetting.maximum &&
+      countUsage({ pipelineRun, currentTime }) >= limitSetting.maximum &&
       isStartingScopeWithheld(limitSetting.stopEffect, startingScope)
     )
   })

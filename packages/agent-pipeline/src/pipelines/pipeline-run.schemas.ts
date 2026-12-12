@@ -72,6 +72,7 @@ export const pipelineRunSchema = z.object({
   workDirectory: workDirectorySchema,
   branch: z.string().min(1).optional(),
   taskDirectory: z.string().min(1),
+  startedAt: z.iso.datetime(),
   cycles: z.array(pipelineCycleRunSchema),
   stop: pipelineStopSchema.optional()
 })

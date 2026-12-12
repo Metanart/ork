@@ -1,3 +1,4 @@
+import { vi } from 'vitest'
 import type { MastraModelConfig } from '@mastra/core/llm'
 
 export type TScriptedToolCall = {
@@ -26,7 +27,8 @@ const ANSWER_AFTER_THE_SCRIPT: TScriptedAnswer = { text: 'The script has ended.'
 
 export function createScriptedModel(
   answers: readonly TScriptedAnswer[],
-  usage: TScriptedUsage = USAGE
+  usage: TScriptedUsage = USAGE,
+  agentStepDuration = 0
 ): TScriptedModel {
   const prompts: unknown[][] = []
   const toolNamesByCall: string[][] = []
@@ -38,6 +40,9 @@ export function createScriptedModel(
     const answer = answers[prompts.length] ?? ANSWER_AFTER_THE_SCRIPT
     prompts.push([...prompt])
     toolNamesByCall.push(tools.map((tool) => tool.name))
+    if (agentStepDuration > 0) {
+      vi.advanceTimersByTime(agentStepDuration)
+    }
     return answer
   }
 

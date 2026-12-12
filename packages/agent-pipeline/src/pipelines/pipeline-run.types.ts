@@ -214,9 +214,14 @@ export type TPipelineLimitScopeSettings = {
 
 export type TPipelineStartingScope = Exclude<TPipelineLimitScopeDetails['scope'], 'pipeline'>
 
+export type TCountPipelineLimitUsageOptions = Pick<
+  TStopPipelineRunAtLimitsOptions,
+  'pipelineRun' | 'currentTime'
+>
+
 export type TPipelineLimitUsageCounter = {
   readonly limit: TPipelineStop['limit']
-  readonly countUsage: (pipelineRun: TPipelineRun) => number
+  readonly countUsage: (options: TCountPipelineLimitUsageOptions) => number
 }
 
 export type TResolvePipelineTokenAllowanceOptions = {
@@ -229,4 +234,5 @@ export type TStopPipelineRunAtLimitsOptions = {
   readonly pipelineRun: TPipelineRun
   readonly pipelineLimits: TPipelinePreset['limits']
   readonly startingScope: TPipelineStartingScope
+  readonly currentTime: number
 }

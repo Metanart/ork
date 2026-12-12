@@ -19,6 +19,8 @@ export const SCRIPTED_PIPELINE_TASK_ID = 'parse-duration'
 
 export const SCRIPTED_PIPELINE_TASK_TEXT = 'Add the function parseDuration to the work folder.'
 
+export const SCRIPTED_PIPELINE_RUN_STARTED_AT = '2026-12-12T09:00:00.000Z'
+
 export const DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION = {
   cycles: [
     {
@@ -91,6 +93,7 @@ export async function openScriptedPipelineRun({
       task: SCRIPTED_PIPELINE_TASK_TEXT,
       workDirectory: taskFolder.workDirectory,
       taskDirectory: taskFolder.taskDirectory,
+      startedAt: SCRIPTED_PIPELINE_RUN_STARTED_AT,
       cycles: [{ name: 'design', rounds: [] }]
     },
     designCyclePreset: findCyclePreset(pipelinePreset, 'design'),

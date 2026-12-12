@@ -11,6 +11,7 @@ export const AGENT_ENDED_SESSION_END_REASON = 'agent-ended' satisfies TAgentSess
 export const TOKEN_ALLOWANCE_SESSION_END_REASON = 'token-allowance' satisfies TAgentSessionEndReason
 
 export const PIPELINE_STOP_LIMITS = [
+  'duration',
   'token-count',
   'pipeline-step-count'
 ] as const satisfies readonly (keyof TPipelinePreset['limits'])[]

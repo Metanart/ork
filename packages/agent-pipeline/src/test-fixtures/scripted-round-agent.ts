@@ -26,14 +26,15 @@ export type TScriptedRoundAgent = {
 export type TScriptedRoundAgentOptions = {
   readonly usage?: TScriptedUsage
   readonly agentStepLimit?: number
+  readonly agentStepDuration?: number
 }
 
 export function createScriptedRoundAgent(
   role: TAgentPreset['role'],
   answers: readonly TScriptedAnswer[],
-  { usage, agentStepLimit }: TScriptedRoundAgentOptions = {}
+  { usage, agentStepLimit, agentStepDuration }: TScriptedRoundAgentOptions = {}
 ): TScriptedRoundAgent {
-  const scriptedModel = createScriptedModel(answers, usage)
+  const scriptedModel = createScriptedModel(answers, usage, agentStepDuration)
   const agentPreset = buildAgentPreset(
     {
       role,
