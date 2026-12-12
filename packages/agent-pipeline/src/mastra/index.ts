@@ -1,5 +1,3 @@
-import { Mastra } from '@mastra/core'
-
 import {
   buildAgentPresetsFromConfig,
   buildDocumentKindPresets,
@@ -7,7 +5,13 @@ import {
 } from '@metanart/agent-pipeline-builder'
 
 import { createAgentsFromPresets } from '@/agents'
-import { repositoryDirectory, workspaceDirectory, worktreesDirectory } from '@/config'
+import {
+  dataDirectory,
+  repositoryDirectory,
+  workspaceDirectory,
+  worktreesDirectory
+} from '@/config'
+import { createPipelineMastra } from '@/instance'
 import { createPipelineWorkflows } from '@/workflows'
 
 import agentPipelineBuilderConfig from '../../agent-pipeline-builder.config.js'
@@ -18,9 +22,9 @@ const documentKindPresetByKind = buildDocumentKindPresets(
 )
 const agentByName = createAgentsFromPresets({ agentPresetByName, documentKindPresetByKind })
 
-export const mastra = new Mastra({
-  agents: agentByName,
-  workflows: createPipelineWorkflows({
+export const mastra = createPipelineMastra({
+  agentByName,
+  workflowByName: createPipelineWorkflows({
     pipelinePresetByName: buildPipelinePresetsFromConfig(agentPipelineBuilderConfig),
     agentByName,
     agentPresetByName,
@@ -28,5 +32,6 @@ export const mastra = new Mastra({
     tasksDirectory: workspaceDirectory,
     worktreeSettings:
       repositoryDirectory === undefined ? undefined : { repositoryDirectory, worktreesDirectory }
-  })
+  }),
+  dataDirectory
 })

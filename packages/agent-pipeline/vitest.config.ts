@@ -5,6 +5,7 @@ export default defineProject({
   test: {
     name: 'agent-pipeline',
     include: ['src/**/*.test.ts'],
+    execArgv: ['--expose-gc'],
     typecheck: {
       enabled: true,
       include: ['src/**/*.test-d.ts'],

@@ -5,7 +5,8 @@
       "name": "mastra-dev",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["--filter", "@metanart/agent-pipeline", "dev"],
-      "port": 4111
+      "port": 4111,
+      "autoPort": true
     }
   ]
 }
