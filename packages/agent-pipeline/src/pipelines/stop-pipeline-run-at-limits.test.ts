@@ -57,6 +57,32 @@ const PIPELINE_RUN: TPipelineRun = {
 
 const STARTED_STEP_COUNT = 4
 
+const SPENT_TOKEN_COUNT = 6000
+
+const WITHHOLDING_STOP_EFFECTS = [
+  { stopEffect: 'interrupt', startingScope: 'pipeline-step' },
+  { stopEffect: 'interrupt', startingScope: 'round' },
+  { stopEffect: 'interrupt', startingScope: 'cycle' },
+  { stopEffect: 'end-after-agent-step', startingScope: 'pipeline-step' },
+  { stopEffect: 'end-after-agent-step', startingScope: 'round' },
+  { stopEffect: 'end-after-agent-step', startingScope: 'cycle' },
+  { stopEffect: 'end-after-agent-session', startingScope: 'pipeline-step' },
+  { stopEffect: 'end-after-agent-session', startingScope: 'round' },
+  { stopEffect: 'end-after-agent-session', startingScope: 'cycle' },
+  { stopEffect: 'end-after-pipeline-step', startingScope: 'pipeline-step' },
+  { stopEffect: 'end-after-pipeline-step', startingScope: 'round' },
+  { stopEffect: 'end-after-pipeline-step', startingScope: 'cycle' },
+  { stopEffect: 'end-after-round', startingScope: 'round' },
+  { stopEffect: 'end-after-round', startingScope: 'cycle' },
+  { stopEffect: 'end-after-cycle', startingScope: 'cycle' }
+] as const
+
+const LETTING_STOP_EFFECTS = [
+  { stopEffect: 'end-after-round', startingScope: 'pipeline-step' },
+  { stopEffect: 'end-after-cycle', startingScope: 'pipeline-step' },
+  { stopEffect: 'end-after-cycle', startingScope: 'round' }
+] as const
+
 const { agentPresetByName } = createScriptedPipelineAgents()
 
 function buildPipelineLimits(
@@ -69,23 +95,7 @@ function buildPipelineLimits(
 }
 
 describe('stopPipelineRunAtLimits', () => {
-  it.each([
-    { stopEffect: 'interrupt', startingScope: 'pipeline-step' },
-    { stopEffect: 'interrupt', startingScope: 'round' },
-    { stopEffect: 'interrupt', startingScope: 'cycle' },
-    { stopEffect: 'end-after-agent-step', startingScope: 'pipeline-step' },
-    { stopEffect: 'end-after-agent-step', startingScope: 'round' },
-    { stopEffect: 'end-after-agent-step', startingScope: 'cycle' },
-    { stopEffect: 'end-after-agent-session', startingScope: 'pipeline-step' },
-    { stopEffect: 'end-after-agent-session', startingScope: 'round' },
-    { stopEffect: 'end-after-agent-session', startingScope: 'cycle' },
-    { stopEffect: 'end-after-pipeline-step', startingScope: 'pipeline-step' },
-    { stopEffect: 'end-after-pipeline-step', startingScope: 'round' },
-    { stopEffect: 'end-after-pipeline-step', startingScope: 'cycle' },
-    { stopEffect: 'end-after-round', startingScope: 'round' },
-    { stopEffect: 'end-after-round', startingScope: 'cycle' },
-    { stopEffect: 'end-after-cycle', startingScope: 'cycle' }
-  ] as const)(
+  it.each(WITHHOLDING_STOP_EFFECTS)(
     'stops the run before a $startingScope when it has started as many steps as the step count of the pipeline allows and its stop effect is $stopEffect',
     ({ stopEffect, startingScope }) => {
       const stoppedRun = stopPipelineRunAtLimits({
@@ -104,11 +114,7 @@ describe('stopPipelineRunAtLimits', () => {
     }
   )
 
-  it.each([
-    { stopEffect: 'end-after-round', startingScope: 'pipeline-step' },
-    { stopEffect: 'end-after-cycle', startingScope: 'pipeline-step' },
-    { stopEffect: 'end-after-cycle', startingScope: 'round' }
-  ] as const)(
+  it.each(LETTING_STOP_EFFECTS)(
     'lets a $startingScope start after the step count of the pipeline is reached when its stop effect is $stopEffect',
     ({ stopEffect, startingScope }) => {
       const stoppedRun = stopPipelineRunAtLimits({
@@ -138,6 +144,89 @@ describe('stopPipelineRunAtLimits', () => {
       expect(stoppedRun).toBeUndefined()
     }
   )
+
+  it.each(WITHHOLDING_STOP_EFFECTS)(
+    'stops the run before a $startingScope when its sessions have spent as many tokens as the token count of the pipeline allows and its stop effect is $stopEffect',
+    ({ stopEffect, startingScope }) => {
+      const stoppedRun = stopPipelineRunAtLimits({
+        pipelineRun: PIPELINE_RUN,
+        pipelineLimits: buildPipelineLimits({
+          limits: { 'token-count': SPENT_TOKEN_COUNT },
+          limitStopEffects: { 'token-count': stopEffect }
+        }),
+        startingScope
+      })
+
+      expect(stoppedRun).toEqual({
+        ...PIPELINE_RUN,
+        stop: { scope: 'pipeline', limit: 'token-count' }
+      })
+    }
+  )
+
+  it.each(LETTING_STOP_EFFECTS)(
+    'lets a $startingScope start after the token count of the pipeline is reached when its stop effect is $stopEffect',
+    ({ stopEffect, startingScope }) => {
+      const stoppedRun = stopPipelineRunAtLimits({
+        pipelineRun: PIPELINE_RUN,
+        pipelineLimits: buildPipelineLimits({
+          limits: { 'token-count': SPENT_TOKEN_COUNT },
+          limitStopEffects: { 'token-count': stopEffect }
+        }),
+        startingScope
+      })
+
+      expect(stoppedRun).toBeUndefined()
+    }
+  )
+
+  it.each(['pipeline-step', 'round', 'cycle'] as const)(
+    'lets a %s start while the sessions of the run have spent fewer tokens than the token count of the pipeline allows',
+    (startingScope) => {
+      const stoppedRun = stopPipelineRunAtLimits({
+        pipelineRun: PIPELINE_RUN,
+        pipelineLimits: buildPipelineLimits({
+          limits: { 'token-count': SPENT_TOKEN_COUNT + 1 },
+          limitStopEffects: { 'token-count': 'end-after-pipeline-step' }
+        }),
+        startingScope
+      })
+
+      expect(stoppedRun).toBeUndefined()
+    }
+  )
+
+  it('names the token count as the stop of a run that has reached the step count of the pipeline as well', () => {
+    const stoppedRun = stopPipelineRunAtLimits({
+      pipelineRun: PIPELINE_RUN,
+      pipelineLimits: buildPipelineLimits({
+        limits: { 'token-count': SPENT_TOKEN_COUNT, 'pipeline-step-count': STARTED_STEP_COUNT },
+        limitStopEffects: {
+          'token-count': 'end-after-pipeline-step',
+          'pipeline-step-count': 'end-after-pipeline-step'
+        }
+      }),
+      startingScope: 'pipeline-step'
+    })
+
+    expect(stoppedRun?.stop).toEqual({ scope: 'pipeline', limit: 'token-count' })
+  })
+
+  it('names the step count as the stop of a run whose reached token count lets the round start', () => {
+    const stoppedRun = stopPipelineRunAtLimits({
+      pipelineRun: PIPELINE_RUN,
+      pipelineLimits: buildPipelineLimits({
+        limits: { 'token-count': SPENT_TOKEN_COUNT, 'pipeline-step-count': STARTED_STEP_COUNT },
+        limitStopEffects: {
+          'token-count': 'end-after-cycle',
+          'pipeline-step-count': 'end-after-pipeline-step'
+        }
+      }),
+      startingScope: 'round'
+    })
+
+    expect(stoppedRun?.stop).toEqual({ scope: 'pipeline', limit: 'pipeline-step-count' })
+  })
 
   it('lets a cycle start in a pipeline without a step count', () => {
     const stoppedRun = stopPipelineRunAtLimits({
