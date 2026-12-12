@@ -13,6 +13,7 @@ export type TScriptedModel = {
   readonly model: MastraModelConfig
   readonly prompts: unknown[][]
   readonly toolNamesByCall: string[][]
+  readonly providerOptionsByCall: unknown[]
 }
 
 export type TScriptedUsage = {
@@ -32,14 +33,17 @@ export function createScriptedModel(
 ): TScriptedModel {
   const prompts: unknown[][] = []
   const toolNamesByCall: string[][] = []
+  const providerOptionsByCall: unknown[] = []
 
   function takeAnswer(
     prompt: readonly unknown[],
-    tools: readonly { readonly name: string }[] = []
+    tools: readonly { readonly name: string }[] = [],
+    providerOptions: unknown = undefined
   ): TScriptedAnswer {
     const answer = answers[prompts.length] ?? ANSWER_AFTER_THE_SCRIPT
     prompts.push([...prompt])
     toolNamesByCall.push(tools.map((tool) => tool.name))
+    providerOptionsByCall.push(providerOptions)
     if (agentStepDuration > 0) {
       vi.advanceTimersByTime(agentStepDuration)
     }
@@ -55,8 +59,8 @@ export function createScriptedModel(
     provider: 'test-provider',
     modelId: 'test-model',
     supportedUrls: {},
-    doGenerate: async ({ prompt, tools }) => {
-      const answer = takeAnswer(prompt, tools)
+    doGenerate: async ({ prompt, tools, providerOptions }) => {
+      const answer = takeAnswer(prompt, tools, providerOptions)
       if ('text' in answer) {
         return {
           content: [{ type: 'text', text: answer.text }],
@@ -77,8 +81,8 @@ export function createScriptedModel(
         warnings: []
       }
     },
-    doStream: async ({ prompt, tools }) => {
-      const answer = takeAnswer(prompt, tools)
+    doStream: async ({ prompt, tools, providerOptions }) => {
+      const answer = takeAnswer(prompt, tools, providerOptions)
       return {
         stream: new ReadableStream({
           start(controller) {
@@ -106,5 +110,5 @@ export function createScriptedModel(
     }
   }
 
-  return { model, prompts, toolNamesByCall }
+  return { model, prompts, toolNamesByCall, providerOptionsByCall }
 }
