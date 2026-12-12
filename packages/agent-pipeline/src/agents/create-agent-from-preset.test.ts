@@ -99,7 +99,10 @@ const CHANGE_NOTES: TScriptedAnswer = {
   ]
 }
 const WORK_FOLDER_INSTRUCTIONS = 'The work folder is at /work for the file tools.'
-const READ_ONLY_INSTRUCTIONS = 'You can read its files, but you cannot change them.'
+const READ_FILES_INSTRUCTIONS =
+  'You can read the files of the work folder, but you cannot change them.'
+const WRITE_FILES_INSTRUCTIONS = 'You can read and change the files of the work folder.'
+const RUN_COMMANDS_INSTRUCTIONS = 'You can run commands in the work folder.'
 const COMMAND_INSTRUCTIONS =
   'A command runs inside the work folder and names its files without /work: ' +
   'the file /work/src/main.ts is src/main.ts for a command.'
@@ -204,6 +207,7 @@ type TWorkSessionOptions = {
   readonly hasWorkDirectory?: boolean
   readonly platform?: NodeJS.Platform
   readonly gitEntry?: 'folder' | 'file'
+  readonly workFolderInstructions?: string
 }
 
 type TWorkSession = {
@@ -219,7 +223,8 @@ async function runWorkSession({
   toolResultTokenLimit,
   hasWorkDirectory = true,
   platform,
-  gitEntry
+  gitEntry,
+  workFolderInstructions
 }: TWorkSessionOptions): Promise<TWorkSession> {
   const sessionDirectory = await openDeveloperSession()
   const workDirectory = join(await createTemporaryDirectory(), 'work')
@@ -236,7 +241,7 @@ async function runWorkSession({
   await writeFile(join(workDirectory, 'long-notes.txt'), LONG_NOTES_TEXT)
   await writeFile(join(workDirectory, 'print-long-notes.mjs'), PRINT_LONG_NOTES_SCRIPT)
   const scriptedModel = createScriptedModel(answers)
-  const agentPreset = buildAgentPreset(
+  const builtAgentPreset = buildAgentPreset(
     {
       role: 'developer',
       capabilities,
@@ -251,6 +256,10 @@ async function runWorkSession({
     },
     { modelNameByTier: { balanced: MODEL_NAME } }
   )
+  const agentPreset =
+    workFolderInstructions === undefined
+      ? builtAgentPreset
+      : { ...builtAgentPreset, workFolderInstructions }
   await createDeveloperAgent(scriptedModel, agentPreset, platform).generate('Do the work.', {
     requestContext: createSessionRequestContext(
       hasWorkDirectory ? { sessionDirectory, workDirectory } : { sessionDirectory }
@@ -316,9 +325,7 @@ describe('createAgentFromPreset', () => {
       content:
         agentPreset.instructions +
         '\n\n' +
-        'Your documents are files: "report" at /documents/report.md, "handover" at /documents/handover.md. ' +
-        'Each file already has the headings of its required sections. ' +
-        'Write a document into its file, and finish it with the tool "finish-document" when it is complete.'
+        'Your documents are files: "report" at /documents/report.md, "handover" at /documents/handover.md.'
     })
   })
 
@@ -740,7 +747,16 @@ describe('an agent in a session with a work folder', () => {
     const { scriptedModel } = await runWorkSession({ answers: [SAY_DONE] })
 
     expect(readSystemText(scriptedModel)).toContain(
-      JSON.stringify('\n\n' + WORK_FOLDER_INSTRUCTIONS + ' ' + COMMAND_INSTRUCTIONS).slice(1, -1)
+      JSON.stringify(
+        '\n\n' +
+          WRITE_FILES_INSTRUCTIONS +
+          ' ' +
+          RUN_COMMANDS_INSTRUCTIONS +
+          ' ' +
+          WORK_FOLDER_INSTRUCTIONS +
+          ' ' +
+          COMMAND_INSTRUCTIONS
+      ).slice(1, -1)
     )
   })
 
@@ -751,7 +767,21 @@ describe('an agent in a session with a work folder', () => {
     })
 
     expect(readSystemText(scriptedModel)).toContain(
-      JSON.stringify('\n\n' + WORK_FOLDER_INSTRUCTIONS + ' ' + READ_ONLY_INSTRUCTIONS).slice(1, -1)
+      JSON.stringify('\n\n' + READ_FILES_INSTRUCTIONS + ' ' + WORK_FOLDER_INSTRUCTIONS).slice(1, -1)
+    )
+  })
+
+  it('is told what its preset says about the work folder before where the work folder is', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [SAY_DONE],
+      capabilities: ['read-files'],
+      workFolderInstructions: 'Look at the files and leave them as they are.'
+    })
+
+    expect(readSystemText(scriptedModel)).toContain(
+      JSON.stringify(
+        '\n\nLook at the files and leave them as they are. ' + WORK_FOLDER_INSTRUCTIONS
+      ).slice(1, -1)
     )
   })
 
@@ -764,14 +794,14 @@ describe('an agent in a session with a work folder', () => {
     expect(readSystemText(scriptedModel)).not.toContain('A command runs')
   })
 
-  it('is told only where a command runs with the right to run commands alone', async () => {
+  it('is told only that it can run commands in the work folder with the right to run commands alone', async () => {
     const { scriptedModel } = await runWorkSession({
       answers: [SAY_DONE],
       capabilities: ['run-commands']
     })
 
     expect(readSystemText(scriptedModel)).toContain(
-      JSON.stringify('\n\nA command runs inside the work folder.').slice(1, -1)
+      JSON.stringify('\n\n' + RUN_COMMANDS_INSTRUCTIONS).slice(1, -1)
     )
     expect(readSystemText(scriptedModel)).not.toContain('/work')
   })
@@ -798,10 +828,7 @@ describe('an agent in a session with a work folder', () => {
     })
 
     expect(readSystemText(scriptedModel)).toContain(
-      JSON.stringify('A command runs inside the work folder. ' + CMD_SHELL_INSTRUCTIONS).slice(
-        1,
-        -1
-      )
+      JSON.stringify(RUN_COMMANDS_INSTRUCTIONS + ' ' + CMD_SHELL_INSTRUCTIONS).slice(1, -1)
     )
   })
 

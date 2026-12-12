@@ -85,6 +85,15 @@ describe('shouldRepeatPipelineRound', () => {
     expect(isRepeated).toBe(false)
   })
 
+  it('repeats a round after each verdict that the cycle preset names for a next round', () => {
+    const isRepeated = shouldRepeatPipelineRound({
+      pipelineRun: runDevelopCycle(['approved']),
+      cyclePreset: { ...buildDevelopCyclePreset(3), nextRoundVerdicts: ['approved'] }
+    })
+
+    expect(isRepeated).toBe(true)
+  })
+
   it('repeats no round that did not finish', () => {
     const isRepeated = shouldRepeatPipelineRound({
       pipelineRun: runDevelopCycle(['not-finished']),

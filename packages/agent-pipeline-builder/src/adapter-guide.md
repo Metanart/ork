@@ -101,19 +101,20 @@ These are the three scopes of the limits.
 
 ## The agent preset
 
-| Field                         | What the adapter does with it                                                                                                                |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `role`, `specialization`      | Nothing. They say what the preset was built from.                                                                                            |
-| `model.name`                  | Runs this model. `null` means that the config gives no model name for the tier of the agent: the adapter cannot start the agent and says so. |
-| `model.tier`                  | Nothing. The name is already chosen by it.                                                                                                   |
-| `model.fallbackNames`         | Tries these models in their order when the main one does not answer.                                                                         |
-| `model.effort`                | Sets the reasoning effort of the provider: `low`, `medium` or `high`. `null` leaves the default of the provider.                             |
-| `model.temperature`           | Sets the temperature. `null` leaves the default of the provider.                                                                             |
-| `instructions`                | Gives the text to the model as the instructions of the agent, as it is.                                                                      |
-| `tools`                       | Declares each tool and carries it out. See "Tools of the package".                                                                           |
-| `capabilities`                | Gives the agent the tools of the framework that these capabilities allow. See "Capabilities".                                                |
-| `writtenDocumentKinds`        | Creates one document of each kind for the session. See "Documents".                                                                          |
-| `session`, `step`, `toolCall` | Counts, warns, compacts and stops. See "Limits", "Notices" and "Compaction".                                                                 |
+| Field                         | What the adapter does with it                                                                                                                                                                                                          |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`, `specialization`      | Nothing. They say what the preset was built from.                                                                                                                                                                                      |
+| `model.name`                  | Runs this model. `null` means that the config gives no model name for the tier of the agent: the adapter cannot start the agent and says so.                                                                                           |
+| `model.tier`                  | Nothing. The name is already chosen by it.                                                                                                                                                                                             |
+| `model.fallbackNames`         | Tries these models in their order when the main one does not answer.                                                                                                                                                                   |
+| `model.effort`                | Sets the reasoning effort of the provider: `low`, `medium` or `high`. `null` leaves the default of the provider.                                                                                                                       |
+| `model.temperature`           | Sets the temperature. `null` leaves the default of the provider.                                                                                                                                                                       |
+| `instructions`                | Gives the text to the model as the instructions of the agent, as it is.                                                                                                                                                                |
+| `workFolderInstructions`      | Gives the text to a session that has a work folder, before what the adapter says about where the folder is and how its tools reach it. It says what the capabilities let the agent do there. `null` for an agent without capabilities. |
+| `tools`                       | Declares each tool and carries it out. See "Tools of the package".                                                                                                                                                                     |
+| `capabilities`                | Gives the agent the tools of the framework that these capabilities allow. See "Capabilities".                                                                                                                                          |
+| `writtenDocumentKinds`        | Creates one document of each kind for the session. See "Documents".                                                                                                                                                                    |
+| `session`, `step`, `toolCall` | Counts, warns, compacts and stops. See "Limits", "Notices" and "Compaction".                                                                                                                                                           |
 
 ## Documents
 
@@ -133,7 +134,7 @@ The adapter:
 
 1. Creates each document of the agent from its `template` before the first step of the session.
 2. Gives the agent a way to change its own documents. This does not depend on `capabilities`: an agent without `write-files` still writes its documents.
-3. Tells the agent where its documents are. The instructions of the agent describe the form of each document and do not say where it is.
+3. Tells the agent where its documents are. The instructions of the agent describe the form of each document and how to write and finish it, and do not say where it is.
 
 The reference, a document given from outside, has no form and no preset.
 
@@ -200,6 +201,8 @@ The capabilities say what the agent may do in the working directory. The adapter
 An agent that has `run-commands` and does not have `write-files` runs commands that must leave the files of the working directory as they are. A command can still change a file, so the adapter protects the working directory as well as the framework allows. The preset cannot guarantee it.
 
 An empty list means that the agent works on its documents alone.
+
+The field `workFolderInstructions` of the agent preset tells the agent what its capabilities let it do in the work folder. The adapter adds where the folder is, how its tools name the files and what shell runs the commands.
 
 ## Limits
 
@@ -282,19 +285,21 @@ A pipeline preset says how agents work on one task together. It has four scopes:
 - a **round** runs its steps in the order of the step kinds: `work`, then `review`;
 - a **step** runs sessions of one agent until it has its result or until its stop handlers pass its end up.
 
-A cycle starts only when the cycle before it ended with the verdict `approved`. A round of a cycle starts again when the review of the last round ended with `changes-required`. The review step starts only when the work step has its result.
+A cycle starts only when the cycle before it ended with the verdict `approved`. A round of a cycle starts again when the review of the last round ended with one of the verdicts in `nextRoundVerdicts` of the cycle, `changes-required`, and the round limit of the cycle allows another round. The review step starts only when the work step has its result.
 
 ### The step
 
-| Field                | What the adapter does with it                                                                                                                                                  |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `agentPresetName`    | Runs every session of the step with the agent preset of this name.                                                                                                             |
-| `resultDocumentKind` | Takes the step as done when a session of it ended by itself and finished the document of this kind. The review step needs the verdict of the session too.                      |
-| `sessionTask`        | Gives the session the task `firstRound` in the first round of the cycle and `laterRound` in every round after it.                                                              |
-| `givenDocuments`     | Gives the session these documents, in the order of the list, each with its `description`. See "Given documents".                                                               |
-| `limitInstructions`  | Gives these texts to every session of the step next to the instructions of its agent. They speak of the limits of the pipeline, the cycle, the round and the step that are on. |
-| `limits`             | Counts and stops. See "Limits of the pipeline".                                                                                                                                |
-| `stopHandlers`       | Decides what comes after a session that ended without the result of the step. See "Stop handlers".                                                                             |
+| Field                       | What the adapter does with it                                                                                                                                                  |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `agentPresetName`           | Runs every session of the step with the agent preset of this name.                                                                                                             |
+| `resultDocumentKind`        | Takes the step as done when a session of it ended by itself and finished the document of this kind.                                                                            |
+| `isVerdictRequired`         | When it is `true`, takes the step as done only when that session also submitted a verdict. It is `true` for the review step.                                                   |
+| `sessionTask`               | Gives the session the task `firstRound` in the first round of the cycle and `laterRound` in every round after it.                                                              |
+| `givenDocumentInstructions` | Puts this text before the list of the given documents. Each line of the list says where a document is and gives its `description`.                                             |
+| `givenDocuments`            | Gives the session these documents, in the order of the list, each with its `description`. See "Given documents".                                                               |
+| `limitInstructions`         | Gives these texts to every session of the step next to the instructions of its agent. They speak of the limits of the pipeline, the cycle, the round and the step that are on. |
+| `limits`                    | Counts and stops. See "Limits of the pipeline".                                                                                                                                |
+| `stopHandlers`              | Decides what comes after a session that ended without the result of the step. See "Stop handlers".                                                                             |
 
 ### Given documents
 

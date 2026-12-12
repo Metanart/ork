@@ -1,8 +1,4 @@
-import type {
-  TPipelineStepKind,
-  TPipelineStepPreset,
-  TStopHandlerTrigger
-} from '@metanart/agent-pipeline-builder'
+import type { TPipelineStepPreset, TStopHandlerTrigger } from '@metanart/agent-pipeline-builder'
 
 import { addPipelineRound } from './add-pipeline-round.js'
 import { isPipelineStepFinished } from './is-pipeline-step-finished.js'
@@ -29,7 +25,6 @@ const PIPELINE_STOP_END_REASONS: readonly TPipelineSession['endReason'][] = [
 ]
 
 function findStopHandlerTrigger(
-  stepKind: TPipelineStepKind,
   stepPreset: TPipelineStepPreset,
   session: TPipelineSession
 ): TStopHandlerTrigger | undefined {
@@ -39,7 +34,7 @@ function findStopHandlerTrigger(
   if (session.endReason !== AGENT_ENDED_SESSION_END_REASON) {
     return 'after-stop'
   }
-  return isPipelineStepFinished(stepKind, stepPreset, session) ? undefined : 'after-incomplete-end'
+  return isPipelineStepFinished(stepPreset, session) ? undefined : 'after-incomplete-end'
 }
 
 function stopPipelineStep(
@@ -89,7 +84,7 @@ async function continuePipelineStep(
     handoverSession
   })
   const stepSessions = [...sessions, session]
-  const trigger = findStopHandlerTrigger(stepKind, stepPreset, session)
+  const trigger = findStopHandlerTrigger(stepPreset, session)
   if (trigger === undefined) {
     return { sessions: stepSessions }
   }

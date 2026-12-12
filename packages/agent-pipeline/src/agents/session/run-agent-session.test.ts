@@ -49,8 +49,7 @@ const READ_NOTES: TScriptedAnswer = {
   toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/work/notes.txt' } }]
 }
 const SAY_DONE: TScriptedAnswer = { text: 'The work is done.' }
-const GIVEN_DOCUMENTS_HEADER =
-  'Documents given to you are files that you can read and cannot change:'
+const GIVEN_DOCUMENTS_HEADER = 'Read these documents first:'
 const TASK_DESCRIPTION = 'The task.'
 const REPORT_DESCRIPTION = 'The report that the work step wrote in the previous round.'
 const LIMIT_INSTRUCTIONS = [
@@ -84,6 +83,7 @@ type TRunOptions = TPresetOptions & {
   readonly answers: readonly TScriptedAnswer[]
   readonly hasWorkDirectory?: boolean
   readonly givenDocuments?: readonly TGivenDocument[]
+  readonly givenDocumentInstructions?: string
   readonly limitInstructions?: readonly string[]
   readonly usage?: TScriptedUsage
   readonly tokenAllowance?: number
@@ -249,6 +249,7 @@ async function runDeveloperSession({
   answers,
   hasWorkDirectory = false,
   givenDocuments,
+  givenDocumentInstructions,
   limitInstructions,
   usage,
   tokenAllowance,
@@ -276,6 +277,7 @@ async function runDeveloperSession({
     sessionDirectory,
     ...(hasWorkDirectory ? { workDirectory } : {}),
     ...(givenDocuments === undefined ? {} : { givenDocuments }),
+    ...(givenDocumentInstructions === undefined ? {} : { givenDocumentInstructions }),
     ...(limitInstructions === undefined ? {} : { limitInstructions }),
     ...(tokenAllowance === undefined ? {} : { tokenAllowance }),
     ...(deadline === undefined ? {} : { deadline })
@@ -826,10 +828,11 @@ describe('runAgentSession with a token allowance', () => {
 })
 
 describe('runAgentSession with given documents and limit texts', () => {
-  it('lists the given documents with their descriptions after the instructions of the agent', async () => {
+  it('lists the given documents with their descriptions after the instructions of the agent and the text that leads them in', async () => {
     const { scriptedModel } = await runDeveloperSession({
       answers: [SAY_DONE],
-      givenDocuments: [await writeGivenDocument('report.md', REPORT_DESCRIPTION)]
+      givenDocuments: [await writeGivenDocument('report.md', REPORT_DESCRIPTION)],
+      givenDocumentInstructions: GIVEN_DOCUMENTS_HEADER
     })
 
     const [agentInstructions, ...laterSystemContents] = readSystemContents(scriptedModel.prompts[0])
@@ -842,13 +845,25 @@ describe('runAgentSession with given documents and limit texts', () => {
     })
   })
 
+  it('lists the given documents without a text that leads them in when the session gets none', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: [SAY_DONE],
+      givenDocuments: [await writeGivenDocument('report.md', REPORT_DESCRIPTION)]
+    })
+
+    expect(readSystemContents(scriptedModel.prompts[0])).toContainEqual(
+      '- /given-documents/report.md: ' + REPORT_DESCRIPTION
+    )
+  })
+
   it('lists the given documents in the order in which the session got them', async () => {
     const { scriptedModel } = await runDeveloperSession({
       answers: [SAY_DONE],
       givenDocuments: [
         await writeGivenDocument('task.md', TASK_DESCRIPTION),
         await writeGivenDocument('report.md', REPORT_DESCRIPTION)
-      ]
+      ],
+      givenDocumentInstructions: GIVEN_DOCUMENTS_HEADER
     })
 
     expect(readSystemContents(scriptedModel.prompts[0])).toContainEqual(
@@ -864,6 +879,7 @@ describe('runAgentSession with given documents and limit texts', () => {
     const { scriptedModel } = await runDeveloperSession({
       answers: [SAY_DONE],
       givenDocuments: [await writeGivenDocument('report.md', REPORT_DESCRIPTION)],
+      givenDocumentInstructions: GIVEN_DOCUMENTS_HEADER,
       limitInstructions: LIMIT_INSTRUCTIONS
     })
 

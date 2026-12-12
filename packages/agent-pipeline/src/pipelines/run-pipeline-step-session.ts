@@ -23,7 +23,7 @@ export async function runPipelineStepSession({
   pipelineLimits
 }: TRunPipelineStepSessionOptions): Promise<TPipelineSession> {
   const stepPreset = cyclePreset.round.steps[stepKind]
-  const { agentPresetName, sessionTask, limitInstructions } = stepPreset
+  const { agentPresetName, sessionTask, givenDocumentInstructions, limitInstructions } = stepPreset
   const cycleRun = findPipelineCycleRun(pipelineRun, cyclePreset.name)
   const pipelineAgent = selectPipelineAgent({ agentPresetName, agentByName, agentPresetByName })
   const { taskId, task, workDirectory } = pipelineRun
@@ -53,6 +53,7 @@ export async function runPipelineStepSession({
     documentKindPresetByKind,
     sessionTask: cycleRun.rounds.length === 0 ? sessionTask.firstRound : sessionTask.laterRound,
     givenDocuments,
+    givenDocumentInstructions,
     limitInstructions,
     ...(tokenAllowance === undefined ? {} : { tokenAllowance }),
     ...(deadline === undefined ? {} : { deadline })

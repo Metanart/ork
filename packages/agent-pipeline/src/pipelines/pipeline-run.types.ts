@@ -139,6 +139,7 @@ export type TRunPipelineSessionOptions = TWorkflowRunIds & {
   readonly documentKindPresetByKind: TDocumentKindPresetByKind
   readonly sessionTask: string
   readonly givenDocuments: readonly TGivenDocument[]
+  readonly givenDocumentInstructions: string
   readonly limitInstructions: readonly string[]
   readonly tokenAllowance?: number
   readonly deadline?: number

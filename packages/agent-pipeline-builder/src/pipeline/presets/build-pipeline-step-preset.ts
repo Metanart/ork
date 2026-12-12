@@ -4,6 +4,7 @@ import { AgentPipelineBuilderError } from '../../errors/agent-pipeline-builder-e
 import { buildLimitSettings } from '../../shared/limits/build-limit-settings.js'
 import {
   buildPipelineRoundGivenDocumentDescription,
+  PIPELINE_GIVEN_DOCUMENT_INSTRUCTIONS,
   PIPELINE_HANDOVER_GIVEN_DOCUMENT_DESCRIPTION,
   PIPELINE_TASK_GIVEN_DOCUMENT_DESCRIPTION
 } from '../scopes/step/documents/pipeline-given-document-descriptions.js'
@@ -111,6 +112,13 @@ function buildRoundGivenDocuments(
   })
 }
 
+function isPipelineStepVerdictRequired(
+  stepKind: TPipelineStepPresetBuildParameters['stepKind']
+): boolean {
+  const stepAgentTools: readonly TAgentTool[] = AGENT_TOOLS_BY_PIPELINE_STEP_KIND[stepKind]
+  return stepAgentTools.includes('submit-verdict')
+}
+
 function startsNextSessionFromHandover(stopHandlers: TPipelineStepStopHandlerSettings): boolean {
   return Object.values(stopHandlers).some((handlerSettings) =>
     handlerSettings.some(({ handler }) => handler === 'start-next-from-handover')
@@ -176,7 +184,9 @@ export function buildPipelineStepPreset(
   return {
     agentPresetName: parameters.stepDefinition.agentPresetName,
     resultDocumentKind: parameters.resultDocumentKindByStepKind[parameters.stepKind],
+    isVerdictRequired: isPipelineStepVerdictRequired(parameters.stepKind),
     sessionTask: buildPipelineStepSessionTask(parameters),
+    givenDocumentInstructions: PIPELINE_GIVEN_DOCUMENT_INSTRUCTIONS,
     givenDocuments: [
       { source: 'task', description: PIPELINE_TASK_GIVEN_DOCUMENT_DESCRIPTION },
       ...parameters.cycleGivenDocuments,

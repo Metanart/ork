@@ -36,8 +36,7 @@ import { reviewPipelineWorkStep } from './review-pipeline-work-step.js'
 import { runPipelineWorkStep } from './run-pipeline-work-step.js'
 import { startPipelineCycle } from './start-pipeline-cycle.js'
 
-const GIVEN_DOCUMENTS_HEADER =
-  'Documents given to you are files that you can read and cannot change:'
+const GIVEN_DOCUMENTS_HEADER = 'Documents given to you, which you can read and cannot change:'
 const ROUND_COUNT_LIMIT_TEXT =
   'The cycle of the pipeline you work in has a limit on its rounds, and the first round counts too. Leave nothing for a later round that you can finish in this one.'
 const FIRST_DESIGN_TEXT = 'The design of the first round.'

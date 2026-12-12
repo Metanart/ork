@@ -23,6 +23,8 @@ export type TRunAgentSessionOptions = TSessionDirectories & {
   readonly task: string
   /** The documents that the session gets to read, in the order in which the agent is told about them. */
   readonly givenDocuments?: readonly TGivenDocument[]
+  /** The text that leads in the list of the given documents. */
+  readonly givenDocumentInstructions?: string
   /** Texts about the limits of the scopes that the session runs in, such as a step of a pipeline. The agent gets them after its instructions. */
   readonly limitInstructions?: readonly string[]
   readonly tokenAllowance?: number

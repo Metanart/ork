@@ -1,6 +1,7 @@
 import type { TWrittenDocumentKind } from '../../document/kinds/document-kinds.types.js'
 import { buildDocumentKindInstructions } from '../../document/presets/build-document-kind-instructions.js'
 import { buildDocumentKindPreset } from '../../document/presets/build-document-kind-preset.js'
+import { DEFAULT_WRITTEN_DOCUMENT_INSTRUCTIONS } from '../../document/presets/written-document-instructions.js'
 import { resolveLimitInstructions } from '../../shared/limits/resolve-limit-instructions.js'
 import { DEFAULT_AGENT_ROLE_INSTRUCTIONS } from '../roles/agent-role-instructions.js'
 import { DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS } from '../scopes/session/limits/agent-session-limit-instructions.js'
@@ -43,6 +44,19 @@ function buildWrittenDocumentKindInstructions(
   )
 }
 
+function resolveWrittenDocumentInstructions(
+  writtenDocumentKinds: readonly TWrittenDocumentKind[],
+  options: TAgentPresetBuildOptions
+): string | null {
+  if (writtenDocumentKinds.length === 0) {
+    return null
+  }
+  if (options.writtenDocumentInstructions !== undefined) {
+    return options.writtenDocumentInstructions
+  }
+  return DEFAULT_WRITTEN_DOCUMENT_INSTRUCTIONS
+}
+
 function resolveSessionStopAnnouncementInstructions(
   session: TAgentPreset['session'],
   options: TAgentPresetBuildOptions
@@ -73,6 +87,7 @@ export function buildAgentInstructions(
     ...writtenDocumentKinds.map((documentKind) =>
       buildWrittenDocumentKindInstructions(documentKind, options)
     ),
+    resolveWrittenDocumentInstructions(writtenDocumentKinds, options),
     ...resolveLimitInstructions<TAgentSessionLimit>({
       limits: AGENT_SESSION_LIMITS,
       limitSettings: session.limits,

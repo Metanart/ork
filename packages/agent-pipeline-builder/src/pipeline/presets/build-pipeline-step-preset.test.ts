@@ -4,6 +4,7 @@ import { buildAgentPreset } from '../../agent/presets/build-agent-preset.js'
 import { DEFAULT_PIPELINE_CYCLE_LIMIT_INSTRUCTIONS } from '../scopes/cycle/limits/pipeline-cycle-limit-instructions.js'
 import { DEFAULT_PIPELINE_LIMIT_INSTRUCTIONS } from '../scopes/pipeline/limits/pipeline-limit-instructions.js'
 import { DEFAULT_PIPELINE_ROUND_LIMIT_INSTRUCTIONS } from '../scopes/round/limits/pipeline-round-limit-instructions.js'
+import { PIPELINE_GIVEN_DOCUMENT_INSTRUCTIONS } from '../scopes/step/documents/pipeline-given-document-descriptions.js'
 import { DEFAULT_PIPELINE_STEP_LIMIT_INSTRUCTIONS } from '../scopes/step/limits/pipeline-step-limit-instructions.js'
 
 import { buildPipelinePreset } from './build-pipeline-preset.js'
@@ -431,5 +432,33 @@ describe('buildPipelinePreset', () => {
       ],
       [DEFAULT_PIPELINE_CYCLE_LIMIT_INSTRUCTIONS['round-count']]
     ])
+  })
+
+  it('needs a verdict to finish a review step and none to finish a work step', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { cycles: [DEVELOP_CYCLE_DEFINITION] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.map(({ round }) => ({
+        work: round.steps.work.isVerdictRequired,
+        review: round.steps.review.isVerdictRequired
+      }))
+    ).toStrictEqual([{ work: false, review: true }])
+  })
+
+  it('gives the sessions of every step the text that leads in the list of their given documents', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { cycles: [DEVELOP_CYCLE_DEFINITION] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.map(({ round }) => [
+        round.steps.work.givenDocumentInstructions,
+        round.steps.review.givenDocumentInstructions
+      ])
+    ).toStrictEqual([[PIPELINE_GIVEN_DOCUMENT_INSTRUCTIONS, PIPELINE_GIVEN_DOCUMENT_INSTRUCTIONS]])
   })
 })

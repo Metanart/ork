@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { buildDocumentKindInstructions } from '../../document/presets/build-document-kind-instructions.js'
 import { buildDocumentKindPreset } from '../../document/presets/build-document-kind-preset.js'
+import { DEFAULT_WRITTEN_DOCUMENT_INSTRUCTIONS } from '../../document/presets/written-document-instructions.js'
+import { DEFAULT_AGENT_CAPABILITY_INSTRUCTIONS } from '../capabilities/agent-capability-instructions.js'
 import { DEFAULT_AGENT_ROLE_INSTRUCTIONS } from '../roles/agent-role-instructions.js'
 import { DEFAULT_AGENT_SESSION_COMPACTION_INSTRUCTIONS } from '../scopes/session/compaction/agent-session-compaction-instructions.js'
 import { DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS } from '../scopes/session/limits/agent-session-limit-instructions.js'
@@ -111,10 +113,15 @@ describe('buildAgentPreset', () => {
           }
         }
       },
+      workFolderInstructions:
+        DEFAULT_AGENT_CAPABILITY_INSTRUCTIONS['read-files'] +
+        ' ' +
+        DEFAULT_AGENT_CAPABILITY_INSTRUCTIONS['run-commands'],
       instructions: [
         DEFAULT_AGENT_ROLE_INSTRUCTIONS.reviewer,
         buildDocumentKindInstructions(buildDocumentKindPreset('findings')),
         buildDocumentKindInstructions(buildDocumentKindPreset('handover')),
+        DEFAULT_WRITTEN_DOCUMENT_INSTRUCTIONS,
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['agent-step-count'],
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['repeated-agent-step-count'],
         DEFAULT_AGENT_SESSION_STOP_ANNOUNCEMENT_INSTRUCTIONS,
@@ -219,5 +226,54 @@ describe('buildAgentPreset', () => {
     })
 
     expect(agentPreset.writtenDocumentKinds).toStrictEqual([])
+  })
+
+  it('tells an agent that reads the files of the work folder and does not write them that it cannot change them', () => {
+    const agentPreset = buildAgentPreset({ role: 'architect', capabilities: ['read-files'] })
+
+    expect(agentPreset.workFolderInstructions).toBe(
+      DEFAULT_AGENT_CAPABILITY_INSTRUCTIONS['read-files']
+    )
+  })
+
+  it('tells an agent that writes the files of the work folder that it can change them, and not that it cannot', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      capabilities: ['read-files', 'write-files']
+    })
+
+    expect(agentPreset.workFolderInstructions).toBe(
+      DEFAULT_AGENT_CAPABILITY_INSTRUCTIONS['write-files']
+    )
+  })
+
+  it('tells an agent what it can do with commands after what it can do with the files', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'reviewer',
+      capabilities: ['run-commands', 'read-files']
+    })
+
+    expect(agentPreset.workFolderInstructions).toBe(
+      DEFAULT_AGENT_CAPABILITY_INSTRUCTIONS['read-files'] +
+        ' ' +
+        DEFAULT_AGENT_CAPABILITY_INSTRUCTIONS['run-commands']
+    )
+  })
+
+  it('gives no instructions about the work folder to an agent without capabilities', () => {
+    const agentPreset = buildAgentPreset({ role: 'architect', capabilities: [] })
+
+    expect(agentPreset.workFolderInstructions).toBeNull()
+  })
+
+  it('uses the custom instructions of a capability instead of the default ones', () => {
+    const agentPreset = buildAgentPreset(
+      { role: 'reviewer', capabilities: ['read-files', 'run-commands'] },
+      { capabilityInstructions: { 'run-commands': 'Run only the tests.' } }
+    )
+
+    expect(agentPreset.workFolderInstructions).toBe(
+      DEFAULT_AGENT_CAPABILITY_INSTRUCTIONS['read-files'] + ' Run only the tests.'
+    )
   })
 })

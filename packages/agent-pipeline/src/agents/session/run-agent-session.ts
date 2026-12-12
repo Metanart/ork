@@ -20,6 +20,7 @@ export async function runAgentSession({
   sessionDirectory,
   workDirectory,
   givenDocuments = [],
+  givenDocumentInstructions,
   limitInstructions = [],
   tokenAllowance,
   deadline
@@ -39,7 +40,11 @@ export async function runAgentSession({
     }),
     maxSteps: agentStepPlan.agentStepAllowance,
     inputProcessors: [createAgentSessionLimitProcessor(agentStepPlan, agentStepClock)],
-    system: buildSessionInstructions({ givenDocuments, limitInstructions })
+    system: buildSessionInstructions({
+      givenDocuments,
+      ...(givenDocumentInstructions === undefined ? {} : { givenDocumentInstructions }),
+      limitInstructions
+    })
   })
   const answerSteps = readAgentStepsOfAnswer(answer.steps)
   const sessionEnd = findAgentSessionEnd(
