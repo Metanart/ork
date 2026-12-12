@@ -32,6 +32,7 @@ export type TCreatePipelineWorkflowsOptions = TPipelineWorkflowSettings & {
 export type TCreatePipelineCycleOptions = TPipelineSettings & {
   readonly workflowId: string
   readonly cyclePreset: TPipelineCyclePreset
+  readonly pipelineLimits: TPipelinePreset['limits']
 }
 
 export type TPipelineRunStep<GStepId extends string> = Step<

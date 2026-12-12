@@ -47,11 +47,12 @@ export function concludePipelineRun({
   workDirectory,
   branch,
   taskDirectory,
-  cycles
+  cycles,
+  stop
 }: TPipelineRun): TPipelineRunResult {
   return {
     outcome: cycles.at(-1)?.rounds.at(-1)?.outcome ?? NOT_FINISHED_ROUND_OUTCOME,
-    end: resolvePipelineRunEnd(cycles.at(-1)),
+    end: stop === undefined ? resolvePipelineRunEnd(cycles.at(-1)) : { type: 'stop', ...stop },
     workDirectory,
     ...(branch === undefined ? {} : { branch }),
     taskDirectory,

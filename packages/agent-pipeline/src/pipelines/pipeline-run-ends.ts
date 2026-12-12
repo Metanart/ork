@@ -1,8 +1,16 @@
-import type { TAgentPreset, TPipelineCyclePreset } from '@metanart/agent-pipeline-builder'
+import type {
+  TAgentPreset,
+  TPipelineCyclePreset,
+  TPipelinePreset
+} from '@metanart/agent-pipeline-builder'
 
 import type { TAgentSessionEndReason } from '@/agents'
 
 export const AGENT_ENDED_SESSION_END_REASON = 'agent-ended' satisfies TAgentSessionEndReason
+
+export const PIPELINE_STOP_LIMITS = [
+  'pipeline-step-count'
+] as const satisfies readonly (keyof TPipelinePreset['limits'])[]
 
 export const CYCLE_STOP_LIMITS = [
   'round-count'

@@ -13,6 +13,7 @@ export function shouldRepeatPipelineRound({
   const { rounds } = findPipelineCycleRun(pipelineRun, cyclePreset.name)
   const roundCountLimit = cyclePreset.limits['round-count']
   return (
+    pipelineRun.stop === undefined &&
     rounds.at(-1)?.outcome === REPEATED_ROUND_OUTCOME &&
     (roundCountLimit === null || rounds.length < roundCountLimit.maximum)
   )

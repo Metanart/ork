@@ -95,6 +95,16 @@ describe('concludePipelineRun', () => {
     expect(result.end).toEqual({ type: 'finish' })
   })
 
+  it('ends with the stop that a limit of the pipeline recorded in the run after an approved round', () => {
+    const result = concludePipelineRun({
+      ...PIPELINE_RUN,
+      cycles: [{ name: 'design', rounds: [APPROVED_ROUND] }],
+      stop: { scope: 'pipeline', limit: 'pipeline-step-count' }
+    })
+
+    expect(result.end).toEqual({ type: 'stop', scope: 'pipeline', limit: 'pipeline-step-count' })
+  })
+
   it('ends with a stop by the round count of the last cycle when its last round required changes', () => {
     const result = concludeDevelopCycle([CHANGES_REQUIRED_ROUND, CHANGES_REQUIRED_ROUND])
 

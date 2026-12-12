@@ -109,6 +109,18 @@ function limitCycleRounds(
   }
 }
 
+function limitPipelineSteps(
+  pipelinePresetDefinition: TPipelinePresetDefinition,
+  stepCount: number,
+  stopEffect: 'end-after-pipeline-step' | 'end-after-round' | 'end-after-cycle'
+): TPipelinePresetDefinition {
+  return {
+    ...pipelinePresetDefinition,
+    limits: { 'pipeline-step-count': stepCount },
+    limitStopEffects: { 'pipeline-step-count': stopEffect }
+  }
+}
+
 const createTemporaryDirectory = useTemporaryDirectories()
 
 type TWorkflowRunOptions = {
@@ -392,7 +404,7 @@ describe('createPipelineWorkflow', () => {
   it('refuses a pipeline preset that switches on a limit that the executor does not enforce', () => {
     const { agentByName, agentPresetByName } = createScriptedPipelineAgents()
     const pipelinePreset = buildPipelinePreset(
-      { ...DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION, limits: { 'pipeline-step-count': 10 } },
+      { ...DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION, limits: { duration: 3_600_000 } },
       agentPresetByName
     )
 
@@ -408,11 +420,7 @@ describe('createPipelineWorkflow', () => {
     ).toThrow(
       expect.objectContaining({
         code: 'PIPELINE_LIMIT_NOT_ENFORCED',
-        details: {
-          scope: 'pipeline',
-          limit: 'pipeline-step-count',
-          stopEffect: 'end-after-pipeline-step'
-        }
+        details: { scope: 'pipeline', limit: 'duration', stopEffect: 'end-after-agent-step' }
       })
     )
   })
@@ -980,5 +988,144 @@ describe('createPipelineWorkflow with several cycles', () => {
     })
 
     expect(scriptedAgents.scriptedModelByName.developer.prompts).toHaveLength(0)
+  })
+})
+
+describe('createPipelineWorkflow with a step count of the pipeline', () => {
+  it('stops before the step that would pass the step count', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineSteps(
+        DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+        3,
+        'end-after-pipeline-step'
+      )
+    })
+
+    expect({
+      result,
+      reviewerCallCount: scriptedAgents.scriptedModelByName.reviewer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'pipeline-step-count' },
+          cycles: [
+            { name: 'design', rounds: [{ outcome: 'approved' }] },
+            {
+              name: 'develop',
+              rounds: [{ outcome: 'not-finished', sessions: [{ agentPresetName: 'developer' }] }]
+            }
+          ]
+        }
+      },
+      reviewerCallCount: DESIGN_REVIEW_CALL_COUNT
+    })
+  })
+
+  it('lets the round in which the step count was reached finish and starts no round after it', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineSteps(
+        DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+        3,
+        'end-after-round'
+      ),
+      answersByAgentPresetName: {
+        reviewer: [...REVIEWER_ANSWERS_WITH_APPROVAL, ...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED]
+      }
+    })
+
+    expect({
+      result,
+      developerCallCount: scriptedAgents.scriptedModelByName.developer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'pipeline-step-count' },
+          cycles: [
+            { name: 'design', rounds: [{ outcome: 'approved' }] },
+            {
+              name: 'develop',
+              rounds: [
+                {
+                  outcome: 'changes-required',
+                  sessions: [{ agentPresetName: 'developer' }, { agentPresetName: 'reviewer' }]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      developerCallCount: DEVELOPER_ROUND_CALL_COUNT
+    })
+  })
+
+  it('lets the cycle in which the step count was reached finish and starts no cycle after it', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineSteps(
+        DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+        1,
+        'end-after-cycle'
+      ),
+      answersByAgentPresetName: {
+        architect: [
+          ...createArchitectAnswers(FIRST_DESIGN_TEXT),
+          ...createArchitectAnswers(SECOND_DESIGN_TEXT)
+        ],
+        reviewer: [...REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED, ...REVIEWER_ANSWERS_WITH_APPROVAL]
+      }
+    })
+
+    expect({
+      result,
+      developerCallCount: scriptedAgents.scriptedModelByName.developer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'pipeline-step-count' },
+          cycles: [
+            {
+              name: 'design',
+              rounds: [{ outcome: 'changes-required' }, { outcome: 'approved' }]
+            }
+          ]
+        }
+      },
+      developerCallCount: 0
+    })
+  })
+
+  it('names the round count of a cycle that was not approved as its stop though it reached the step count as well', async () => {
+    const { result } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineSteps(
+        limitCycleRounds(DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION, 1),
+        1,
+        'end-after-cycle'
+      ),
+      answersByAgentPresetName: { reviewer: REVIEWER_ANSWERS_WITH_CHANGES_REQUIRED }
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        end: { type: 'stop', scope: 'cycle', cycleName: 'design', limit: 'round-count' }
+      }
+    })
+  })
+
+  it('ends with a finish when the run needs no step after the one that reached the step count', async () => {
+    const { result } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineSteps(
+        DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION,
+        2,
+        'end-after-pipeline-step'
+      )
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: { outcome: 'approved', end: { type: 'finish' } }
+    })
   })
 })

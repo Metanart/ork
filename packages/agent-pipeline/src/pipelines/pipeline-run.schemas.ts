@@ -6,7 +6,11 @@ import type { TPipelineStepKind } from '@metanart/agent-pipeline-builder'
 import { AGENT_SESSION_END_REASONS, AGENT_VERDICTS } from '@/agents'
 
 import { NOT_FINISHED_ROUND_OUTCOME } from './pipeline-round-outcomes.js'
-import { AGENT_SESSION_LIMIT_BY_END_REASON, CYCLE_STOP_LIMITS } from './pipeline-run-ends.js'
+import {
+  AGENT_SESSION_LIMIT_BY_END_REASON,
+  CYCLE_STOP_LIMITS,
+  PIPELINE_STOP_LIMITS
+} from './pipeline-run-ends.js'
 
 const PIPELINE_STEP_KINDS = {
   work: 'work',
@@ -57,13 +61,19 @@ export const pipelineCycleRunSchema = z.object({
   rounds: z.array(pipelineRoundSchema)
 })
 
+export const pipelineStopSchema = z.object({
+  scope: z.literal('pipeline'),
+  limit: z.enum(PIPELINE_STOP_LIMITS)
+})
+
 export const pipelineRunSchema = z.object({
   taskId: z.string(),
   task: z.string().min(1),
   workDirectory: workDirectorySchema,
   branch: z.string().min(1).optional(),
   taskDirectory: z.string().min(1),
-  cycles: z.array(pipelineCycleRunSchema)
+  cycles: z.array(pipelineCycleRunSchema),
+  stop: pipelineStopSchema.optional()
 })
 
 export const pipelineRunInputSchema = pipelineRunSchema.pick({ taskId: true, task: true }).extend({
@@ -74,6 +84,7 @@ export const pipelineRunInputSchema = pipelineRunSchema.pick({ taskId: true, tas
 export const pipelineRunEndSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('finish') }),
   z.discriminatedUnion('scope', [
+    pipelineStopSchema.extend({ type: z.literal('stop') }),
     z.object({
       type: z.literal('stop'),
       scope: z.literal('cycle'),

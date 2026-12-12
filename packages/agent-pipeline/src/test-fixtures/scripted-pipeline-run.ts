@@ -55,7 +55,8 @@ export type TScriptedPipelineRun = {
   readonly designCyclePreset: TPipelineCyclePreset
   readonly developCyclePreset: TPipelineCyclePreset
   readonly scriptedAgents: TScriptedPipelineAgents
-  readonly stepOptions: TWorkflowRunIds & TPipelineSettings
+  readonly stepOptions: TWorkflowRunIds &
+    TPipelineSettings & { readonly pipelineLimits: TPipelinePreset['limits'] }
 }
 
 function findCyclePreset(pipelinePreset: TPipelinePreset, cycleName: string): TPipelineCyclePreset {
@@ -101,7 +102,8 @@ export async function openScriptedPipelineRun({
       tasksDirectory,
       documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
       agentByName,
-      agentPresetByName
+      agentPresetByName,
+      pipelineLimits: pipelinePreset.limits
     }
   }
 }
