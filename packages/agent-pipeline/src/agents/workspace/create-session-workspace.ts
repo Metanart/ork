@@ -3,8 +3,12 @@ import {
   CompositeFilesystem,
   LocalFilesystem,
   LocalSandbox,
-  Workspace
+  Workspace,
+  WORKSPACE_TOOLS,
+  type WorkspaceToolsConfig
 } from '@mastra/core/workspace'
+
+import type { TAgentPreset } from '@metanart/agent-pipeline-builder'
 
 import { DOCUMENTS_MOUNT_PATH } from '../documents/session-document-paths.js'
 import { SessionDocumentsFilesystem } from '../documents/session-documents-filesystem.js'
@@ -16,6 +20,18 @@ import {
 import { resolveCommandTimeout } from './resolve-command-timeout.js'
 import type { TCreateSessionWorkspaceOptions } from './session-workspace.types.js'
 import { WORK_MOUNT_PATH } from './work-mount-path.js'
+
+const NO_TOOL_RESULT_TOKEN_LIMIT = Number.POSITIVE_INFINITY
+
+function limitWorkspaceToolResults({ toolCall }: TAgentPreset): WorkspaceToolsConfig {
+  const maxOutputTokens =
+    toolCall.limits['tool-result-token-count']?.maximum ?? NO_TOOL_RESULT_TOKEN_LIMIT
+  return Object.fromEntries(
+    [...Object.values(WORKSPACE_TOOLS.FILESYSTEM), ...Object.values(WORKSPACE_TOOLS.SANDBOX)].map(
+      (workspaceToolName) => [workspaceToolName, { maxOutputTokens }]
+    )
+  )
+}
 
 export function createSessionWorkspace({
   sessionDirectory,
@@ -52,6 +68,7 @@ export function createSessionWorkspace({
           : {})
       }
     }),
+    tools: limitWorkspaceToolResults(agentPreset),
     ...(workDirectory !== undefined && capabilities.includes('run-commands')
       ? {
           sandbox: new LocalSandbox({
