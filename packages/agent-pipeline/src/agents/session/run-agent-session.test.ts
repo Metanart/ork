@@ -77,6 +77,7 @@ type TPresetOptions = {
   readonly repeatedAgentStepLimit?: number | null
   readonly notices?: TSessionNotices
   readonly buildOptions?: Partial<TAgentPresetBuildOptions>
+  readonly modelEffort?: TAgentPreset['model']['effort']
 }
 
 type TRunOptions = TPresetOptions & {
@@ -106,13 +107,14 @@ function buildDeveloperPreset({
   repeatedAgentStepLimit,
   sessionLimits,
   notices: { warningThresholdRatio, reservedAgentStepCount } = {},
-  buildOptions = {}
+  buildOptions = {},
+  modelEffort
 }: TPresetOptions = {}): TAgentPreset {
   const hasSessionDefinition =
     agentStepLimit !== undefined ||
     repeatedAgentStepLimit !== undefined ||
     sessionLimits !== undefined
-  return buildAgentPreset(
+  const agentPreset = buildAgentPreset(
     {
       role: 'developer',
       ...(hasSessionDefinition
@@ -139,6 +141,10 @@ function buildDeveloperPreset({
     },
     { modelNameByTier: { balanced: 'test-provider/test-model' }, ...buildOptions }
   )
+  if (modelEffort === undefined) {
+    return agentPreset
+  }
+  return { ...agentPreset, model: { ...agentPreset.model, effort: modelEffort } }
 }
 
 function readWarningText(
@@ -456,9 +462,35 @@ describe('runAgentSession', () => {
 
     expect(scriptedModel.providerOptionsByCall).toEqual(
       Array.from({ length: 3 }, () =>
-        expect.objectContaining({ anthropic: { cacheControl: { type: 'ephemeral' } } })
+        expect.objectContaining({
+          anthropic: expect.objectContaining({ cacheControl: { type: 'ephemeral' } })
+        })
       )
     )
+  })
+
+  it('asks the model in every step for the reasoning effort of the agent preset', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: [WRITE_REPORT, FINISH_REPORT, SAY_DONE],
+      modelEffort: 'high'
+    })
+
+    expect(scriptedModel.providerOptionsByCall).toEqual(
+      Array.from({ length: 3 }, () =>
+        expect.objectContaining({ anthropic: expect.objectContaining({ effort: 'high' }) })
+      )
+    )
+  })
+
+  it('leaves the reasoning effort to the provider when the agent preset names none', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: [SAY_DONE],
+      modelEffort: null
+    })
+
+    expect(scriptedModel.providerOptionsByCall).toEqual([
+      expect.objectContaining({ anthropic: { cacheControl: { type: 'ephemeral' } } })
+    ])
   })
 
   it('counts the tokens of all steps of the session', async () => {
