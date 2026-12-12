@@ -389,6 +389,34 @@ describe('createPipelineWorkflow', () => {
     ).toEqual(NOTHING_STARTED)
   })
 
+  it('refuses a pipeline preset that switches on a limit that the executor does not enforce', () => {
+    const { agentByName, agentPresetByName } = createScriptedPipelineAgents()
+    const pipelinePreset = buildPipelinePreset(
+      { ...DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION, limits: { 'pipeline-step-count': 10 } },
+      agentPresetByName
+    )
+
+    expect(() =>
+      createPipelineWorkflow({
+        workflowId: WORKFLOW_ID,
+        pipelinePreset,
+        agentByName,
+        agentPresetByName,
+        documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
+        tasksDirectory: 'tasks'
+      })
+    ).toThrow(
+      expect.objectContaining({
+        code: 'PIPELINE_LIMIT_NOT_ENFORCED',
+        details: {
+          scope: 'pipeline',
+          limit: 'pipeline-step-count',
+          stopEffect: 'end-after-pipeline-step'
+        }
+      })
+    )
+  })
+
   it.each(['open-task', 'conclude'])(
     'refuses a cycle named %s like a step of the workflow',
     (cycleName) => {
