@@ -26,6 +26,10 @@ describe('pipelineRunResultSchema', () => {
       end: { type: 'stop', scope: 'pipeline', limit: 'pipeline-step-count' }
     },
     {
+      endName: 'a stop by the token count of the pipeline',
+      end: { type: 'stop', scope: 'pipeline', limit: 'token-count' }
+    },
+    {
       endName: 'a stop by a limit of a cycle',
       end: { type: 'stop', scope: 'cycle', cycleName: 'develop', limit: 'round-count' }
     },
@@ -60,11 +64,14 @@ describe('pipelineRunResultSchema', () => {
 })
 
 describe('pipelineRunSchema', () => {
-  it('keeps the stop that a limit of the pipeline recorded in a run', () => {
-    const stop = { scope: 'pipeline', limit: 'pipeline-step-count' } as const
+  it.each(['pipeline-step-count', 'token-count'] as const)(
+    'keeps the stop that the %s of the pipeline recorded in a run',
+    (limit) => {
+      const stop = { scope: 'pipeline', limit } as const
 
-    const pipelineRun = pipelineRunSchema.parse({ ...PIPELINE_RUN, stop })
+      const pipelineRun = pipelineRunSchema.parse({ ...PIPELINE_RUN, stop })
 
-    expect(pipelineRun).toEqual({ ...PIPELINE_RUN, stop })
-  })
+      expect(pipelineRun).toEqual({ ...PIPELINE_RUN, stop })
+    }
+  )
 })

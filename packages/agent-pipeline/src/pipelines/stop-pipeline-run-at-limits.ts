@@ -1,5 +1,7 @@
 import type {
+  TPipelineLimitUsageCounter,
   TPipelineRun,
+  TPipelineSession,
   TPipelineStartingScope,
   TPipelineStopEffect,
   TStopPipelineRunAtLimitsOptions
@@ -14,8 +16,33 @@ const STARTING_SCOPES_WITHHELD_BY_STOP_EFFECT = {
   'end-after-cycle': ['cycle']
 } as const satisfies Readonly<Record<TPipelineStopEffect, readonly TPipelineStartingScope[]>>
 
-function countStartedPipelineSteps({ cycles }: TPipelineRun): number {
-  return cycles.flatMap(({ rounds }) => rounds).flatMap(({ sessions }) => sessions).length
+function listPipelineSessions({ cycles }: TPipelineRun): TPipelineSession[] {
+  return cycles.flatMap(({ rounds }) => rounds).flatMap(({ sessions }) => sessions)
+}
+
+function countSpentPipelineTokens(pipelineRun: TPipelineRun): number {
+  return listPipelineSessions(pipelineRun).reduce(
+    (spentTokenCount, { totalTokenCount }) => spentTokenCount + totalTokenCount,
+    0
+  )
+}
+
+function countStartedPipelineSteps(pipelineRun: TPipelineRun): number {
+  return listPipelineSessions(pipelineRun).length
+}
+
+const PIPELINE_LIMIT_USAGE_COUNTERS = [
+  { limit: 'token-count', countUsage: countSpentPipelineTokens },
+  { limit: 'pipeline-step-count', countUsage: countStartedPipelineSteps }
+] as const satisfies readonly TPipelineLimitUsageCounter[]
+
+function isStartingScopeWithheld(
+  stopEffect: TPipelineStopEffect,
+  startingScope: TPipelineStartingScope
+): boolean {
+  const withheldStartingScopes: readonly TPipelineStartingScope[] =
+    STARTING_SCOPES_WITHHELD_BY_STOP_EFFECT[stopEffect]
+  return withheldStartingScopes.includes(startingScope)
 }
 
 export function stopPipelineRunAtLimits({
@@ -23,14 +50,16 @@ export function stopPipelineRunAtLimits({
   pipelineLimits,
   startingScope
 }: TStopPipelineRunAtLimitsOptions): TPipelineRun | undefined {
-  const stepCountLimit = pipelineLimits['pipeline-step-count']
-  if (stepCountLimit === null || countStartedPipelineSteps(pipelineRun) < stepCountLimit.maximum) {
+  const stoppingCounter = PIPELINE_LIMIT_USAGE_COUNTERS.find(({ limit, countUsage }) => {
+    const limitSetting = pipelineLimits[limit]
+    return (
+      limitSetting !== null &&
+      countUsage(pipelineRun) >= limitSetting.maximum &&
+      isStartingScopeWithheld(limitSetting.stopEffect, startingScope)
+    )
+  })
+  if (stoppingCounter === undefined) {
     return undefined
   }
-  const withheldStartingScopes: readonly TPipelineStartingScope[] =
-    STARTING_SCOPES_WITHHELD_BY_STOP_EFFECT[stepCountLimit.stopEffect]
-  if (!withheldStartingScopes.includes(startingScope)) {
-    return undefined
-  }
-  return { ...pipelineRun, stop: { scope: 'pipeline', limit: 'pipeline-step-count' } }
+  return { ...pipelineRun, stop: { scope: 'pipeline', limit: stoppingCounter.limit } }
 }

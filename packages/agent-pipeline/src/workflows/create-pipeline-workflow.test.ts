@@ -121,6 +121,18 @@ function limitPipelineSteps(
   }
 }
 
+function limitPipelineTokens(
+  pipelinePresetDefinition: TPipelinePresetDefinition,
+  tokenCount: number,
+  stopEffect: 'end-after-pipeline-step' | 'end-after-cycle'
+): TPipelinePresetDefinition {
+  return {
+    ...pipelinePresetDefinition,
+    limits: { 'token-count': tokenCount },
+    limitStopEffects: { 'token-count': stopEffect }
+  }
+}
+
 const createTemporaryDirectory = useTemporaryDirectories()
 
 type TWorkflowRunOptions = {
@@ -988,6 +1000,61 @@ describe('createPipelineWorkflow with several cycles', () => {
     })
 
     expect(scriptedAgents.scriptedModelByName.developer.prompts).toHaveLength(0)
+  })
+})
+
+describe('createPipelineWorkflow with a token count of the pipeline', () => {
+  it('stops before the step that would start after its sessions spent the token count', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineTokens(
+        DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+        1,
+        'end-after-pipeline-step'
+      )
+    })
+
+    expect({
+      result,
+      reviewerCallCount: scriptedAgents.scriptedModelByName.reviewer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'token-count' },
+          cycles: [
+            {
+              name: 'design',
+              rounds: [{ outcome: 'not-finished', sessions: [{ agentPresetName: 'architect' }] }]
+            }
+          ]
+        }
+      },
+      reviewerCallCount: 0
+    })
+  })
+
+  it('lets the cycle in which its sessions spent the token count finish and starts no cycle after it', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineTokens(
+        DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+        1,
+        'end-after-cycle'
+      )
+    })
+
+    expect({
+      result,
+      developerCallCount: scriptedAgents.scriptedModelByName.developer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'token-count' },
+          cycles: [{ name: 'design', rounds: [{ outcome: 'approved' }] }]
+        }
+      },
+      developerCallCount: 0
+    })
   })
 })
 

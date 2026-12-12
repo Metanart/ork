@@ -9,6 +9,10 @@ import type {
 } from './pipeline-run.types.js'
 
 const ENFORCED_PIPELINE_LIMITS = [
+  { scope: 'pipeline', limit: 'token-count', stopEffect: 'end-after-agent-session' },
+  { scope: 'pipeline', limit: 'token-count', stopEffect: 'end-after-pipeline-step' },
+  { scope: 'pipeline', limit: 'token-count', stopEffect: 'end-after-round' },
+  { scope: 'pipeline', limit: 'token-count', stopEffect: 'end-after-cycle' },
   { scope: 'pipeline', limit: 'pipeline-step-count', stopEffect: 'end-after-agent-session' },
   { scope: 'pipeline', limit: 'pipeline-step-count', stopEffect: 'end-after-pipeline-step' },
   { scope: 'pipeline', limit: 'pipeline-step-count', stopEffect: 'end-after-round' },
