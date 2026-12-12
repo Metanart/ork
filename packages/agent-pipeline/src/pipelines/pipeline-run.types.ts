@@ -5,6 +5,7 @@ import type {
   TDocumentKindPresetByKind,
   TPipelineCyclePreset,
   TPipelineGivenDocument,
+  TPipelinePreset,
   TPipelineStepKind,
   TPipelineStepPreset,
   TWrittenDocumentKind
@@ -150,7 +151,56 @@ export type TPipelineErrorCode =
   | 'PIPELINE_AGENT_MISSING'
   | 'PIPELINE_CYCLE_NOT_STARTED'
   | 'PIPELINE_DOCUMENT_MISSING'
+  | 'PIPELINE_LIMIT_NOT_ENFORCED'
   | 'PIPELINE_REPOSITORY_MISSING'
   | 'PIPELINE_WORK_FOLDER_CONFLICT'
 
 export type TPipelineErrorDetails = Readonly<Record<string, string>>
+
+type TPipelineLimitSettings = TPipelinePreset['limits']
+
+type TPipelineCycleLimitSettings = TPipelineCyclePreset['limits']
+
+type TPipelineRoundLimitSettings = TPipelineCyclePreset['round']['limits']
+
+type TPipelineStepLimitSettings = TPipelineStepPreset['limits']
+
+export type TEnforcedPipelineLimit =
+  | {
+      readonly scope: 'pipeline'
+      readonly limit: keyof TPipelineLimitSettings
+      readonly stopEffect: NonNullable<
+        TPipelineLimitSettings[keyof TPipelineLimitSettings]
+      >['stopEffect']
+    }
+  | {
+      readonly scope: 'cycle'
+      readonly limit: keyof TPipelineCycleLimitSettings
+      readonly stopEffect: NonNullable<
+        TPipelineCycleLimitSettings[keyof TPipelineCycleLimitSettings]
+      >['stopEffect']
+    }
+  | {
+      readonly scope: 'round'
+      readonly limit: keyof TPipelineRoundLimitSettings
+      readonly stopEffect: NonNullable<
+        TPipelineRoundLimitSettings[keyof TPipelineRoundLimitSettings]
+      >['stopEffect']
+    }
+  | {
+      readonly scope: 'pipeline-step'
+      readonly limit: keyof TPipelineStepLimitSettings
+      readonly stopEffect: NonNullable<
+        TPipelineStepLimitSettings[keyof TPipelineStepLimitSettings]
+      >['stopEffect']
+    }
+
+export type TPipelineLimitScopeDetails =
+  | { readonly scope: 'pipeline' }
+  | { readonly scope: 'cycle' | 'round'; readonly cycleName: string }
+  | { readonly scope: 'pipeline-step'; readonly cycleName: string; readonly stepKind: string }
+
+export type TPipelineLimitScopeSettings = {
+  readonly scopeDetails: TPipelineLimitScopeDetails
+  readonly limitSettings: Readonly<Record<string, { readonly stopEffect: string } | null>>
+}
