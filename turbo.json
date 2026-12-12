@@ -12,9 +12,13 @@
     "//#test:run": {
       "inputs": [
         "packages/**",
+        "modules/**",
         "!packages/**/dist/**",
         "!packages/**/node_modules/**",
         "!packages/**/.turbo/**",
+        "!modules/**/dist/**",
+        "!modules/**/node_modules/**",
+        "!modules/**/.turbo/**",
         "scripts/**",
         "vitest.config.ts",
         "package.json"
