@@ -45,3 +45,6 @@ export function buildPipelineRoundGivenDocumentDescription({
     '.'
   )
 }
+
+export const PIPELINE_GIVEN_DOCUMENT_INSTRUCTIONS =
+  'Documents given to you, which you can read and cannot change:'

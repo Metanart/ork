@@ -19,7 +19,7 @@ function hasWorkForReview(
   const lastWorkSession = workSessions.at(-1)
   return (
     lastWorkSession !== undefined &&
-    isPipelineStepFinished('work', cyclePreset.round.steps.work, lastWorkSession)
+    isPipelineStepFinished(cyclePreset.round.steps.work, lastWorkSession)
   )
 }
 
@@ -31,7 +31,7 @@ function resolveRoundOutcome(
   if (
     lastReviewSession === undefined ||
     lastReviewSession.verdict === null ||
-    !isPipelineStepFinished('review', cyclePreset.round.steps.review, lastReviewSession)
+    !isPipelineStepFinished(cyclePreset.round.steps.review, lastReviewSession)
   ) {
     return NOT_FINISHED_ROUND_OUTCOME
   }

@@ -1,4 +1,5 @@
 import type { TAgentPresetByName } from '../../agent/presets/agent-presets.types.js'
+import type { TAgentVerdict } from '../../agent/verdicts/agent-verdicts.types.js'
 import type { TWrittenDocumentKind } from '../../document/kinds/document-kinds.types.js'
 import type { TAgentPipelineBuilderErrorDetails } from '../../errors/agent-pipeline-builder-error.types.js'
 import type {
@@ -102,7 +103,11 @@ export type TPipelineStepSessionTask = {
 export type TPipelineStepPreset = {
   agentPresetName: string
   resultDocumentKind: TWrittenDocumentKind
+  /** The step is finished when its session ends by the agent with the result document finished and, when this is true, with a verdict submitted. */
+  isVerdictRequired: boolean
   sessionTask: TPipelineStepSessionTask
+  /** The text that an adapter puts before the list of the given documents, each with where it is and its description. */
+  givenDocumentInstructions: string
   /** The documents that a session of the step gets, in the order of the list. */
   givenDocuments: readonly TPipelineGivenDocument[]
   /** Texts about the switched on limits of the pipeline, the cycle, the round and the step, in this order. An adapter gives them to every session of the step next to the instructions of its agent. */
@@ -121,6 +126,8 @@ export type TPipelineRoundPreset = {
 export type TPipelineCyclePreset = {
   name: string
   limits: TPipelineCycleLimitSettings
+  /** The cycle runs another round after a round whose review submitted one of these verdicts, while its limits allow. */
+  nextRoundVerdicts: readonly TAgentVerdict[]
   stopHandlers: TPipelineCycleStopHandlerSettings
   round: TPipelineRoundPreset
 }

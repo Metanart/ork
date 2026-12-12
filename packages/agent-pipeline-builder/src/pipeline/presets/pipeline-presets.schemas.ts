@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { AGENT_VERDICTS } from '../../agent/verdicts/agent-verdicts.js'
 import { writtenDocumentKindSchema } from '../../document/kinds/document-kinds.schemas.js'
 import {
   commonStopHandlerSettingsDefinitionSchema,
@@ -80,7 +81,9 @@ export const pipelinePresetDefinitionSchema = z.strictObject({
 const pipelineStepPresetSchema = z.strictObject({
   agentPresetName: z.string(),
   resultDocumentKind: writtenDocumentKindSchema,
+  isVerdictRequired: z.boolean(),
   sessionTask: z.strictObject({ firstRound: z.string(), laterRound: z.string() }),
+  givenDocumentInstructions: z.string(),
   givenDocuments: z.array(pipelineGivenDocumentSchema).readonly(),
   limitInstructions: z.array(z.string()).readonly(),
   limits: pipelineStepLimitSettingsSchema,
@@ -96,6 +99,7 @@ const pipelineRoundPresetSchema = z.strictObject({
 const pipelineCyclePresetSchema = z.strictObject({
   name: z.string(),
   limits: pipelineCycleLimitSettingsSchema,
+  nextRoundVerdicts: z.array(z.enum(AGENT_VERDICTS)).readonly(),
   stopHandlers: commonStopHandlerSettingsSchema,
   round: pipelineRoundPresetSchema
 })

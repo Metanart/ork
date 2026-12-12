@@ -12,5 +12,6 @@ export type TBuildAgentInstructionsOptions = {
 
 export type TBuildSessionInstructionsOptions = {
   readonly givenDocuments: readonly TGivenDocument[]
+  readonly givenDocumentInstructions?: string
   readonly limitInstructions: readonly string[]
 }

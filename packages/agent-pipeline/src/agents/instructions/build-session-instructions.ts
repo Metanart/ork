@@ -7,25 +7,30 @@ import type { TBuildSessionInstructionsOptions } from './agent-instructions.type
 import { joinInstructionParagraphs } from './join-instruction-paragraphs.js'
 
 const LINE_SEPARATOR = '\n'
-const GIVEN_DOCUMENTS_HEADER =
-  'Documents given to you are files that you can read and cannot change:'
 
 function formatGivenDocumentLine({ path, description }: TGivenDocument): string {
   return '- ' + formatGivenDocumentMountPath(basename(path)) + ': ' + description
 }
 
-function formatGivenDocumentInstructions(givenDocuments: readonly TGivenDocument[]): string {
-  return [GIVEN_DOCUMENTS_HEADER, ...givenDocuments.map(formatGivenDocumentLine)].join(
-    LINE_SEPARATOR
-  )
+function formatGivenDocumentInstructions(
+  givenDocuments: readonly TGivenDocument[],
+  givenDocumentInstructions: string | undefined
+): string {
+  return [
+    ...(givenDocumentInstructions === undefined ? [] : [givenDocumentInstructions]),
+    ...givenDocuments.map(formatGivenDocumentLine)
+  ].join(LINE_SEPARATOR)
 }
 
 export function buildSessionInstructions({
   givenDocuments,
+  givenDocumentInstructions,
   limitInstructions
 }: TBuildSessionInstructionsOptions): string {
   return joinInstructionParagraphs([
-    givenDocuments.length === 0 ? '' : formatGivenDocumentInstructions(givenDocuments),
+    givenDocuments.length === 0
+      ? ''
+      : formatGivenDocumentInstructions(givenDocuments, givenDocumentInstructions),
     ...limitInstructions
   ])
 }

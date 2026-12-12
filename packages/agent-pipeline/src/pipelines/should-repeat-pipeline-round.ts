@@ -1,10 +1,5 @@
 import { findPipelineCycleRun } from './find-pipeline-cycle-run.js'
-import type {
-  TPipelineRoundOutcome,
-  TShouldRepeatPipelineRoundOptions
-} from './pipeline-run.types.js'
-
-const REPEATED_ROUND_OUTCOME: TPipelineRoundOutcome = 'changes-required'
+import type { TShouldRepeatPipelineRoundOptions } from './pipeline-run.types.js'
 
 export function shouldRepeatPipelineRound({
   pipelineRun,
@@ -12,9 +7,10 @@ export function shouldRepeatPipelineRound({
 }: TShouldRepeatPipelineRoundOptions): boolean {
   const { rounds } = findPipelineCycleRun(pipelineRun, cyclePreset.name)
   const roundCountLimit = cyclePreset.limits['round-count']
+  const lastRoundOutcome = rounds.at(-1)?.outcome
   return (
     pipelineRun.stop === undefined &&
-    rounds.at(-1)?.outcome === REPEATED_ROUND_OUTCOME &&
+    cyclePreset.nextRoundVerdicts.some((verdict) => verdict === lastRoundOutcome) &&
     (roundCountLimit === null || rounds.length < roundCountLimit.maximum)
   )
 }

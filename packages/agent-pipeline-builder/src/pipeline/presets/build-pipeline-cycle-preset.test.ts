@@ -142,4 +142,15 @@ describe('buildPipelinePreset', () => {
       pipelinePreset.cycles.map((cyclePreset) => cyclePreset.limits['round-count']?.maximum)
     ).toStrictEqual([1, 3])
   })
+
+  it('runs another round of a cycle after a review that requires changes', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { cycles: [{ name: 'develop', round: DEVELOP_ROUND_DEFINITION }] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(pipelinePreset.cycles.map((cyclePreset) => cyclePreset.nextRoundVerdicts)).toStrictEqual(
+      [['changes-required']]
+    )
+  })
 })

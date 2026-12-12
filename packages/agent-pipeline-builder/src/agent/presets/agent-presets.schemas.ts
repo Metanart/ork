@@ -95,6 +95,8 @@ export const agentPresetBuildOptionsSchema = z.strictObject({
     .exactOptional(),
   sessionNoticeInstructions: agentSessionNoticeInstructionsDefinitionSchema.exactOptional(),
   sessionStopAnnouncementInstructions: z.string().nullable().exactOptional(),
+  writtenDocumentInstructions: z.string().nullable().exactOptional(),
+  capabilityInstructions: z.partialRecord(agentCapabilitySchema, z.string()).exactOptional(),
   sessionCompactionInstructions: z.string().nullable().exactOptional(),
   stepLimitWarningInstructions:
     agentSessionStepLimitWarningInstructionsDefinitionSchema.exactOptional()
@@ -132,5 +134,6 @@ export const agentPresetSchema = z.strictObject({
   session: agentSessionPresetSchema,
   step: agentStepPresetSchema,
   toolCall: agentToolCallPresetSchema,
+  workFolderInstructions: z.string().nullable(),
   instructions: z.string()
 })

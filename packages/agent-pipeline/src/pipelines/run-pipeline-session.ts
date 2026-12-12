@@ -22,6 +22,7 @@ export async function runPipelineSession({
   documentKindPresetByKind,
   sessionTask,
   givenDocuments,
+  givenDocumentInstructions,
   limitInstructions,
   tokenAllowance,
   deadline
@@ -39,6 +40,7 @@ export async function runPipelineSession({
     sessionDirectory,
     workDirectory,
     givenDocuments,
+    givenDocumentInstructions,
     limitInstructions,
     ...(tokenAllowance === undefined ? {} : { tokenAllowance }),
     ...(deadline === undefined ? {} : { deadline })

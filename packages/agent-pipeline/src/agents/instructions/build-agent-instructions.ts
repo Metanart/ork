@@ -1,7 +1,6 @@
 import type { TWrittenDocumentKind } from '@metanart/agent-pipeline-builder'
 
 import { formatDocumentMountPath } from '../documents/session-document-paths.js'
-import { FINISH_DOCUMENT_TOOL_NAME } from '../tools/agent-tool-names.js'
 import { WORK_MOUNT_PATH } from '../workspace/work-mount-path.js'
 
 import type { TBuildAgentInstructionsOptions } from './agent-instructions.types.js'
@@ -23,31 +22,24 @@ function formatDocumentLocation(documentKind: TWrittenDocumentKind): string {
 function formatDocumentLocationInstructions(
   writtenDocumentKinds: readonly TWrittenDocumentKind[]
 ): string {
-  return [
-    'Your documents are files: ' +
-      writtenDocumentKinds.map(formatDocumentLocation).join(', ') +
-      '.',
-    'Each file already has the headings of its required sections.',
-    'Write a document into its file, and finish it with the tool "' +
-      FINISH_DOCUMENT_TOOL_NAME +
-      '" when it is complete.'
-  ].join(' ')
+  return (
+    'Your documents are files: ' + writtenDocumentKinds.map(formatDocumentLocation).join(', ') + '.'
+  )
 }
 
 function formatWorkFolderInstructions({
-  agentPreset: { capabilities },
+  agentPreset: { capabilities, workFolderInstructions },
   commandShell,
   isWorkDirectoryGitRepository
 }: TBuildAgentInstructionsOptions): string {
-  const canWriteFiles = capabilities.includes('write-files')
-  const hasWorkFiles = canWriteFiles || capabilities.includes('read-files')
+  const hasWorkFiles = capabilities.includes('write-files') || capabilities.includes('read-files')
   const canRunCommands = capabilities.includes('run-commands')
   const sentences: string[] = []
+  if (workFolderInstructions !== null) {
+    sentences.push(workFolderInstructions)
+  }
   if (hasWorkFiles) {
     sentences.push('The work folder is at ' + WORK_MOUNT_PATH + ' for the file tools.')
-  }
-  if (hasWorkFiles && !canWriteFiles) {
-    sentences.push('You can read its files, but you cannot change them.')
   }
   if (canRunCommands && hasWorkFiles) {
     sentences.push(
@@ -57,9 +49,6 @@ function formatWorkFolderInstructions({
         WORK_MOUNT_PATH +
         '/src/main.ts is src/main.ts for a command.'
     )
-  }
-  if (canRunCommands && !hasWorkFiles) {
-    sentences.push('A command runs inside the work folder.')
   }
   if (canRunCommands && commandShell === 'cmd') {
     sentences.push(CMD_SHELL_INSTRUCTIONS)

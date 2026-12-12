@@ -8,6 +8,7 @@ import { DEFAULT_PIPELINE_CYCLE_LIMIT_STOP_EFFECTS } from '../scopes/cycle/limit
 import { PIPELINE_CYCLE_LIMIT_UNIT_BY_LIMIT } from '../scopes/cycle/limits/pipeline-cycle-limit-unit-by-limit.js'
 import { PIPELINE_CYCLE_LIMITS } from '../scopes/cycle/limits/pipeline-cycle-limits.js'
 import type { TPipelineCycleLimit } from '../scopes/cycle/limits/pipeline-cycle-limits.types.js'
+import { PIPELINE_CYCLE_NEXT_ROUND_VERDICTS } from '../scopes/cycle/pipeline-cycle-next-round-verdicts.js'
 import type { TPipelineCycleStopEffect } from '../scopes/cycle/stops/pipeline-cycle-stop-effects.types.js'
 import { buildPipelineCycleGivenDocumentDescription } from '../scopes/step/documents/pipeline-given-document-descriptions.js'
 import type {
@@ -74,6 +75,7 @@ export function buildPipelineCyclePreset(
   return {
     name: cycleDefinition.name,
     limits: limitSettings,
+    nextRoundVerdicts: PIPELINE_CYCLE_NEXT_ROUND_VERDICTS,
     stopHandlers: resolvePipelineStopHandlers<TCommonStopHandlerSetting>({
       defaultStopHandlers: ESCALATING_STOP_HANDLERS,
       customStopHandlers: cycleDefinition.stopHandlers ?? {},

@@ -1,3 +1,5 @@
+import { buildAgentWorkFolderInstructions } from '../capabilities/build-agent-work-folder-instructions.js'
+
 import { DEFAULT_AGENT_PRESET_DEFINITION_BY_ROLE } from './roles/agent-preset-definition-by-role.js'
 import type { TDefaultAgentRoleModelName } from './roles/agent-preset-definition-by-role.types.js'
 import type {
@@ -22,6 +24,7 @@ export function buildAgentPreset<GModelName extends string = string>(
     authorDefinition
   )
   const writtenDocumentKinds = definition.writtenDocumentKinds ?? []
+  const capabilities = definition.capabilities ?? []
   const stepPreset = buildAgentStepPreset(definition.step ?? {})
 
   const agentPresetWithoutInstructions = {
@@ -35,7 +38,7 @@ export function buildAgentPreset<GModelName extends string = string>(
       { role: definition.role, tools: definition.tools ?? [], writtenDocumentKinds },
       options
     ),
-    capabilities: definition.capabilities ?? [],
+    capabilities,
     writtenDocumentKinds,
     session: buildAgentSessionPreset(
       {
@@ -46,7 +49,8 @@ export function buildAgentPreset<GModelName extends string = string>(
       options
     ),
     step: stepPreset,
-    toolCall: buildAgentToolCallPreset(definition.toolCall ?? {})
+    toolCall: buildAgentToolCallPreset(definition.toolCall ?? {}),
+    workFolderInstructions: buildAgentWorkFolderInstructions(capabilities, options)
   }
 
   return {

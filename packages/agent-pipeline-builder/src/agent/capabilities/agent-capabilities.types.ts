@@ -5,3 +5,5 @@ export type TAgentCapability =
   | 'write-files'
   /** Runs commands in the working directory. Without `write-files` the commands must leave its files as they are. */
   | 'run-commands'
+
+export type TAgentCapabilityInstructions = Readonly<Record<TAgentCapability, string>>

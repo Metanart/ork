@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { buildDocumentKindInstructions } from '../../document/presets/build-document-kind-instructions.js'
 import { buildDocumentKindPreset } from '../../document/presets/build-document-kind-preset.js'
+import { DEFAULT_WRITTEN_DOCUMENT_INSTRUCTIONS } from '../../document/presets/written-document-instructions.js'
 import { DEFAULT_AGENT_ROLE_INSTRUCTIONS } from '../roles/agent-role-instructions.js'
 import { DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS } from '../scopes/session/limits/agent-session-limit-instructions.js'
 import { DEFAULT_AGENT_SESSION_STOP_ANNOUNCEMENT_INSTRUCTIONS } from '../scopes/session/notices/agent-session-stop-announcement-instructions.js'
@@ -130,7 +131,8 @@ describe('buildAgentPreset', () => {
         DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
         DEFAULT_AGENT_SPECIALIZATION_INSTRUCTIONS.backend,
         buildDocumentKindInstructions(buildDocumentKindPreset('report')),
-        buildDocumentKindInstructions(buildDocumentKindPreset('plan'))
+        buildDocumentKindInstructions(buildDocumentKindPreset('plan')),
+        DEFAULT_WRITTEN_DOCUMENT_INSTRUCTIONS
       ].join('\n\n')
     )
   })
@@ -148,7 +150,8 @@ describe('buildAgentPreset', () => {
         DEFAULT_AGENT_ROLE_INSTRUCTIONS.manager,
         buildDocumentKindInstructions(buildDocumentKindPreset('task')),
         buildDocumentKindInstructions(buildDocumentKindPreset('plan')),
-        buildDocumentKindInstructions(buildDocumentKindPreset('design'))
+        buildDocumentKindInstructions(buildDocumentKindPreset('design')),
+        DEFAULT_WRITTEN_DOCUMENT_INSTRUCTIONS
       ].join('\n\n')
     )
   })
@@ -168,7 +171,8 @@ describe('buildAgentPreset', () => {
     expect(agentPreset.instructions).toBe(
       [
         DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
-        'Document "report". A custom purpose. Sections:\n- "Summary": The short version.'
+        'Document "report". A custom purpose. Sections:\n- "Summary": The short version.',
+        DEFAULT_WRITTEN_DOCUMENT_INSTRUCTIONS
       ].join('\n\n')
     )
   })
@@ -188,7 +192,8 @@ describe('buildAgentPreset', () => {
     expect(agentPreset.instructions).toBe(
       [
         DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
-        buildDocumentKindInstructions(buildDocumentKindPreset('handover'))
+        buildDocumentKindInstructions(buildDocumentKindPreset('handover')),
+        DEFAULT_WRITTEN_DOCUMENT_INSTRUCTIONS
       ].join('\n\n')
     )
   })
@@ -232,6 +237,7 @@ describe('buildAgentPreset', () => {
       [
         DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
         buildDocumentKindInstructions(buildDocumentKindPreset('report')),
+        DEFAULT_WRITTEN_DOCUMENT_INSTRUCTIONS,
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS.duration,
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['token-count'],
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS.cost,
@@ -273,6 +279,7 @@ describe('buildAgentPreset', () => {
       [
         DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
         buildDocumentKindInstructions(buildDocumentKindPreset('handover')),
+        DEFAULT_WRITTEN_DOCUMENT_INSTRUCTIONS,
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['agent-step-count'],
         DEFAULT_AGENT_SESSION_LIMIT_INSTRUCTIONS['repeated-agent-step-count'],
         DEFAULT_AGENT_SESSION_STOP_ANNOUNCEMENT_INSTRUCTIONS
@@ -632,5 +639,64 @@ describe('buildAgentPreset', () => {
     )
 
     expect(agentPreset.instructions).toBe(DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer)
+  })
+
+  it('tells an agent that writes documents how to write and finish them, after the instructions of its documents', () => {
+    const agentPreset = buildAgentPreset({
+      role: 'developer',
+      writtenDocumentKinds: ['report'],
+      step: STEP_WITHOUT_LIMITS,
+      session: SESSION_WITHOUT_LIMITS,
+      toolCall: TOOL_CALL_WITHOUT_LIMITS
+    })
+
+    expect(agentPreset.instructions).toBe(
+      [
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
+        buildDocumentKindInstructions(buildDocumentKindPreset('report')),
+        DEFAULT_WRITTEN_DOCUMENT_INSTRUCTIONS
+      ].join('\n\n')
+    )
+  })
+
+  it('uses the custom instructions about writing documents instead of the default ones', () => {
+    const agentPreset = buildAgentPreset(
+      {
+        role: 'developer',
+        writtenDocumentKinds: ['report'],
+        step: STEP_WITHOUT_LIMITS,
+        session: SESSION_WITHOUT_LIMITS,
+        toolCall: TOOL_CALL_WITHOUT_LIMITS
+      },
+      { writtenDocumentInstructions: 'Write your documents with care.' }
+    )
+
+    expect(agentPreset.instructions).toBe(
+      [
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
+        buildDocumentKindInstructions(buildDocumentKindPreset('report')),
+        'Write your documents with care.'
+      ].join('\n\n')
+    )
+  })
+
+  it('adds no instructions about writing documents when they are switched off with null', () => {
+    const agentPreset = buildAgentPreset(
+      {
+        role: 'developer',
+        writtenDocumentKinds: ['report'],
+        step: STEP_WITHOUT_LIMITS,
+        session: SESSION_WITHOUT_LIMITS,
+        toolCall: TOOL_CALL_WITHOUT_LIMITS
+      },
+      { writtenDocumentInstructions: null }
+    )
+
+    expect(agentPreset.instructions).toBe(
+      [
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.developer,
+        buildDocumentKindInstructions(buildDocumentKindPreset('report'))
+      ].join('\n\n')
+    )
   })
 })
