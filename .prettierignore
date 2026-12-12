@@ -10,3 +10,4 @@ tsconfig.*.json
 playwright-report/
 test-results/
 playwright-results.json
+.mastra

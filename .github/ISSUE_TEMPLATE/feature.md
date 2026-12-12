@@ -25,7 +25,7 @@ labels: kind:feature
 
 ## Compile-time requirements
 
-<!-- Type inference and expected compile errors covered by `*.test-d.ts`. Write "None" if the unit has no type-level behavior. -->
+<!-- Types that compute a result and compile errors that no other code checks, covered by `*.test-d.ts`. Write "None" if the unit has no such types. -->
 
 -
 

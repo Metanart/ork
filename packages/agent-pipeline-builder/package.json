@@ -1,0 +1,39 @@
+{
+  "name": "@metanart/agent-pipeline-builder",
+  "version": "0.0.0",
+  "private": true,
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Metanart/ork.git",
+    "directory": "packages/agent-pipeline-builder"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "bin": {
+    "agent-pipeline-builder": "./dist/cli/agent-pipeline-builder-cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "tsc -b tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@metanart/tsconfig": "workspace:*",
+    "@types/node": "^26.6.11"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

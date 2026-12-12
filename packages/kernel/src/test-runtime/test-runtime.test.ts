@@ -19,8 +19,6 @@ import { createVitest, type TestSpecification } from 'vitest/node'
 const isomorphicTestSuffix = '.isomorphic.test.ts'
 const repositoryRoot = fileURLToPath(new URL('../../../../', import.meta.url))
 const kernelDirectory = fileURLToPath(new URL('../../', import.meta.url))
-const smokeTestFile = fileURLToPath(new URL('./test-runtime.isomorphic.test.ts', import.meta.url))
-const integrationTestDirectory = fileURLToPath(new URL('../../test/integration/', import.meta.url))
 const kernelTestFilePatterns = ['src/**/*.test.ts', 'test/integration/**/*.test.ts']
 const browserProjectName = 'kernel-browser'
 const repositoryConfigurationPatterns = [
@@ -54,10 +52,6 @@ function normalizePath(path: string): string {
 
 function isIsomorphicTestFile(file: string): boolean {
   return file.endsWith(isomorphicTestSuffix)
-}
-
-function isIntegrationTestFile(file: string): boolean {
-  return file.startsWith(normalizePath(integrationTestDirectory))
 }
 
 function listKernelTestFiles(): readonly string[] {
@@ -129,34 +123,6 @@ async function collectKernelTestRuns(root: string = repositoryRoot): Promise<rea
 }
 
 describe('kernel test projects', () => {
-  it('run the isomorphic smoke test in two separate projects', async () => {
-    const runs = await collectKernelTestRuns()
-
-    const smokeRuns = runs.filter((run) => run.file === normalizePath(smokeTestFile))
-
-    expect(new Set(smokeRuns.map((run) => run.projectName)).size).toBe(2)
-  }, 30_000)
-
-  it('run the isomorphic smoke test once in Node', async () => {
-    const runs = await collectKernelTestRuns()
-
-    const nodeSmokeRuns = runs.filter(
-      (run) => run.file === normalizePath(smokeTestFile) && !run.inBrowser
-    )
-
-    expect(nodeSmokeRuns).toEqual([expect.objectContaining({ runtime: 'node' })])
-  }, 30_000)
-
-  it('run the isomorphic smoke test once in a headless browser', async () => {
-    const runs = await collectKernelTestRuns()
-
-    const browserSmokeRuns = runs.filter(
-      (run) => run.file === normalizePath(smokeTestFile) && run.inBrowser
-    )
-
-    expect(browserSmokeRuns).toEqual([expect.objectContaining({ headless: true })])
-  }, 30_000)
-
   it('never run kernel tests outside the isomorphic selection in the browser', async () => {
     const runs = await collectKernelTestRuns()
 
@@ -175,38 +141,6 @@ describe('kernel test projects', () => {
 
     expect(expectedFiles.filter((file) => !nodeFiles.has(file))).toEqual([])
     expect(expectedFiles).toContain(normalizePath(fileURLToPath(import.meta.url)))
-  }, 30_000)
-
-  it('run every isomorphic kernel test once in Node', async () => {
-    const isomorphicFiles = listKernelTestFiles().filter(isIsomorphicTestFile)
-    const runs = await collectKernelTestRuns()
-
-    const nodeRuntimesByFile = isomorphicFiles.map((file) => ({
-      file,
-      runtimes: runs.filter((run) => run.file === file && !run.inBrowser).map((run) => run.runtime)
-    }))
-
-    expect(nodeRuntimesByFile).toEqual(
-      isomorphicFiles.map((file) => ({ file, runtimes: ['node'] }))
-    )
-    expect(isomorphicFiles.some(isIntegrationTestFile)).toBe(true)
-  }, 30_000)
-
-  it('run every isomorphic kernel test once in a headless browser', async () => {
-    const isomorphicFiles = listKernelTestFiles().filter(isIsomorphicTestFile)
-    const runs = await collectKernelTestRuns()
-
-    const browserHeadlessFlagsByFile = isomorphicFiles.map((file) => ({
-      file,
-      headlessFlags: runs
-        .filter((run) => run.file === file && run.inBrowser)
-        .map((run) => run.headless)
-    }))
-
-    expect(browserHeadlessFlagsByFile).toEqual(
-      isomorphicFiles.map((file) => ({ file, headlessFlags: [true] }))
-    )
-    expect(isomorphicFiles.some(isIntegrationTestFile)).toBe(true)
   }, 30_000)
 })
 

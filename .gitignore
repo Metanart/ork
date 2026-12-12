@@ -15,3 +15,6 @@ playwright-report/
 test-results/
 playwright-results.json
 .vitest/
+.mastra/
+.data/
+static
