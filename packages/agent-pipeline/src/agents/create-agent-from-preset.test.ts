@@ -803,7 +803,8 @@ describe('an agent in a session with a work folder', () => {
     expect(readSystemText(scriptedModel)).toContain(
       JSON.stringify('\n\n' + RUN_COMMANDS_INSTRUCTIONS).slice(1, -1)
     )
-    expect(readSystemText(scriptedModel)).not.toContain('/work')
+    expect(readSystemText(scriptedModel)).not.toContain(WORK_FOLDER_INSTRUCTIONS)
+    expect(readSystemText(scriptedModel)).not.toContain(COMMAND_INSTRUCTIONS)
   })
 
   it('is told nothing about a work folder in a session without one', async () => {
