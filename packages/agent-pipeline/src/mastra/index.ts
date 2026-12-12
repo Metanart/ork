@@ -1,11 +1,8 @@
-import { appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { Mastra } from '@mastra/core'
 import { MastraCompositeStore } from '@mastra/core/storage'
 import { DuckDBConnection, ObservabilityStorageDuckDB } from '@mastra/duckdb'
 import { LibSQLStore } from '@mastra/libsql'
-import { PinoLogger } from '@mastra/loggers'
-import { FileTransport } from '@mastra/loggers/file'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
 
 import {
@@ -35,10 +32,6 @@ const observabilityConnection = new DuckDBConnection({
   path: join(dataDirectory, 'observability.duckdb')
 })
 
-const logFile = join(dataDirectory, 'mastra.log')
-
-appendFileSync(logFile, '')
-
 export const mastra = new Mastra({
   storage: new MastraCompositeStore({
     id: 'agent-pipeline-storage',
@@ -55,14 +48,10 @@ export const mastra = new Mastra({
       default: {
         serviceName: 'agent-pipeline',
         exporters: [new MastraStorageExporter()],
-        spanOutputProcessors: [new SensitiveDataFilter()]
+        spanOutputProcessors: [new SensitiveDataFilter()],
+        logging: { level: 'info' }
       }
     }
-  }),
-  logger: new PinoLogger({
-    name: 'agent-pipeline',
-    level: 'info',
-    transports: { file: new FileTransport({ path: logFile }) }
   }),
   agents: agentByName,
   workflows: createPipelineWorkflows({
