@@ -24,11 +24,27 @@ export type TRefuseUnenforcedAgentLimitsOptions = Pick<
 
 type TAgentSessionLimitSettings = TAgentPreset['session']['limits']
 
-export type TEnforcedAgentSessionLimit = {
-  readonly limit: keyof TAgentSessionLimitSettings
-  readonly stopEffect: NonNullable<
-    TAgentSessionLimitSettings[keyof TAgentSessionLimitSettings]
-  >['stopEffect']
+type TAgentToolCallLimitSettings = TAgentPreset['toolCall']['limits']
+
+export type TEnforcedAgentLimit =
+  | {
+      readonly scope: 'agent-session'
+      readonly limit: keyof TAgentSessionLimitSettings
+      readonly stopEffect: NonNullable<
+        TAgentSessionLimitSettings[keyof TAgentSessionLimitSettings]
+      >['stopEffect']
+    }
+  | {
+      readonly scope: 'agent-tool-call'
+      readonly limit: keyof TAgentToolCallLimitSettings
+      readonly stopEffect: NonNullable<
+        TAgentToolCallLimitSettings[keyof TAgentToolCallLimitSettings]
+      >['stopEffect']
+    }
+
+export type TAgentLimitScopeSettings = {
+  readonly scope: TEnforcedAgentLimit['scope']
+  readonly limitSettings: Readonly<Record<string, { readonly stopEffect: string } | null>>
 }
 
 export type TCreateAgentsFromPresetsOptions = {
