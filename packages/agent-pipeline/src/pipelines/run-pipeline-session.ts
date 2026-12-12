@@ -23,7 +23,8 @@ export async function runPipelineSession({
   sessionTask,
   givenDocuments,
   limitInstructions,
-  tokenAllowance
+  tokenAllowance,
+  deadline
 }: TRunPipelineSessionOptions): Promise<TPipelineSession> {
   const { number, sessionDirectory, sessionPath } = await startTaskSession(taskFolder, {
     runId,
@@ -39,7 +40,8 @@ export async function runPipelineSession({
     workDirectory,
     givenDocuments,
     limitInstructions,
-    ...(tokenAllowance === undefined ? {} : { tokenAllowance })
+    ...(tokenAllowance === undefined ? {} : { tokenAllowance }),
+    ...(deadline === undefined ? {} : { deadline })
   })
   const contractFiles = sessionOutcome.finishedDocumentKinds.map((documentKind) => ({
     kind: documentKind,

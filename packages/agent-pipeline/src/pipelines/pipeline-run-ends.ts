@@ -10,6 +10,12 @@ export const AGENT_ENDED_SESSION_END_REASON = 'agent-ended' satisfies TAgentSess
 
 export const TOKEN_ALLOWANCE_SESSION_END_REASON = 'token-allowance' satisfies TAgentSessionEndReason
 
+export const DEADLINE_SESSION_END_REASON = 'deadline' satisfies TAgentSessionEndReason
+
+export const SESSION_ENDING_STOP_EFFECT = 'end-after-agent-step' satisfies NonNullable<
+  TPipelinePreset['limits']['duration']
+>['stopEffect']
+
 export const PIPELINE_STOP_LIMITS = [
   'duration',
   'token-count',
@@ -27,7 +33,9 @@ export const AGENT_SESSION_LIMIT_BY_END_REASON = {
   Record<
     Exclude<
       TAgentSessionEndReason,
-      typeof AGENT_ENDED_SESSION_END_REASON | typeof TOKEN_ALLOWANCE_SESSION_END_REASON
+      | typeof AGENT_ENDED_SESSION_END_REASON
+      | typeof TOKEN_ALLOWANCE_SESSION_END_REASON
+      | typeof DEADLINE_SESSION_END_REASON
     >,
     keyof TAgentPreset['session']['limits']
   >

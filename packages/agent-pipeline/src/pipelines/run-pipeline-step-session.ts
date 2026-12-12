@@ -2,6 +2,7 @@ import { openTaskFolder } from '@/tasks'
 
 import { findPipelineCycleRun } from './find-pipeline-cycle-run.js'
 import type { TPipelineSession, TRunPipelineStepSessionOptions } from './pipeline-run.types.js'
+import { resolvePipelineDeadline } from './resolve-pipeline-deadline.js'
 import { resolvePipelineGivenDocuments } from './resolve-pipeline-given-documents.js'
 import { resolvePipelineTokenAllowance } from './resolve-pipeline-token-allowance.js'
 import { runPipelineSession } from './run-pipeline-session.js'
@@ -38,6 +39,7 @@ export async function runPipelineStepSession({
     currentRoundSessions,
     pipelineLimits
   })
+  const deadline = resolvePipelineDeadline({ pipelineRun, pipelineLimits })
   return runPipelineSession({
     taskFolder,
     workDirectory,
@@ -50,6 +52,7 @@ export async function runPipelineStepSession({
     sessionTask: cycleRun.rounds.length === 0 ? sessionTask.firstRound : sessionTask.laterRound,
     givenDocuments,
     limitInstructions,
-    ...(tokenAllowance === undefined ? {} : { tokenAllowance })
+    ...(tokenAllowance === undefined ? {} : { tokenAllowance }),
+    ...(deadline === undefined ? {} : { deadline })
   })
 }

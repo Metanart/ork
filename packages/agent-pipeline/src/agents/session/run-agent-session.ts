@@ -5,6 +5,7 @@ import { buildSessionInstructions } from '../instructions/build-session-instruct
 import { readSessionVerdict } from '../verdict/read-session-verdict.js'
 
 import { findAgentSessionEnd } from './agent-session-limits.js'
+import { createAgentStepClock } from './agent-step-clock.js'
 import { createAgentSessionLimitProcessor } from './create-agent-session-limit-processor.js'
 import { planAgentSteps } from './plan-agent-steps.js'
 import { readAgentStepsOfAnswer } from './read-agent-steps.js'
@@ -20,10 +21,12 @@ export async function runAgentSession({
   workDirectory,
   givenDocuments = [],
   limitInstructions = [],
-  tokenAllowance
+  tokenAllowance,
+  deadline
 }: TRunAgentSessionOptions): Promise<TAgentSessionOutcome> {
   const { writtenDocumentKinds, session } = agentPreset
-  const agentStepPlan = planAgentSteps(session, tokenAllowance)
+  const agentStepPlan = planAgentSteps(session, { tokenAllowance, deadline })
+  const agentStepClock = createAgentStepClock()
   await openGivenDocuments({
     sessionDirectory,
     givenDocumentPaths: givenDocuments.map((givenDocument) => givenDocument.path)
@@ -35,10 +38,15 @@ export async function runAgentSession({
       ...(workDirectory === undefined ? {} : { workDirectory })
     }),
     maxSteps: agentStepPlan.agentStepAllowance,
-    inputProcessors: [createAgentSessionLimitProcessor(agentStepPlan)],
+    inputProcessors: [createAgentSessionLimitProcessor(agentStepPlan, agentStepClock)],
     system: buildSessionInstructions({ givenDocuments, limitInstructions })
   })
-  const sessionEnd = findAgentSessionEnd(agentStepPlan, readAgentStepsOfAnswer(answer.steps))
+  const answerSteps = readAgentStepsOfAnswer(answer.steps)
+  const sessionEnd = findAgentSessionEnd(
+    agentStepPlan,
+    answerSteps,
+    agentStepClock.recordFinishTimes(answerSteps.length)
+  )
   return {
     endReason: sessionEnd?.endReason ?? 'agent-ended',
     finishedDocumentKinds: await readFinishedDocumentKinds({

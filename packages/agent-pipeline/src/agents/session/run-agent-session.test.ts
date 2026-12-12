@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   buildAgentPreset,
@@ -79,6 +79,8 @@ type TRunOptions = TPresetOptions & {
   readonly limitInstructions?: readonly string[]
   readonly usage?: TScriptedUsage
   readonly tokenAllowance?: number
+  readonly deadline?: number
+  readonly agentStepDuration?: number
 }
 
 type TRun = {
@@ -227,6 +229,8 @@ async function runDeveloperSession({
   limitInstructions,
   usage,
   tokenAllowance,
+  deadline,
+  agentStepDuration,
   ...presetOptions
 }: TRunOptions): Promise<TRun> {
   const temporaryDirectory = await createTemporaryDirectory()
@@ -234,7 +238,7 @@ async function runDeveloperSession({
   const workDirectory = join(temporaryDirectory, 'work')
   await mkdir(workDirectory)
   await writeFile(join(workDirectory, 'notes.txt'), NOTES_TEXT)
-  const scriptedModel = createScriptedModel(answers, usage)
+  const scriptedModel = createScriptedModel(answers, usage, agentStepDuration)
   const agentPreset = buildDeveloperPreset(presetOptions)
   const outcome = await runAgentSession({
     agent: createAgentFromPreset({
@@ -250,7 +254,8 @@ async function runDeveloperSession({
     ...(hasWorkDirectory ? { workDirectory } : {}),
     ...(givenDocuments === undefined ? {} : { givenDocuments }),
     ...(limitInstructions === undefined ? {} : { limitInstructions }),
-    ...(tokenAllowance === undefined ? {} : { tokenAllowance })
+    ...(tokenAllowance === undefined ? {} : { tokenAllowance }),
+    ...(deadline === undefined ? {} : { deadline })
   })
   return { outcome, scriptedModel, sessionDirectory }
 }
@@ -286,6 +291,13 @@ function createDifferentReadAnswers(count: number): TScriptedAnswer[] {
 }
 
 const READ_HANDOVER_START = createReadHandoverLinesAnswer(1)
+
+const SESSION_STARTED_AT = '2026-12-12T09:00:00.000Z'
+const AGENT_STEP_DURATION = 1000
+
+function findTimeAfterAgentSteps(agentStepCount: number): number {
+  return Date.parse(SESSION_STARTED_AT) + agentStepCount * AGENT_STEP_DURATION
+}
 
 describe('runAgentSession', () => {
   it('gives the task to the agent as its message', async () => {
@@ -551,6 +563,100 @@ describe('runAgentSession', () => {
       modelCallCount: 9,
       endReason: 'agent-ended'
     })
+  })
+})
+
+describe('runAgentSession with a deadline', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(SESSION_STARTED_AT)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('starts no step after the step that ends at the deadline of the session', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      agentStepDuration: AGENT_STEP_DURATION,
+      deadline: findTimeAfterAgentSteps(2)
+    })
+
+    expect(scriptedModel.prompts).toHaveLength(2)
+  })
+
+  it('says that the deadline ended the session', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      agentStepDuration: AGENT_STEP_DURATION,
+      deadline: findTimeAfterAgentSteps(2)
+    })
+
+    expect({ endReason: outcome.endReason, agentStepCount: outcome.agentStepCount }).toEqual({
+      endReason: 'deadline',
+      agentStepCount: 2
+    })
+  })
+
+  it('starts the next step while its steps end before the deadline of the session', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      agentStepDuration: AGENT_STEP_DURATION,
+      deadline: findTimeAfterAgentSteps(2) + 1
+    })
+
+    expect(scriptedModel.prompts).toHaveLength(3)
+  })
+
+  it('says that the agent ended the session when its answer ends at the deadline', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: [READ_HANDOVER, SAY_DONE],
+      agentStepDuration: AGENT_STEP_DURATION,
+      deadline: findTimeAfterAgentSteps(2)
+    })
+
+    expect(outcome.endReason).toBe('agent-ended')
+  })
+
+  it('says that the step limit ended a session that reaches it at the step that ends at the deadline', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      agentStepLimit: 2,
+      agentStepDuration: AGENT_STEP_DURATION,
+      deadline: findTimeAfterAgentSteps(2)
+    })
+
+    expect({ endReason: outcome.endReason, agentStepCount: outcome.agentStepCount }).toEqual({
+      endReason: 'agent-step-limit',
+      agentStepCount: 2
+    })
+  })
+
+  it('ends the reserved steps after the step limit at the deadline', async () => {
+    const { outcome, scriptedModel } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      agentStepLimit: 2,
+      notices: { reservedAgentStepCount: 2 },
+      agentStepDuration: AGENT_STEP_DURATION,
+      deadline: findTimeAfterAgentSteps(3)
+    })
+
+    expect({ promptCount: scriptedModel.prompts.length, endReason: outcome.endReason }).toEqual({
+      promptCount: 3,
+      endReason: 'deadline'
+    })
+  })
+
+  it('says that the deadline ended a session that reaches its token allowance at the step that ends at the deadline', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      tokenAllowance: 34,
+      agentStepDuration: AGENT_STEP_DURATION,
+      deadline: findTimeAfterAgentSteps(2)
+    })
+
+    expect(outcome.endReason).toBe('deadline')
   })
 })
 

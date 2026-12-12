@@ -78,6 +78,17 @@ function findTokenAllowanceStop(
     : undefined
 }
 
+function findDeadlineStop(
+  { deadline }: TAgentStepPlan,
+  agentSteps: readonly TAgentStep[],
+  agentStepFinishTimes: readonly number[]
+): TAgentSessionStop | undefined {
+  const stopIndex = agentStepFinishTimes.findIndex((finishTime) => finishTime >= deadline)
+  return stopIndex !== -1 && hasToolCalls(agentSteps[stopIndex])
+    ? { endReason: 'deadline', agentStepCount: stopIndex + 1, reservedAgentStepCount: 0 }
+    : undefined
+}
+
 function countAgentStepsToSessionEnd({
   agentStepCount,
   reservedAgentStepCount
@@ -104,10 +115,12 @@ function findAgentSessionStop(
 
 export function findAgentSessionEnd(
   agentStepPlan: TAgentStepPlan,
-  agentSteps: readonly TAgentStep[]
+  agentSteps: readonly TAgentStep[],
+  agentStepFinishTimes: readonly number[]
 ): TAgentSessionStop | undefined {
   return [
     findAgentSessionStop(agentStepPlan, agentSteps),
+    findDeadlineStop(agentStepPlan, agentSteps, agentStepFinishTimes),
     findTokenAllowanceStop(agentStepPlan, agentSteps)
   ].reduce<TAgentSessionStop | undefined>(
     (sessionEnd, sessionStop) =>
@@ -141,8 +154,9 @@ export function selectAgentStepNotices(
 
 export function shouldEndAgentSession(
   agentStepPlan: TAgentStepPlan,
-  agentSteps: readonly TAgentStep[]
+  agentSteps: readonly TAgentStep[],
+  agentStepFinishTimes: readonly number[]
 ): boolean {
-  const sessionEnd = findAgentSessionEnd(agentStepPlan, agentSteps)
+  const sessionEnd = findAgentSessionEnd(agentStepPlan, agentSteps, agentStepFinishTimes)
   return sessionEnd !== undefined && agentSteps.length >= countAgentStepsToSessionEnd(sessionEnd)
 }

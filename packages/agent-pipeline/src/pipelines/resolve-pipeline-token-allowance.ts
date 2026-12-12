@@ -1,10 +1,6 @@
-import type {
-  TPipelineStopEffect,
-  TResolvePipelineTokenAllowanceOptions
-} from './pipeline-run.types.js'
+import type { TResolvePipelineTokenAllowanceOptions } from './pipeline-run.types.js'
+import { SESSION_ENDING_STOP_EFFECT } from './pipeline-run-ends.js'
 import { countPipelineSessionTokens, listPipelineSessions } from './pipeline-run-usage.js'
-
-const SESSION_ENDING_STOP_EFFECT = 'end-after-agent-step' satisfies TPipelineStopEffect
 
 export function resolvePipelineTokenAllowance({
   pipelineRun,

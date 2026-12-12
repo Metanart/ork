@@ -162,6 +162,17 @@ describe('concludePipelineRun', () => {
     expect(result.end).toEqual({ type: 'stop', scope: 'pipeline', limit: 'token-count' })
   })
 
+  it('ends with a stop by the duration of the pipeline when the deadline ended the last session', () => {
+    const result = concludeDevelopCycle([
+      {
+        outcome: 'not-finished',
+        sessions: [WORK_SESSION, { ...REVIEW_SESSION, endReason: 'deadline', verdict: null }]
+      }
+    ])
+
+    expect(result.end).toEqual({ type: 'stop', scope: 'pipeline', limit: 'duration' })
+  })
+
   it('ends incomplete with the last session when its agent ended it without its result', () => {
     const result = concludeDevelopCycle([
       { outcome: 'not-finished', sessions: [WORK_SESSION, { ...REVIEW_SESSION, verdict: null }] }
