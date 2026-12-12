@@ -198,6 +198,19 @@ describe('checkDocumentText', () => {
     expect(documentProblems).toStrictEqual([])
   })
 
+  it('finds a section whose heading line ends with many tabs and a line separator', () => {
+    const documentText = joinLines([
+      '## Summary' + '\t'.repeat(1000) + '\u2028',
+      'Done.',
+      '## Risks',
+      'None.'
+    ])
+
+    const documentProblems = checkDocumentText(DOCUMENT_KIND_PRESET, documentText)
+
+    expect(documentProblems).toStrictEqual([])
+  })
+
   it('does not find a section whose heading is written in another case', () => {
     const documentText = joinLines(['## summary', 'Done.', '## Risks', 'None.'])
 

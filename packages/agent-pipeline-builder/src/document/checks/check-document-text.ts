@@ -10,7 +10,8 @@ import type {
 } from './document-checks.types.js'
 
 const LINE_BREAK_PATTERN = /\r?\n/
-const SECTION_HEADING_LINE_PATTERN = /^##[ \t]+(.*?)[ \t]*$/
+const SECTION_HEADING_MARK = '##'
+const SECTION_HEADING_START_PATTERN = /^##[ \t]/
 const CODE_FENCE_LINE_PATTERN = /^ {0,3}(`{3,}|~{3,})/
 
 function readCodeFenceMark(line: string): string | null {
@@ -18,7 +19,9 @@ function readCodeFenceMark(line: string): string | null {
 }
 
 function readSectionHeading(line: string): string | null {
-  return SECTION_HEADING_LINE_PATTERN.exec(line)?.[1] ?? null
+  return SECTION_HEADING_START_PATTERN.test(line)
+    ? line.slice(SECTION_HEADING_MARK.length).trim()
+    : null
 }
 
 function readDocumentTextSections(documentText: string): readonly TDocumentTextSection[] {
