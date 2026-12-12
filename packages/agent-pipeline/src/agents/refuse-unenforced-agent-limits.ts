@@ -2,28 +2,55 @@ import type { TAgentPreset } from '@metanart/agent-pipeline-builder'
 
 import type {
   TAgentAdapterErrorDetails,
-  TEnforcedAgentSessionLimit,
+  TAgentLimitScopeSettings,
+  TEnforcedAgentLimit,
   TRefuseUnenforcedAgentLimitsOptions
 } from './agent-adapter.types.js'
 import { AgentAdapterError } from './agent-adapter-error.js'
 
-const ENFORCED_AGENT_SESSION_LIMITS = [
-  { limit: 'agent-step-count', stopEffect: 'end-after-agent-step' },
-  { limit: 'repeated-agent-step-count', stopEffect: 'end-after-agent-step' }
-] as const satisfies readonly TEnforcedAgentSessionLimit[]
+const ENFORCED_AGENT_LIMITS = [
+  { scope: 'agent-session', limit: 'agent-step-count', stopEffect: 'end-after-agent-step' },
+  {
+    scope: 'agent-session',
+    limit: 'repeated-agent-step-count',
+    stopEffect: 'end-after-agent-step'
+  },
+  { scope: 'agent-tool-call', limit: 'duration', stopEffect: 'interrupt' },
+  {
+    scope: 'agent-tool-call',
+    limit: 'tool-result-token-count',
+    stopEffect: 'truncate-tool-result'
+  }
+] as const satisfies readonly TEnforcedAgentLimit[]
 
-function isEnforcedAgentSessionLimit(limit: string, stopEffect: string): boolean {
-  return ENFORCED_AGENT_SESSION_LIMITS.some(
-    (enforcedLimit) => enforcedLimit.limit === limit && enforcedLimit.stopEffect === stopEffect
+function listAgentLimitScopes({ session, toolCall }: TAgentPreset): TAgentLimitScopeSettings[] {
+  return [
+    { scope: 'agent-session', limitSettings: session.limits },
+    { scope: 'agent-tool-call', limitSettings: toolCall.limits }
+  ]
+}
+
+function isEnforcedAgentLimit(
+  scope: TAgentLimitScopeSettings['scope'],
+  limit: string,
+  stopEffect: string
+): boolean {
+  return ENFORCED_AGENT_LIMITS.some(
+    (enforcedLimit) =>
+      enforcedLimit.scope === scope &&
+      enforcedLimit.limit === limit &&
+      enforcedLimit.stopEffect === stopEffect
   )
 }
 
-function findUnenforcedAgentSessionLimit({
-  session
-}: TAgentPreset): TAgentAdapterErrorDetails | undefined {
-  for (const [limit, limitSetting] of Object.entries(session.limits)) {
-    if (limitSetting !== null && !isEnforcedAgentSessionLimit(limit, limitSetting.stopEffect)) {
-      return { scope: 'agent-session', limit, stopEffect: limitSetting.stopEffect }
+function findUnenforcedAgentLimit(
+  agentPreset: TAgentPreset
+): TAgentAdapterErrorDetails | undefined {
+  for (const { scope, limitSettings } of listAgentLimitScopes(agentPreset)) {
+    for (const [limit, limitSetting] of Object.entries(limitSettings)) {
+      if (limitSetting !== null && !isEnforcedAgentLimit(scope, limit, limitSetting.stopEffect)) {
+        return { scope, limit, stopEffect: limitSetting.stopEffect }
+      }
     }
   }
   return undefined
@@ -33,7 +60,7 @@ export function refuseUnenforcedAgentLimits({
   agentPresetName,
   agentPreset
 }: TRefuseUnenforcedAgentLimitsOptions): void {
-  const unenforcedLimit = findUnenforcedAgentSessionLimit(agentPreset)
+  const unenforcedLimit = findUnenforcedAgentLimit(agentPreset)
   if (unenforcedLimit === undefined) {
     return
   }
