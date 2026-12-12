@@ -66,6 +66,27 @@ const NOTES_TEXT = 'The notes of the work folder.'
 const PRINT_MARKER_SCRIPT = "console.log('printed-' + 'by-the-command')\n"
 const PRINT_LATE_SCRIPT = "setTimeout(() => console.log('printed-' + 'too-late'), 20000)\n"
 const COMMAND_TOOL_NAME = 'mastra_workspace_execute_command'
+const LONG_NOTES_LINE_COUNT = 400
+const LONG_NOTES_TEXT = [...Array(LONG_NOTES_LINE_COUNT).keys()]
+  .map(
+    (lineIndex) =>
+      `Line ${lineIndex + 1} of the long notes tells a small part of the long story of the work folder.`
+  )
+  .join('\n')
+const FIRST_LONG_NOTES_LINE = 'Line 1 of the long notes'
+const MIDDLE_LONG_NOTES_LINE = 'Line 200 of the long notes'
+const LAST_LONG_NOTES_LINE = 'Line 400 of the long notes'
+const PRINT_LONG_NOTES_SCRIPT =
+  "import { readFileSync } from 'node:fs'\nconsole.log(readFileSync('long-notes.txt', 'utf8'))\n"
+const READ_LONG_NOTES: TScriptedAnswer = {
+  toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/work/long-notes.txt' } }]
+}
+const PRINT_LONG_NOTES: TScriptedAnswer = {
+  toolCalls: [
+    { toolName: COMMAND_TOOL_NAME, input: { command: 'node print-long-notes.mjs', tail: 0 } }
+  ]
+}
+const SMALL_TOOL_RESULT_TOKEN_LIMIT = 200
 const READ_NOTES: TScriptedAnswer = {
   toolCalls: [{ toolName: 'mastra_workspace_read_file', input: { path: '/work/notes.txt' } }]
 }
@@ -179,6 +200,7 @@ type TWorkSessionOptions = {
   readonly answers: readonly TScriptedAnswer[]
   readonly capabilities?: readonly TAgentCapability[]
   readonly toolCallDurationLimit?: number
+  readonly toolResultTokenLimit?: number | null
   readonly hasWorkDirectory?: boolean
   readonly platform?: NodeJS.Platform
   readonly gitEntry?: 'folder' | 'file'
@@ -194,6 +216,7 @@ async function runWorkSession({
   answers,
   capabilities = ['read-files', 'write-files', 'run-commands'],
   toolCallDurationLimit,
+  toolResultTokenLimit,
   hasWorkDirectory = true,
   platform,
   gitEntry
@@ -210,14 +233,21 @@ async function runWorkSession({
   await writeFile(join(workDirectory, 'notes.txt'), NOTES_TEXT)
   await writeFile(join(workDirectory, 'print-marker.mjs'), PRINT_MARKER_SCRIPT)
   await writeFile(join(workDirectory, 'print-late.mjs'), PRINT_LATE_SCRIPT)
+  await writeFile(join(workDirectory, 'long-notes.txt'), LONG_NOTES_TEXT)
+  await writeFile(join(workDirectory, 'print-long-notes.mjs'), PRINT_LONG_NOTES_SCRIPT)
   const scriptedModel = createScriptedModel(answers)
   const agentPreset = buildAgentPreset(
     {
       role: 'developer',
       capabilities,
-      ...(toolCallDurationLimit === undefined
-        ? {}
-        : { toolCall: { limits: { duration: toolCallDurationLimit } } })
+      toolCall: {
+        limits: {
+          ...(toolCallDurationLimit === undefined ? {} : { duration: toolCallDurationLimit }),
+          ...(toolResultTokenLimit === undefined
+            ? {}
+            : { 'tool-result-token-count': toolResultTokenLimit })
+        }
+      }
     },
     { modelNameByTier: { balanced: MODEL_NAME } }
   )
@@ -589,6 +619,47 @@ describe('an agent in a session with a work folder', () => {
     expect(JSON.stringify(scriptedModel.prompts[1])).not.toContain('printed-too-late')
   }, 15000)
 
+  it('reads a long file of the work folder in full within the tool result token count of the preset', async () => {
+    const { scriptedModel } = await runWorkSession({ answers: [READ_LONG_NOTES, SAY_DONE] })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(LAST_LONG_NOTES_LINE)
+  })
+
+  it('cuts a file read at the tool result token count of the preset and keeps its start', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [READ_LONG_NOTES, SAY_DONE],
+      toolResultTokenLimit: SMALL_TOOL_RESULT_TOKEN_LIMIT
+    })
+
+    const secondPromptText = JSON.stringify(scriptedModel.prompts[1])
+    expect(secondPromptText).toContain(FIRST_LONG_NOTES_LINE)
+    expect(secondPromptText).not.toContain(LAST_LONG_NOTES_LINE)
+  })
+
+  it('reads a long file in full when the preset switches the tool result token count off', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [READ_LONG_NOTES, SAY_DONE],
+      toolResultTokenLimit: null
+    })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(LAST_LONG_NOTES_LINE)
+  })
+
+  it('gets the whole long output of a command within the tool result token count of the preset', async () => {
+    const { scriptedModel } = await runWorkSession({ answers: [PRINT_LONG_NOTES, SAY_DONE] })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).toContain(MIDDLE_LONG_NOTES_LINE)
+  })
+
+  it('cuts the output of a command at the tool result token count of the preset', async () => {
+    const { scriptedModel } = await runWorkSession({
+      answers: [PRINT_LONG_NOTES, SAY_DONE],
+      toolResultTokenLimit: SMALL_TOOL_RESULT_TOKEN_LIMIT
+    })
+
+    expect(JSON.stringify(scriptedModel.prompts[1])).not.toContain(MIDDLE_LONG_NOTES_LINE)
+  })
+
   it('cannot change a file of the work folder without the right to write files', async () => {
     const { workDirectory } = await runWorkSession({
       answers: [CHANGE_NOTES, SAY_DONE],
@@ -657,8 +728,10 @@ describe('an agent in a session with a work folder', () => {
     })
 
     expect((await readdir(workDirectory)).sort()).toEqual([
+      'long-notes.txt',
       'notes.txt',
       'print-late.mjs',
+      'print-long-notes.mjs',
       'print-marker.mjs'
     ])
   })
