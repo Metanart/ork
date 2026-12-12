@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { taskIdSchema } from './task-folder.schemas.js'
@@ -28,29 +28,6 @@ export function describeTaskFolder({
   }
 }
 
-function isFileExistsError(error: unknown): boolean {
-  return error instanceof Error && 'code' in error && error.code === 'EEXIST'
-}
-
-async function writeTaskText(taskFolder: TTaskFolder, task: string): Promise<void> {
-  try {
-    await writeFile(taskFolder.taskFile, task, { flag: 'wx' })
-    return
-  } catch (error) {
-    if (!isFileExistsError(error)) {
-      throw error
-    }
-  }
-  const writtenTask = await readFile(taskFolder.taskFile, 'utf8')
-  if (writtenTask !== task) {
-    throw new TaskFolderError(
-      'TASK_TEXT_CONFLICT',
-      `The task ${taskFolder.taskId} already has another task text`,
-      { taskId: taskFolder.taskId }
-    )
-  }
-}
-
 export async function openTaskFolder({
   tasksDirectory,
   taskId,
@@ -67,7 +44,7 @@ export async function openTaskFolder({
   await mkdir(taskFolder.taskFileDirectory, { recursive: true })
   await mkdir(taskFolder.sessionsDirectory, { recursive: true })
   await mkdir(taskFolder.workDirectory, { recursive: true })
-  await writeTaskText(taskFolder, task)
+  await writeFile(taskFolder.taskFile, task)
   await writeFile(taskFolder.journalFile, '', { flag: 'a' })
   return taskFolder
 }

@@ -9,6 +9,7 @@ import { startTaskSession } from './task-session.js'
 
 const TASK_ID = 'add-sum-function'
 const TASK_TEXT = 'Write a sum function.'
+const EDITED_TASK_TEXT = 'Write a sum function that also adds arrays.'
 
 let tasksDirectory = ''
 
@@ -69,13 +70,34 @@ describe('openTaskFolder', () => {
     await expect(readTaskJournal(secondOpening)).resolves.toHaveLength(1)
   })
 
-  it('fails with TASK_TEXT_CONFLICT and keeps task.md when the task folder is opened with another task text', async () => {
-    const { taskFile } = await openTaskFolder({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
+  it('writes another task text over task.md when the task folder is opened again with it', async () => {
+    await openTaskFolder({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
 
-    await expect(
-      openTaskFolder({ tasksDirectory, taskId: TASK_ID, task: 'Write a product function.' })
-    ).rejects.toMatchObject({ code: 'TASK_TEXT_CONFLICT', details: { taskId: TASK_ID } })
-    await expect(readFile(taskFile, 'utf8')).resolves.toBe(TASK_TEXT)
+    const { taskFile } = await openTaskFolder({
+      tasksDirectory,
+      taskId: TASK_ID,
+      task: EDITED_TASK_TEXT
+    })
+
+    await expect(readFile(taskFile, 'utf8')).resolves.toBe(EDITED_TASK_TEXT)
+  })
+
+  it('keeps the journal when the task folder is opened again with another task text', async () => {
+    const firstOpening = await openTaskFolder({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
+    await startTaskSession(firstOpening, {
+      runId: 'run-1',
+      workflowId: 'develop-and-review',
+      agentId: 'logic-developer-agent',
+      role: 'developer'
+    })
+
+    const secondOpening = await openTaskFolder({
+      tasksDirectory,
+      taskId: TASK_ID,
+      task: EDITED_TASK_TEXT
+    })
+
+    await expect(readTaskJournal(secondOpening)).resolves.toHaveLength(1)
   })
 
   it.each(['Add-Sum', 'add_sum', 'add sum', 'add/sum', '../add-sum', '-add-sum', 'add--sum', ''])(

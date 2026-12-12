@@ -76,10 +76,6 @@ export type TRecordTaskWorktreeOptions =
 export type TTaskJournalRecord = z.infer<typeof taskJournalRecordSchema>
 
 export type TTaskFolderErrorCode =
-  | 'INVALID_TASK_ID'
-  | 'INVALID_AGENT_ID'
-  | 'TASK_TEXT_CONFLICT'
-  | 'SESSION_NOT_STARTED'
-  | 'JOURNAL_INVALID'
+  'INVALID_TASK_ID' | 'INVALID_AGENT_ID' | 'SESSION_NOT_STARTED' | 'JOURNAL_INVALID'
 
 export type TTaskFolderErrorDetails = Readonly<Record<string, string | number>>
