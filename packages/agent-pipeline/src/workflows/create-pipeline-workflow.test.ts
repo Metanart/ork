@@ -1,4 +1,4 @@
-import { access, mkdir, writeFile } from 'node:fs/promises'
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -8,8 +8,8 @@ import {
   type TPipelineWorkStepPresetDefinition
 } from '@metanart/agent-pipeline-builder'
 
-import type { TPipelineRunInput } from '@/pipelines'
-import { openTaskFolder, readTaskJournal } from '@/tasks'
+import { GithubIssueError, type TGithubIssue } from '@/github'
+import { describeTaskFolder, readTaskJournal } from '@/tasks'
 import {
   createGitRepository,
   createReadGivenDocumentAnswer,
@@ -36,11 +36,28 @@ import {
 } from '@/test-fixtures'
 
 import { createPipelineWorkflow } from './create-pipeline-workflow.js'
+import type { TIssueSource, TPipelineWorkflowInput } from './pipeline-workflow.types.js'
 
 const WORKFLOW_ID = 'pipeline-of-the-test'
-const TASK_ID = 'parse-duration'
-const TASK_TEXT = 'Add the function parseDuration to the work folder.'
-const TASK_BRANCH = 'pipeline/parse-duration'
+const ISSUE: TGithubIssue = {
+  number: 115,
+  title: 'Parse a duration',
+  body: 'Add the function parseDuration to the work folder.',
+  url: 'https://github.com/metanart/ork/issues/115',
+  labels: []
+}
+const ISSUE_CHOICE = '#115 Parse a duration'
+const NOT_OFFERED_ISSUE_CHOICE = '#116 Format a duration'
+const TASK_ID = 'issue-115'
+const TASK_TEXT = [
+  '# #115 Parse a duration',
+  '',
+  'Source: https://github.com/metanart/ork/issues/115',
+  '',
+  'Add the function parseDuration to the work folder.',
+  ''
+].join('\n')
+const TASK_BRANCH = 'pipeline/issue-115'
 const NOTES_TEXT = 'The notes of the work folder.'
 const FIRST_FINDINGS_TEXT = 'The findings of the first round.'
 const SECOND_FINDINGS_TEXT = 'The findings of the second round.'
@@ -197,10 +214,16 @@ function limitPipelineDuration(
 
 const createTemporaryDirectory = useTemporaryDirectories()
 
+function readOfferedIssue(): Promise<TGithubIssue> {
+  return Promise.resolve(ISSUE)
+}
+
+const ISSUE_SOURCE: TIssueSource = { openIssues: [ISSUE], readIssue: readOfferedIssue }
+
 type TWorkflowRunOptions = {
   readonly pipelinePresetDefinition?: TPipelinePresetDefinition
   readonly answersByAgentPresetName?: TScriptedAnswersByAgentPresetName
-  readonly taskId?: string
+  readonly readIssue?: TIssueSource['readIssue']
   readonly hasWorkDirectory?: boolean
   readonly baseRef?: string
   readonly hasRepository?: boolean
@@ -220,7 +243,7 @@ type TWorkflowRun = {
 async function runWorkflow({
   pipelinePresetDefinition = DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION,
   answersByAgentPresetName = {},
-  taskId = TASK_ID,
+  readIssue = readOfferedIssue,
   hasWorkDirectory = false,
   baseRef,
   hasRepository = baseRef !== undefined,
@@ -248,13 +271,13 @@ async function runWorkflow({
     agentPresetByName,
     documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
     tasksDirectory,
+    issueSource: { ...ISSUE_SOURCE, readIssue },
     ...(hasRepository ? { worktreeSettings: { repositoryDirectory, worktreesDirectory } } : {})
   })
   const run = await workflow.createRun()
   const result: unknown = await run.start({
     inputData: {
-      taskId,
-      task: TASK_TEXT,
+      issue: ISSUE_CHOICE,
       ...(hasWorkDirectory ? { workDirectory } : {}),
       ...(baseRef === undefined ? {} : { baseRef })
     }
@@ -271,9 +294,7 @@ async function runWorkflow({
 }
 
 async function readSessionStartedRecords(tasksDirectory: string): Promise<unknown[]> {
-  const journal = await readTaskJournal(
-    await openTaskFolder({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
-  )
+  const journal = await readTaskJournal(describeTaskFolder({ tasksDirectory, taskId: TASK_ID }))
   return journal.filter((record) => record.type === 'session-started')
 }
 
@@ -289,7 +310,7 @@ async function isThere(path: string): Promise<boolean> {
 const NOTHING_STARTED = { developerCallCount: 0, hasTasksDirectory: false }
 
 async function startWithRefusedInput(
-  inputData: TPipelineRunInput
+  inputData: TPipelineWorkflowInput
 ): Promise<typeof NOTHING_STARTED> {
   const temporaryDirectory = await createTemporaryDirectory()
   const tasksDirectory = join(temporaryDirectory, 'tasks')
@@ -307,6 +328,7 @@ async function startWithRefusedInput(
     agentPresetByName,
     documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
     tasksDirectory,
+    issueSource: ISSUE_SOURCE,
     worktreeSettings: {
       repositoryDirectory,
       worktreesDirectory: join(temporaryDirectory, 'worktrees')
@@ -461,26 +483,70 @@ describe('createPipelineWorkflow', () => {
     ])
   })
 
-  it('fails for a task id that is not a slug', async () => {
-    const { result } = await runWorkflow({ taskId: 'Not a slug' })
+  it('reads the chosen issue from GitHub when the run starts', async () => {
+    const readIssue = vi.fn(readOfferedIssue)
 
-    expect(result).toMatchObject({ status: 'failed', error: { code: 'INVALID_TASK_ID' } })
+    await runWorkflow({ readIssue })
+
+    expect(readIssue.mock.calls).toEqual([[115]])
   })
 
-  it('starts nothing for a task without a text', async () => {
-    expect(await startWithRefusedInput({ taskId: TASK_ID, task: '' })).toEqual(NOTHING_STARTED)
+  it('writes the chosen issue into the file of the task', async () => {
+    const { tasksDirectory } = await runWorkflow()
+
+    expect(await readFile(join(tasksDirectory, TASK_ID, 'task', 'task.md'), 'utf8')).toBe(TASK_TEXT)
+  })
+
+  it('writes the issue as GitHub has it when the run starts, not as its input offered it', async () => {
+    const editedBody = 'Add the function parseDuration that also reads days.'
+
+    const { tasksDirectory } = await runWorkflow({
+      readIssue: () => Promise.resolve({ ...ISSUE, body: editedBody })
+    })
+
+    expect(await readFile(join(tasksDirectory, TASK_ID, 'task', 'task.md'), 'utf8')).toContain(
+      editedBody
+    )
+  })
+
+  it('fails when GitHub cannot give the chosen issue', async () => {
+    const { result } = await runWorkflow({
+      readIssue: () =>
+        Promise.reject(
+          new GithubIssueError('ISSUE_NOT_FOUND', 'The issue is gone', { issueNumber: 115 })
+        )
+    })
+
+    expect(result).toMatchObject({ status: 'failed', error: { code: 'ISSUE_NOT_FOUND' } })
+  })
+
+  it('starts no agent when GitHub cannot give the chosen issue', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      readIssue: () =>
+        Promise.reject(
+          new GithubIssueError('ISSUE_NOT_FOUND', 'The issue is gone', { issueNumber: 115 })
+        )
+    })
+
+    expect(scriptedAgents.scriptedModelByName.developer.prompts).toHaveLength(0)
+  })
+
+  it('starts nothing for an issue that its input does not offer', async () => {
+    expect(await startWithRefusedInput({ issue: NOT_OFFERED_ISSUE_CHOICE })).toEqual(
+      NOTHING_STARTED
+    )
   })
 
   it('starts nothing for a work folder that is not an absolute path', async () => {
-    expect(
-      await startWithRefusedInput({ taskId: TASK_ID, task: TASK_TEXT, workDirectory: 'work' })
-    ).toEqual(NOTHING_STARTED)
+    expect(await startWithRefusedInput({ issue: ISSUE_CHOICE, workDirectory: 'work' })).toEqual(
+      NOTHING_STARTED
+    )
   })
 
   it('starts nothing for a work folder without a path', async () => {
-    expect(
-      await startWithRefusedInput({ taskId: TASK_ID, task: TASK_TEXT, workDirectory: '' })
-    ).toEqual(NOTHING_STARTED)
+    expect(await startWithRefusedInput({ issue: ISSUE_CHOICE, workDirectory: '' })).toEqual(
+      NOTHING_STARTED
+    )
   })
 
   it('refuses a pipeline preset that switches on a limit that the executor does not enforce', () => {
@@ -497,7 +563,8 @@ describe('createPipelineWorkflow', () => {
         agentByName,
         agentPresetByName,
         documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
-        tasksDirectory: 'tasks'
+        tasksDirectory: 'tasks',
+        issueSource: ISSUE_SOURCE
       })
     ).toThrow(
       expect.objectContaining({
@@ -524,7 +591,8 @@ describe('createPipelineWorkflow', () => {
           agentByName,
           agentPresetByName,
           documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
-          tasksDirectory: 'tasks'
+          tasksDirectory: 'tasks',
+          issueSource: ISSUE_SOURCE
         })
       ).toThrow(expect.objectContaining({ code: 'WORKFLOW_STEP_ID_TAKEN', details: { cycleName } }))
     }
@@ -628,7 +696,7 @@ describe('createPipelineWorkflow with a base ref', () => {
   })
 
   it('starts nothing for a base ref without a name', async () => {
-    expect(await startWithRefusedInput({ taskId: TASK_ID, task: TASK_TEXT, baseRef: '' })).toEqual(
+    expect(await startWithRefusedInput({ issue: ISSUE_CHOICE, baseRef: '' })).toEqual(
       NOTHING_STARTED
     )
   })
@@ -1845,7 +1913,8 @@ describe('createPipelineWorkflow with stop handlers of a step', () => {
         agentByName,
         agentPresetByName,
         documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
-        tasksDirectory: 'tasks'
+        tasksDirectory: 'tasks',
+        issueSource: ISSUE_SOURCE
       })
     ).toThrow(
       expect.objectContaining({

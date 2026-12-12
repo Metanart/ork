@@ -1,4 +1,4 @@
-import { openTaskFolder } from '@/tasks'
+import { describeTaskFolder } from '@/tasks'
 
 import { findPipelineCycleRun } from './find-pipeline-cycle-run.js'
 import type { TPipelineSession, TRunPipelineStepSessionOptions } from './pipeline-run.types.js'
@@ -26,8 +26,8 @@ export async function runPipelineStepSession({
   const { agentPresetName, sessionTask, givenDocumentInstructions, limitInstructions } = stepPreset
   const cycleRun = findPipelineCycleRun(pipelineRun, cyclePreset.name)
   const pipelineAgent = selectPipelineAgent({ agentPresetName, agentByName, agentPresetByName })
-  const { taskId, task, workDirectory } = pipelineRun
-  const taskFolder = await openTaskFolder({ tasksDirectory, taskId, task })
+  const { taskId, workDirectory } = pipelineRun
+  const taskFolder = describeTaskFolder({ tasksDirectory, taskId })
   const givenDocuments = resolvePipelineGivenDocuments({
     pipelineRun,
     cycleRun,

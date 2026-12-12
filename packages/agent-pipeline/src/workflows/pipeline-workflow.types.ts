@@ -1,3 +1,4 @@
+import type { z } from 'zod'
 import type { DefaultEngineType, Step, Workflow } from '@mastra/core/workflows'
 
 import type {
@@ -6,17 +7,32 @@ import type {
   TPipelinePresetByName
 } from '@metanart/agent-pipeline-builder'
 
+import type { TGithubIssue } from '@/github'
 import type {
+  pipelineWorkFolderInputSchema,
   TPipelineRun,
-  TPipelineRunInput,
   TPipelineRunResult,
   TPipelineSettings,
   TWorktreeSettings
 } from '@/pipelines'
 
+import type { createPipelineWorkflowInputSchema } from './pipeline-workflow.schemas.js'
+
+export type TIssueSource = {
+  readonly openIssues: readonly TGithubIssue[]
+  readonly readIssue: (issueNumber: number) => Promise<TGithubIssue>
+}
+
+export type TPipelineWorkflowInputShape = typeof pipelineWorkFolderInputSchema.shape & {
+  readonly issue: z.ZodEnum<Readonly<Record<string, string>>>
+}
+
+export type TPipelineWorkflowInput = z.infer<ReturnType<typeof createPipelineWorkflowInputSchema>>
+
 export type TPipelineWorkflowSettings = TPipelineSettings & {
   /** A task that names a base ref gets a worktree only when the workflow has these settings. */
   readonly worktreeSettings?: TWorktreeSettings | undefined
+  readonly issueSource: TIssueSource
 }
 
 export type TCreatePipelineWorkflowOptions = TPipelineWorkflowSettings & {
@@ -55,7 +71,7 @@ export type TPipelineWorkflow = Workflow<
   Step[],
   string,
   unknown,
-  TPipelineRunInput,
+  TPipelineWorkflowInput,
   TPipelineRunResult,
   TPipelineRunResult,
   unknown,

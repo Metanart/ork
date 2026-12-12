@@ -104,7 +104,6 @@ export async function openScriptedPipelineRun({
     taskFolder,
     pipelineRun: {
       taskId: SCRIPTED_PIPELINE_TASK_ID,
-      task: SCRIPTED_PIPELINE_TASK_TEXT,
       workDirectory: taskFolder.workDirectory,
       taskDirectory: taskFolder.taskDirectory,
       startedAt: SCRIPTED_PIPELINE_RUN_STARTED_AT,

@@ -2,12 +2,19 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { taskIdSchema } from './task-folder.schemas.js'
-import type { TOpenTaskFolderOptions, TTaskFolder } from './task-folder.types.js'
+import type {
+  TDescribeTaskFolderOptions,
+  TOpenTaskFolderOptions,
+  TTaskFolder
+} from './task-folder.types.js'
 import { TaskFolderError } from './task-folder-error.js'
 
 export const SESSIONS_FOLDER_NAME = 'sessions'
 
-function describeTaskFolder(tasksDirectory: string, taskId: string): TTaskFolder {
+export function describeTaskFolder({
+  tasksDirectory,
+  taskId
+}: TDescribeTaskFolderOptions): TTaskFolder {
   const taskDirectory = join(tasksDirectory, taskId)
   const taskFileDirectory = join(taskDirectory, 'task')
   return {
@@ -56,7 +63,7 @@ export async function openTaskFolder({
       { taskId }
     )
   }
-  const taskFolder = describeTaskFolder(tasksDirectory, taskId)
+  const taskFolder = describeTaskFolder({ tasksDirectory, taskId })
   await mkdir(taskFolder.taskFileDirectory, { recursive: true })
   await mkdir(taskFolder.sessionsDirectory, { recursive: true })
   await mkdir(taskFolder.workDirectory, { recursive: true })

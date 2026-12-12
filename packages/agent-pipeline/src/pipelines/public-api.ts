@@ -7,11 +7,11 @@ export {
   pipelineRoundOutcomeSchema,
   pipelineRoundSchema,
   pipelineRunEndSchema,
-  pipelineRunInputSchema,
   pipelineRunResultSchema,
   pipelineRunSchema,
   pipelineSessionSchema,
-  pipelineStopSchema
+  pipelineStopSchema,
+  pipelineWorkFolderInputSchema
 } from './pipeline-run.schemas.js'
 export type {
   TFinishedDocument,
@@ -23,13 +23,13 @@ export type {
   TPipelineRoundOutcome,
   TPipelineRun,
   TPipelineRunEnd,
-  TPipelineRunInput,
   TPipelineRunResult,
   TPipelineSession,
   TPipelineSettings,
   TPipelineStartingScope,
   TPipelineStepRun,
   TPipelineStop,
+  TPipelineWorkFolderInput,
   TReviewPipelineWorkStepOptions,
   TRunPipelineWorkStepOptions,
   TShouldRepeatPipelineRoundOptions,

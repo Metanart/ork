@@ -34,7 +34,6 @@ export async function openPipelineRun({
   const taskFolder = await openTaskFolder({ tasksDirectory, taskId, task })
   const pipelineRun = {
     taskId,
-    task,
     taskDirectory: taskFolder.taskDirectory,
     startedAt,
     cycles: []

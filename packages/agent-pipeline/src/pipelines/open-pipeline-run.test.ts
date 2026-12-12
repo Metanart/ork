@@ -82,7 +82,7 @@ describe('openPipelineRun', () => {
     expect(pipelineRun.cycles).toEqual([])
   })
 
-  it('keeps the task and its work folder', async () => {
+  it('keeps the id of the task and its work folder', async () => {
     const tasksDirectory = await createTasksDirectory()
     const workDirectory = join(tasksDirectory, '..', 'work')
 
@@ -93,7 +93,15 @@ describe('openPipelineRun', () => {
       workDirectory
     })
 
-    expect(pipelineRun).toMatchObject({ taskId: TASK_ID, task: TASK_TEXT, workDirectory })
+    expect(pipelineRun).toMatchObject({ taskId: TASK_ID, workDirectory })
+  })
+
+  it('keeps the text of the task only in the file of the task', async () => {
+    const tasksDirectory = await createTasksDirectory()
+
+    const pipelineRun = await openPipelineRun({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
+
+    expect(pipelineRun).not.toHaveProperty('task')
   })
 
   it('names the work folder of the task when none was given', async () => {

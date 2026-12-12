@@ -1,8 +1,10 @@
 export { createPipelineWorkflows } from './create-pipeline-workflows.js'
 export type {
   TCreatePipelineWorkflowsOptions,
+  TIssueSource,
   TPipelineWorkflow,
   TPipelineWorkflowByName,
+  TPipelineWorkflowInput,
   TPipelineWorkflowSettings,
   TWorkflowErrorCode,
   TWorkflowErrorDetails

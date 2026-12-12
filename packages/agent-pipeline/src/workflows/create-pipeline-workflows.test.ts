@@ -30,7 +30,11 @@ describe('createPipelineWorkflows', () => {
       agentByName,
       agentPresetByName,
       documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
-      tasksDirectory: 'tasks'
+      tasksDirectory: 'tasks',
+      issueSource: {
+        openIssues: [],
+        readIssue: () => Promise.reject(new Error('The test reads no issue'))
+      }
     })
 
     expect(

@@ -46,7 +46,6 @@ const CHECKED_TIME = Date.parse(RUN_STARTED_AT) + ELAPSED_DURATION
 
 const PIPELINE_RUN: TPipelineRun = {
   taskId: 'parse-duration',
-  task: 'Add the function parseDuration to the work folder.',
   workDirectory: resolve('work'),
   taskDirectory: resolve('tasks', 'parse-duration'),
   startedAt: RUN_STARTED_AT,

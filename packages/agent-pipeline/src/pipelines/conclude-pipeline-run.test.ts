@@ -11,7 +11,6 @@ import type {
 
 const PIPELINE_RUN: TPipelineRun = {
   taskId: 'parse-duration',
-  task: 'Add the function parseDuration to the work folder.',
   workDirectory: resolve('work'),
   branch: 'pipeline/parse-duration',
   taskDirectory: resolve('tasks', 'parse-duration'),

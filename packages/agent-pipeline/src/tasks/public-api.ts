@@ -1,5 +1,6 @@
-export { openTaskFolder } from './task-folder.js'
+export { describeTaskFolder, openTaskFolder } from './task-folder.js'
 export type {
+  TDescribeTaskFolderOptions,
   TFinishTaskSessionOptions,
   TOpenTaskFolderOptions,
   TRecordTaskWorktreeOptions,

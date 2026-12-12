@@ -2,10 +2,10 @@ import { createStep, createWorkflow } from '@mastra/core/workflows'
 
 import type { TPipelinePreset } from '@metanart/agent-pipeline-builder'
 
+import { createIssueTaskId, formatIssueTask } from '@/github'
 import {
   concludePipelineRun,
   openPipelineRun,
-  pipelineRunInputSchema,
   pipelineRunResultSchema,
   pipelineRunSchema,
   refuseUnenforcedPipelineLimits,
@@ -13,6 +13,8 @@ import {
 } from '@/pipelines'
 
 import { createPipelineCycle } from './create-pipeline-cycle.js'
+import { formatIssueChoice, readIssueChoiceNumber } from './issue-choice.js'
+import { createPipelineWorkflowInputSchema } from './pipeline-workflow.schemas.js'
 import type {
   TCreatePipelineWorkflowOptions,
   TPipelineWorkflow
@@ -40,21 +42,29 @@ export function createPipelineWorkflow({
   workflowId,
   pipelinePreset,
   worktreeSettings,
+  issueSource,
   ...pipelineSettings
 }: TCreatePipelineWorkflowOptions): TPipelineWorkflow {
   refuseCycleNamesOfWorkflowSteps(pipelinePreset)
   refuseUnenforcedPipelineLimits(pipelinePreset)
   refuseUnsupportedPipelineStopHandlers(pipelinePreset)
+  const inputSchema = createPipelineWorkflowInputSchema(
+    issueSource.openIssues.map(formatIssueChoice)
+  )
   const openTaskStep = createStep({
     id: OPEN_TASK_STEP_ID,
-    inputSchema: pipelineRunInputSchema,
+    inputSchema,
     outputSchema: pipelineRunSchema,
-    execute: ({ inputData }) =>
-      openPipelineRun({
-        ...inputData,
+    execute: async ({ inputData: { issue: issueChoice, ...workFolderInput } }) => {
+      const issue = await issueSource.readIssue(readIssueChoiceNumber(issueChoice))
+      return openPipelineRun({
+        ...workFolderInput,
+        taskId: createIssueTaskId(issue.number),
+        task: formatIssueTask(issue),
         tasksDirectory: pipelineSettings.tasksDirectory,
         worktreeSettings
       })
+    }
   })
   const concludeStep = createStep({
     id: CONCLUDE_STEP_ID,
@@ -64,7 +74,7 @@ export function createPipelineWorkflow({
   })
   const openedWorkflow = createWorkflow({
     id: workflowId,
-    inputSchema: pipelineRunInputSchema,
+    inputSchema,
     outputSchema: pipelineRunResultSchema
   }).then(openTaskStep)
   return pipelinePreset.cycles

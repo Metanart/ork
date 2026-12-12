@@ -20,9 +20,12 @@ export type TTaskFolder = {
   readonly workDirectory: string
 }
 
-export type TOpenTaskFolderOptions = {
+export type TDescribeTaskFolderOptions = {
   readonly tasksDirectory: string
   readonly taskId: string
+}
+
+export type TOpenTaskFolderOptions = TDescribeTaskFolderOptions & {
   readonly task: string
 }
 

@@ -14,10 +14,12 @@ import {
 import { createAgentsFromPresets } from '@/agents'
 import {
   dataDirectory,
+  readGithubSettings,
   repositoryDirectory,
   workspaceDirectory,
   worktreesDirectory
 } from '@/config'
+import { fetchGithubIssue, fetchOpenGithubIssues } from '@/github'
 import { pruneStorageAtStart } from '@/storage'
 import { createPipelineWorkflows } from '@/workflows'
 
@@ -37,6 +39,7 @@ const STORAGE_RETENTION: RetentionConfig = {
   }
 }
 
+const githubSettings = readGithubSettings(process.env)
 const agentPresetByName = buildAgentPresetsFromConfig(agentPipelineBuilderConfig)
 const documentKindPresetByKind = buildDocumentKindPresets(
   agentPipelineBuilderConfig.documentKindForms
@@ -79,7 +82,11 @@ export const mastra = new Mastra({
     documentKindPresetByKind,
     tasksDirectory: workspaceDirectory,
     worktreeSettings:
-      repositoryDirectory === undefined ? undefined : { repositoryDirectory, worktreesDirectory }
+      repositoryDirectory === undefined ? undefined : { repositoryDirectory, worktreesDirectory },
+    issueSource: {
+      openIssues: await fetchOpenGithubIssues(githubSettings),
+      readIssue: (issueNumber) => fetchGithubIssue({ ...githubSettings, issueNumber })
+    }
   })
 })
 

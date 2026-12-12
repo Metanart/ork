@@ -22,11 +22,11 @@ import type {
   pipelineRoundOutcomeSchema,
   pipelineRoundSchema,
   pipelineRunEndSchema,
-  pipelineRunInputSchema,
   pipelineRunResultSchema,
   pipelineRunSchema,
   pipelineSessionSchema,
-  pipelineStopSchema
+  pipelineStopSchema,
+  pipelineWorkFolderInputSchema
 } from './pipeline-run.schemas.js'
 
 export type TFinishedDocument = z.infer<typeof finishedDocumentSchema>
@@ -47,7 +47,7 @@ export type TPipelineRunEnd = z.infer<typeof pipelineRunEndSchema>
 
 export type TPipelineRunResult = z.infer<typeof pipelineRunResultSchema>
 
-export type TPipelineRunInput = z.infer<typeof pipelineRunInputSchema>
+export type TPipelineWorkFolderInput = z.infer<typeof pipelineWorkFolderInputSchema>
 
 /** Where the worktree of a task that names a base ref comes from and where it goes. */
 export type TWorktreeSettings = {
@@ -55,8 +55,10 @@ export type TWorktreeSettings = {
   readonly worktreesDirectory: string
 }
 
-export type TOpenPipelineRunOptions = TPipelineRunInput &
+export type TOpenPipelineRunOptions = TPipelineWorkFolderInput &
+  Pick<TPipelineRun, 'taskId'> &
   Pick<TPipelineSettings, 'tasksDirectory'> & {
+    readonly task: string
     readonly worktreeSettings?: TWorktreeSettings | undefined
   }
 

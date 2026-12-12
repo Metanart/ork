@@ -12,7 +12,6 @@ const PIPELINE_RUN_RESULT = {
 
 const PIPELINE_RUN = {
   taskId: 'parse-duration',
-  task: 'Add the function parseDuration to the work folder.',
   workDirectory: resolve('work'),
   taskDirectory: resolve('tasks', 'parse-duration'),
   startedAt: '2026-12-12T09:00:00.000Z',

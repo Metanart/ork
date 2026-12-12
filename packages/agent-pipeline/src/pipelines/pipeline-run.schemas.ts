@@ -81,7 +81,6 @@ export const pipelineStopSchema = z.discriminatedUnion('scope', [
 
 export const pipelineRunSchema = z.object({
   taskId: z.string(),
-  task: z.string().min(1),
   workDirectory: workDirectorySchema,
   branch: z.string().min(1).optional(),
   taskDirectory: z.string().min(1),
@@ -90,7 +89,7 @@ export const pipelineRunSchema = z.object({
   stop: pipelineStopSchema.optional()
 })
 
-export const pipelineRunInputSchema = pipelineRunSchema.pick({ taskId: true, task: true }).extend({
+export const pipelineWorkFolderInputSchema = z.object({
   workDirectory: workDirectorySchema.optional(),
   baseRef: z.string().min(1).optional()
 })

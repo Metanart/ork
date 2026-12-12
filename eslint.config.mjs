@@ -28,7 +28,7 @@ const AGENT_PIPELINE_DOMAIN_IMPORTS = {
   config: [],
   worktrees: [],
   pipelines: ['agents', 'tasks', 'worktrees'],
-  workflows: ['pipelines'],
+  workflows: ['github', 'pipelines'],
   'test-fixtures': ['agents', 'pipelines', 'tasks', 'worktrees']
 }
 
