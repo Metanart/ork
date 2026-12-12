@@ -1,6 +1,6 @@
 import { access, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { openTaskFolder, readTaskJournal } from '@/tasks'
 import {
@@ -18,6 +18,7 @@ import type { TWorktreeSettings } from './pipeline-run.types.js'
 const TASK_ID = 'parse-duration'
 const TASK_TEXT = 'Add the function parseDuration to the work folder.'
 const TASK_BRANCH = 'pipeline/parse-duration'
+const RUN_STARTED_AT = '2026-12-12T09:00:00.000Z'
 
 const createTemporaryDirectory = useTemporaryDirectories()
 
@@ -133,6 +134,25 @@ describe('openPipelineRun', () => {
     await expect(
       openPipelineRun({ tasksDirectory, taskId: 'Not a slug', task: TASK_TEXT })
     ).rejects.toMatchObject({ code: 'INVALID_TASK_ID' })
+  })
+})
+
+describe('openPipelineRun at a set time', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(RUN_STARTED_AT)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('records the time at which the run started', async () => {
+    const tasksDirectory = await createTasksDirectory()
+
+    const pipelineRun = await openPipelineRun({ tasksDirectory, taskId: TASK_ID, task: TASK_TEXT })
+
+    expect(pipelineRun.startedAt).toBe(RUN_STARTED_AT)
   })
 })
 

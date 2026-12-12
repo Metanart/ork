@@ -15,6 +15,7 @@ const PIPELINE_RUN = {
   task: 'Add the function parseDuration to the work folder.',
   workDirectory: resolve('work'),
   taskDirectory: resolve('tasks', 'parse-duration'),
+  startedAt: '2026-12-12T09:00:00.000Z',
   cycles: [{ name: 'develop', rounds: [] }]
 } as const
 
@@ -24,6 +25,10 @@ describe('pipelineRunResultSchema', () => {
     {
       endName: 'a stop by a limit of the pipeline',
       end: { type: 'stop', scope: 'pipeline', limit: 'pipeline-step-count' }
+    },
+    {
+      endName: 'a stop by the duration of the pipeline',
+      end: { type: 'stop', scope: 'pipeline', limit: 'duration' }
     },
     {
       endName: 'a stop by the token count of the pipeline',
@@ -64,7 +69,7 @@ describe('pipelineRunResultSchema', () => {
 })
 
 describe('pipelineRunSchema', () => {
-  it.each(['pipeline-step-count', 'token-count'] as const)(
+  it.each(['duration', 'pipeline-step-count', 'token-count'] as const)(
     'keeps the stop that the %s of the pipeline recorded in a run',
     (limit) => {
       const stop = { scope: 'pipeline', limit } as const
@@ -74,4 +79,10 @@ describe('pipelineRunSchema', () => {
       expect(pipelineRun).toEqual({ ...PIPELINE_RUN, stop })
     }
   )
+
+  it('refuses a run without the time at which it started', () => {
+    const parseResult = pipelineRunSchema.safeParse({ ...PIPELINE_RUN, startedAt: undefined })
+
+    expect(parseResult.error?.issues.map((issue) => issue.path)).toEqual([['startedAt']])
+  })
 })

@@ -15,6 +15,7 @@ const PIPELINE_RUN: TPipelineRun = {
   workDirectory: resolve('work'),
   branch: 'pipeline/parse-duration',
   taskDirectory: resolve('tasks', 'parse-duration'),
+  startedAt: '2026-12-12T09:00:00.000Z',
   cycles: []
 }
 

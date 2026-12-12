@@ -30,7 +30,8 @@ export async function reviewPipelineWorkStep(
   const stoppedRun = stopPipelineRunAtLimits({
     pipelineRun: unreviewedRun,
     pipelineLimits,
-    startingScope: 'pipeline-step'
+    startingScope: 'pipeline-step',
+    currentTime: Date.now()
   })
   if (stoppedRun !== undefined) {
     return stoppedRun

@@ -38,11 +38,18 @@ const REVIEW_SESSION: TPipelineSession = {
   verdict: 'changes-required'
 }
 
+const RUN_STARTED_AT = '2026-12-12T09:00:00.000Z'
+
+const ELAPSED_DURATION = 5_400_000
+
+const CHECKED_TIME = Date.parse(RUN_STARTED_AT) + ELAPSED_DURATION
+
 const PIPELINE_RUN: TPipelineRun = {
   taskId: 'parse-duration',
   task: 'Add the function parseDuration to the work folder.',
   workDirectory: resolve('work'),
   taskDirectory: resolve('tasks', 'parse-duration'),
+  startedAt: RUN_STARTED_AT,
   cycles: [
     {
       name: 'design',
@@ -100,6 +107,7 @@ describe('stopPipelineRunAtLimits', () => {
     ({ stopEffect, startingScope }) => {
       const stoppedRun = stopPipelineRunAtLimits({
         pipelineRun: PIPELINE_RUN,
+        currentTime: CHECKED_TIME,
         pipelineLimits: buildPipelineLimits({
           limits: { 'pipeline-step-count': STARTED_STEP_COUNT },
           limitStopEffects: { 'pipeline-step-count': stopEffect }
@@ -119,6 +127,7 @@ describe('stopPipelineRunAtLimits', () => {
     ({ stopEffect, startingScope }) => {
       const stoppedRun = stopPipelineRunAtLimits({
         pipelineRun: PIPELINE_RUN,
+        currentTime: CHECKED_TIME,
         pipelineLimits: buildPipelineLimits({
           limits: { 'pipeline-step-count': STARTED_STEP_COUNT },
           limitStopEffects: { 'pipeline-step-count': stopEffect }
@@ -135,6 +144,7 @@ describe('stopPipelineRunAtLimits', () => {
     (startingScope) => {
       const stoppedRun = stopPipelineRunAtLimits({
         pipelineRun: PIPELINE_RUN,
+        currentTime: CHECKED_TIME,
         pipelineLimits: buildPipelineLimits({
           limits: { 'pipeline-step-count': STARTED_STEP_COUNT + 1 }
         }),
@@ -150,6 +160,7 @@ describe('stopPipelineRunAtLimits', () => {
     ({ stopEffect, startingScope }) => {
       const stoppedRun = stopPipelineRunAtLimits({
         pipelineRun: PIPELINE_RUN,
+        currentTime: CHECKED_TIME,
         pipelineLimits: buildPipelineLimits({
           limits: { 'token-count': SPENT_TOKEN_COUNT },
           limitStopEffects: { 'token-count': stopEffect }
@@ -169,6 +180,7 @@ describe('stopPipelineRunAtLimits', () => {
     ({ stopEffect, startingScope }) => {
       const stoppedRun = stopPipelineRunAtLimits({
         pipelineRun: PIPELINE_RUN,
+        currentTime: CHECKED_TIME,
         pipelineLimits: buildPipelineLimits({
           limits: { 'token-count': SPENT_TOKEN_COUNT },
           limitStopEffects: { 'token-count': stopEffect }
@@ -185,6 +197,7 @@ describe('stopPipelineRunAtLimits', () => {
     (startingScope) => {
       const stoppedRun = stopPipelineRunAtLimits({
         pipelineRun: PIPELINE_RUN,
+        currentTime: CHECKED_TIME,
         pipelineLimits: buildPipelineLimits({
           limits: { 'token-count': SPENT_TOKEN_COUNT + 1 },
           limitStopEffects: { 'token-count': 'end-after-pipeline-step' }
@@ -199,6 +212,7 @@ describe('stopPipelineRunAtLimits', () => {
   it('names the token count as the stop of a run that has reached the step count of the pipeline as well', () => {
     const stoppedRun = stopPipelineRunAtLimits({
       pipelineRun: PIPELINE_RUN,
+      currentTime: CHECKED_TIME,
       pipelineLimits: buildPipelineLimits({
         limits: { 'token-count': SPENT_TOKEN_COUNT, 'pipeline-step-count': STARTED_STEP_COUNT },
         limitStopEffects: {
@@ -215,6 +229,7 @@ describe('stopPipelineRunAtLimits', () => {
   it('names the step count as the stop of a run whose reached token count lets the round start', () => {
     const stoppedRun = stopPipelineRunAtLimits({
       pipelineRun: PIPELINE_RUN,
+      currentTime: CHECKED_TIME,
       pipelineLimits: buildPipelineLimits({
         limits: { 'token-count': SPENT_TOKEN_COUNT, 'pipeline-step-count': STARTED_STEP_COUNT },
         limitStopEffects: {
@@ -228,9 +243,81 @@ describe('stopPipelineRunAtLimits', () => {
     expect(stoppedRun?.stop).toEqual({ scope: 'pipeline', limit: 'pipeline-step-count' })
   })
 
+  it.each(WITHHOLDING_STOP_EFFECTS)(
+    'stops the run before a $startingScope when the time from its start has reached the duration of the pipeline and its stop effect is $stopEffect',
+    ({ stopEffect, startingScope }) => {
+      const stoppedRun = stopPipelineRunAtLimits({
+        pipelineRun: PIPELINE_RUN,
+        currentTime: CHECKED_TIME,
+        pipelineLimits: buildPipelineLimits({
+          limits: { duration: ELAPSED_DURATION },
+          limitStopEffects: { duration: stopEffect }
+        }),
+        startingScope
+      })
+
+      expect(stoppedRun).toEqual({
+        ...PIPELINE_RUN,
+        stop: { scope: 'pipeline', limit: 'duration' }
+      })
+    }
+  )
+
+  it.each(LETTING_STOP_EFFECTS)(
+    'lets a $startingScope start after the duration of the pipeline is reached when its stop effect is $stopEffect',
+    ({ stopEffect, startingScope }) => {
+      const stoppedRun = stopPipelineRunAtLimits({
+        pipelineRun: PIPELINE_RUN,
+        currentTime: CHECKED_TIME,
+        pipelineLimits: buildPipelineLimits({
+          limits: { duration: ELAPSED_DURATION },
+          limitStopEffects: { duration: stopEffect }
+        }),
+        startingScope
+      })
+
+      expect(stoppedRun).toBeUndefined()
+    }
+  )
+
+  it.each(['pipeline-step', 'round', 'cycle'] as const)(
+    'lets a %s start while the time from the start of the run is shorter than the duration of the pipeline',
+    (startingScope) => {
+      const stoppedRun = stopPipelineRunAtLimits({
+        pipelineRun: PIPELINE_RUN,
+        currentTime: CHECKED_TIME,
+        pipelineLimits: buildPipelineLimits({
+          limits: { duration: ELAPSED_DURATION + 1 },
+          limitStopEffects: { duration: 'end-after-pipeline-step' }
+        }),
+        startingScope
+      })
+
+      expect(stoppedRun).toBeUndefined()
+    }
+  )
+
+  it('names the duration as the stop of a run that has reached the token count of the pipeline as well', () => {
+    const stoppedRun = stopPipelineRunAtLimits({
+      pipelineRun: PIPELINE_RUN,
+      currentTime: CHECKED_TIME,
+      pipelineLimits: buildPipelineLimits({
+        limits: { duration: ELAPSED_DURATION, 'token-count': SPENT_TOKEN_COUNT },
+        limitStopEffects: {
+          duration: 'end-after-pipeline-step',
+          'token-count': 'end-after-pipeline-step'
+        }
+      }),
+      startingScope: 'pipeline-step'
+    })
+
+    expect(stoppedRun?.stop).toEqual({ scope: 'pipeline', limit: 'duration' })
+  })
+
   it('lets a cycle start in a pipeline without a step count', () => {
     const stoppedRun = stopPipelineRunAtLimits({
       pipelineRun: PIPELINE_RUN,
+      currentTime: CHECKED_TIME,
       pipelineLimits: buildPipelineLimits({}),
       startingScope: 'cycle'
     })

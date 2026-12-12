@@ -34,7 +34,8 @@ export function createPipelineCycle({
       const stoppedRun = stopPipelineRunAtLimits({
         pipelineRun: inputData,
         pipelineLimits,
-        startingScope: 'cycle'
+        startingScope: 'cycle',
+        currentTime: Date.now()
       })
       return Promise.resolve(stoppedRun === undefined ? startedRun : bail(stoppedRun))
     }
@@ -47,7 +48,8 @@ export function createPipelineCycle({
       const stoppedRun = stopPipelineRunAtLimits({
         pipelineRun: inputData,
         pipelineLimits,
-        startingScope: 'round'
+        startingScope: 'round',
+        currentTime: Date.now()
       })
       return Promise.resolve(stoppedRun === undefined ? inputData : bail(stoppedRun))
     }
