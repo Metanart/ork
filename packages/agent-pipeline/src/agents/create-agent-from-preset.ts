@@ -9,6 +9,7 @@ import { isGitRepository } from './workspace/is-git-repository.js'
 import { resolveCommandShell } from './workspace/resolve-command-shell.js'
 import type { TAgentModelResolver, TCreateAgentFromPresetOptions } from './agent-adapter.types.js'
 import { AgentAdapterError } from './agent-adapter-error.js'
+import { refuseUnenforcedAgentLimits } from './refuse-unenforced-agent-limits.js'
 
 const TOOL_CALL_CONCURRENCY = 1
 
@@ -30,6 +31,7 @@ export function createAgentFromPreset({
       { agentPresetName }
     )
   }
+  refuseUnenforcedAgentLimits({ agentPresetName, agentPreset })
   return new Agent({
     id: agentPresetName,
     name: agentPresetName,

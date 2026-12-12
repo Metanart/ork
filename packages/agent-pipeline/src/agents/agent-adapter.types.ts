@@ -17,6 +17,20 @@ export type TCreateAgentFromPresetOptions = {
   readonly platform?: NodeJS.Platform
 }
 
+export type TRefuseUnenforcedAgentLimitsOptions = Pick<
+  TCreateAgentFromPresetOptions,
+  'agentPresetName' | 'agentPreset'
+>
+
+type TAgentSessionLimitSettings = TAgentPreset['session']['limits']
+
+export type TEnforcedAgentSessionLimit = {
+  readonly limit: keyof TAgentSessionLimitSettings
+  readonly stopEffect: NonNullable<
+    TAgentSessionLimitSettings[keyof TAgentSessionLimitSettings]
+  >['stopEffect']
+}
+
 export type TCreateAgentsFromPresetsOptions = {
   readonly agentPresetByName: TAgentPresetByName
   readonly documentKindPresetByKind: TDocumentKindPresetByKind
@@ -26,6 +40,7 @@ export type TCreateAgentsFromPresetsOptions = {
 export type TAgentByName = Record<string, Agent>
 
 export type TAgentAdapterErrorCode =
+  | 'AGENT_LIMIT_NOT_ENFORCED'
   | 'GIVEN_DOCUMENT_MISSING'
   | 'GIVEN_DOCUMENT_NAME_TAKEN'
   | 'MODEL_NAME_MISSING'

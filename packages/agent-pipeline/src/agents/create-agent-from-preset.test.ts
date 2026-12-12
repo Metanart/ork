@@ -381,6 +381,30 @@ describe('createAgentFromPreset', () => {
     )
   })
 
+  it('refuses a preset with a limit that the agents module does not enforce', () => {
+    const createAgent = (): unknown =>
+      createAgentFromPreset({
+        agentPresetName: 'developer',
+        agentPreset: buildAgentPreset(
+          { role: 'developer', session: { limits: { cost: 5_000_000 } } },
+          { modelNameByTier: { balanced: MODEL_NAME } }
+        ),
+        documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND
+      })
+
+    expect(createAgent).toThrowError(
+      expect.objectContaining({
+        code: 'AGENT_LIMIT_NOT_ENFORCED',
+        details: {
+          agentPresetName: 'developer',
+          scope: 'agent-session',
+          limit: 'cost',
+          stopEffect: 'end-after-agent-step'
+        }
+      })
+    )
+  })
+
   it('refuses a preset with a tool that the adapter does not carry out', () => {
     const createAgent = (): unknown =>
       createAgentFromPreset({
