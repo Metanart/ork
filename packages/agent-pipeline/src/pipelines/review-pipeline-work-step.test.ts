@@ -47,7 +47,7 @@ function createArchitectAnswers(designText: string): readonly TScriptedAnswer[] 
 }
 
 type TReviewedRound = TScriptedPipelineRun & {
-  readonly workSession: TPipelineSession
+  readonly workSessions: readonly TPipelineSession[]
   readonly reviewedRun: TPipelineRun
 }
 
@@ -60,11 +60,11 @@ async function runDesignRound(
   })
   const { pipelineRun, designCyclePreset, stepOptions } = scriptedPipelineRun
   const stepRunOptions = { ...stepOptions, pipelineRun, cyclePreset: designCyclePreset }
-  const workSession = await runPipelineWorkStep(stepRunOptions)
+  const { sessions: workSessions } = await runPipelineWorkStep(stepRunOptions)
   return {
     ...scriptedPipelineRun,
-    workSession,
-    reviewedRun: await reviewPipelineWorkStep({ ...stepRunOptions, workSession })
+    workSessions,
+    reviewedRun: await reviewPipelineWorkStep({ ...stepRunOptions, workSessions })
   }
 }
 
@@ -91,12 +91,12 @@ async function runLaterDesignRound(
     pipelineRun: reviewedRun,
     cyclePreset: designCyclePreset
   }
-  const workSession = await runPipelineWorkStep(laterStepOptions)
+  const { sessions: workSessions } = await runPipelineWorkStep(laterStepOptions)
   return {
     ...firstReviewedRound,
     laterAgents,
-    workSession,
-    reviewedRun: await reviewPipelineWorkStep({ ...laterStepOptions, workSession })
+    workSessions,
+    reviewedRun: await reviewPipelineWorkStep({ ...laterStepOptions, workSessions })
   }
 }
 
@@ -177,7 +177,11 @@ describe('reviewPipelineWorkStep', () => {
       rounds: [
         {
           outcome: 'not-finished',
-          sessions: [expect.objectContaining({ stepKind: 'work', finishedDocuments: [] })]
+          sessions: [
+            expect.objectContaining({ stepKind: 'work', finishedDocuments: [] }),
+            expect.objectContaining({ stepKind: 'work', finishedDocuments: [] }),
+            expect.objectContaining({ stepKind: 'work', finishedDocuments: [] })
+          ]
         }
       ],
       reviewerCallCount: 0
@@ -201,7 +205,9 @@ describe('reviewPipelineWorkStep', () => {
             expect.objectContaining({
               stepKind: 'work',
               finishedDocuments: [expect.objectContaining({ kind: 'findings' })]
-            })
+            }),
+            expect.objectContaining({ stepKind: 'work', finishedDocuments: [] }),
+            expect.objectContaining({ stepKind: 'work', finishedDocuments: [] })
           ]
         }
       ],
@@ -219,10 +225,14 @@ describe('reviewPipelineWorkStep', () => {
       sessionFolders: await readdir(taskFolder.sessionsDirectory),
       journal: await readTaskJournal(taskFolder)
     }).toMatchObject({
-      sessionFolders: ['001-architect'],
+      sessionFolders: ['001-architect', '002-architect', '003-architect'],
       journal: [
         { type: 'session-started', agentId: 'architect' },
-        { type: 'session-finished', number: 1 }
+        { type: 'session-finished', number: 1 },
+        { type: 'session-started', agentId: 'architect' },
+        { type: 'session-finished', number: 2 },
+        { type: 'session-started', agentId: 'architect' },
+        { type: 'session-finished', number: 3 }
       ]
     })
   })
@@ -257,23 +267,23 @@ describe('reviewPipelineWorkStep after a work session that a limit ended', () =>
       pipelineRun,
       cyclePreset: designCyclePreset
     }
-    const workSession = await runPipelineWorkStep(stepRunOptions)
+    const { sessions: workSessions } = await runPipelineWorkStep(stepRunOptions)
 
-    const reviewedRun = await reviewPipelineWorkStep({ ...stepRunOptions, workSession })
+    const reviewedRun = await reviewPipelineWorkStep({ ...stepRunOptions, workSessions })
 
     expect({
-      workSession: {
-        endReason: workSession.endReason,
-        finishedDocuments: workSession.finishedDocuments
+      firstWorkSession: {
+        endReason: workSessions[0]?.endReason,
+        finishedDocuments: workSessions[0]?.finishedDocuments
       },
       rounds: reviewedRun.cycles.at(-1)?.rounds,
       reviewerCallCount: scriptedAgents.scriptedModelByName.reviewer.prompts.length
     }).toEqual({
-      workSession: {
+      firstWorkSession: {
         endReason: 'agent-step-limit',
         finishedDocuments: [expect.objectContaining({ kind: 'design' })]
       },
-      rounds: [{ outcome: 'not-finished', sessions: [workSession] }],
+      rounds: [{ outcome: 'not-finished', sessions: workSessions }],
       reviewerCallCount: 0
     })
   })
@@ -292,7 +302,7 @@ async function runDesignRoundWithStepCount(
   })
   const { pipelineRun, designCyclePreset, scriptedAgents, stepOptions } = scriptedPipelineRun
   const stepRunOptions = { ...stepOptions, pipelineRun, cyclePreset: designCyclePreset }
-  const workSession = await runPipelineWorkStep(stepRunOptions)
+  const { sessions: workSessions } = await runPipelineWorkStep(stepRunOptions)
   const { limits: pipelineLimits } = buildPipelinePreset(
     {
       ...DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
@@ -303,14 +313,14 @@ async function runDesignRoundWithStepCount(
   )
   return {
     ...scriptedPipelineRun,
-    workSession,
-    reviewedRun: await reviewPipelineWorkStep({ ...stepRunOptions, workSession, pipelineLimits })
+    workSessions,
+    reviewedRun: await reviewPipelineWorkStep({ ...stepRunOptions, workSessions, pipelineLimits })
   }
 }
 
 describe('reviewPipelineWorkStep with a step count of the pipeline', () => {
   it('adds a round that did not finish without a review when the work step reached the step count', async () => {
-    const { reviewedRun, workSession, scriptedAgents } = await runDesignRoundWithStepCount(
+    const { reviewedRun, workSessions, scriptedAgents } = await runDesignRoundWithStepCount(
       ARCHITECT_ANSWERS_WITH_DESIGN,
       'end-after-pipeline-step'
     )
@@ -320,7 +330,7 @@ describe('reviewPipelineWorkStep with a step count of the pipeline', () => {
       stop: reviewedRun.stop,
       reviewerCallCount: scriptedAgents.scriptedModelByName.reviewer.prompts.length
     }).toEqual({
-      rounds: [{ outcome: 'not-finished', sessions: [workSession] }],
+      rounds: [{ outcome: 'not-finished', sessions: workSessions }],
       stop: { scope: 'pipeline', limit: 'pipeline-step-count' },
       reviewerCallCount: 0
     })
@@ -353,7 +363,11 @@ describe('reviewPipelineWorkStep with a step count of the pipeline', () => {
       rounds: [
         {
           outcome: 'not-finished',
-          sessions: [expect.objectContaining({ stepKind: 'work', finishedDocuments: [] })]
+          sessions: [
+            expect.objectContaining({ stepKind: 'work', finishedDocuments: [] }),
+            expect.objectContaining({ stepKind: 'work', finishedDocuments: [] }),
+            expect.objectContaining({ stepKind: 'work', finishedDocuments: [] })
+          ]
         }
       ],
       stop: undefined
@@ -414,7 +428,7 @@ describe('reviewPipelineWorkStep after a round that required changes', () => {
   })
 
   it('refuses a previous round whose review finished no findings', async () => {
-    const { reviewedRun, workSession, designCyclePreset, stepOptions } = await runDesignRound({
+    const { reviewedRun, workSessions, designCyclePreset, stepOptions } = await runDesignRound({
       architect: ARCHITECT_ANSWERS_WITH_DESIGN,
       reviewer: [SUBMIT_CHANGES_REQUIRED, SAY_DONE]
     })
@@ -424,7 +438,7 @@ describe('reviewPipelineWorkStep after a round that required changes', () => {
         ...stepOptions,
         pipelineRun: reviewedRun,
         cyclePreset: designCyclePreset,
-        workSession
+        workSessions
       })
     ).rejects.toMatchObject({
       code: 'PIPELINE_DOCUMENT_MISSING',
@@ -433,7 +447,7 @@ describe('reviewPipelineWorkStep after a round that required changes', () => {
   })
 
   it('starts no session for a previous round that it refuses', async () => {
-    const { taskFolder, reviewedRun, workSession, designCyclePreset, stepOptions } =
+    const { taskFolder, reviewedRun, workSessions, designCyclePreset, stepOptions } =
       await runDesignRound({
         architect: ARCHITECT_ANSWERS_WITH_DESIGN,
         reviewer: [SUBMIT_CHANGES_REQUIRED, SAY_DONE]
@@ -447,7 +461,7 @@ describe('reviewPipelineWorkStep after a round that required changes', () => {
       agentPresetByName: laterAgents.agentPresetByName,
       pipelineRun: reviewedRun,
       cyclePreset: designCyclePreset,
-      workSession
+      workSessions
     }).catch(() => undefined)
 
     expect({

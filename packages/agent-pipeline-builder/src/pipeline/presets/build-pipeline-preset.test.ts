@@ -311,6 +311,8 @@ function describeGivenDocument(givenDocument: TPipelineGivenDocument): string {
       return givenDocument.documentKind + ' of the cycle ' + givenDocument.cycleName
     case 'round':
       return givenDocument.documentKind + ' of the ' + givenDocument.round + ' round'
+    case 'handover':
+      return 'handover'
   }
 }
 
@@ -323,7 +325,8 @@ function listSessionDocuments(
   return stepPreset.givenDocuments
     .filter(
       (givenDocument) =>
-        hasPreviousRound || givenDocument.source !== 'round' || givenDocument.round !== 'previous'
+        givenDocument.source !== 'handover' &&
+        (hasPreviousRound || givenDocument.source !== 'round' || givenDocument.round !== 'previous')
     )
     .map(describeGivenDocument)
 }
@@ -445,7 +448,8 @@ describe('buildPipelinePreset', () => {
       { source: 'task' },
       { source: 'cycle', cycleName: 'design', stepKind: 'work', documentKind: 'design' },
       { source: 'round', round: 'previous', stepKind: 'work', documentKind: 'report' },
-      { source: 'round', round: 'previous', stepKind: 'review', documentKind: 'findings' }
+      { source: 'round', round: 'previous', stepKind: 'review', documentKind: 'findings' },
+      { source: 'handover' }
     ])
   })
 
@@ -459,7 +463,8 @@ describe('buildPipelinePreset', () => {
       { source: 'task' },
       { source: 'cycle', cycleName: 'design', stepKind: 'work', documentKind: 'design' },
       { source: 'round', round: 'current', stepKind: 'work', documentKind: 'report' },
-      { source: 'round', round: 'previous', stepKind: 'review', documentKind: 'findings' }
+      { source: 'round', round: 'previous', stepKind: 'review', documentKind: 'findings' },
+      { source: 'handover' }
     ])
   })
 
@@ -881,4 +886,220 @@ describe('buildPipelinePreset for the workflows of agent-pipeline', () => {
       )
     }
   )
+})
+
+const ESCALATE_ALWAYS = [{ handler: 'escalate', runCondition: 'always' }] as const
+
+const ESCALATE_EVERY_END = {
+  'after-stop': ESCALATE_ALWAYS,
+  'after-failure': ESCALATE_ALWAYS,
+  'after-incomplete-end': ESCALATE_ALWAYS
+} as const
+
+const START_NEXT_FROM_HANDOVER_TWICE = [
+  { handler: 'start-next-from-handover', runCondition: 'repeats-remain', maximumRepeatCount: 2 },
+  { handler: 'escalate', runCondition: 'repeats-exhausted' }
+] as const
+
+const RETRY_ONCE = [
+  { handler: 'retry', runCondition: 'repeats-remain', maximumRepeatCount: 1 }
+] as const
+
+function changeDevelopWorkStep(
+  workStepChanges: Partial<TPipelineCyclePresetDefinition['round']['steps']['work']>
+): TPipelineCyclePresetDefinition {
+  return {
+    ...DEVELOP_CYCLE_DEFINITION,
+    round: {
+      steps: {
+        work: { ...DEVELOP_CYCLE_DEFINITION.round.steps.work, ...workStepChanges },
+        review: DEVELOP_CYCLE_DEFINITION.round.steps.review
+      }
+    }
+  }
+}
+
+describe('buildPipelinePreset with stop handlers', () => {
+  it('lets every step start a next session from the handover twice after a stop or an incomplete end and escalate a failure', () => {
+    const pipelinePreset = buildPipelinePreset(
+      DESIGN_THEN_DEVELOP_PRESET_DEFINITION,
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles.flatMap(({ round: { steps } }) => [
+        steps.work.stopHandlers,
+        steps.review.stopHandlers
+      ])
+    ).toStrictEqual(
+      Array.from({ length: 4 }, () => ({
+        'after-stop': START_NEXT_FROM_HANDOVER_TWICE,
+        'after-failure': ESCALATE_ALWAYS,
+        'after-incomplete-end': START_NEXT_FROM_HANDOVER_TWICE
+      }))
+    )
+  })
+
+  it('lets the pipeline, its cycles and their rounds escalate every end of the scope in them', () => {
+    const pipelinePreset = buildPipelinePreset(
+      DESIGN_THEN_DEVELOP_PRESET_DEFINITION,
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect([
+      pipelinePreset.stopHandlers,
+      ...pipelinePreset.cycles.flatMap((cyclePreset) => [
+        cyclePreset.stopHandlers,
+        cyclePreset.round.stopHandlers
+      ])
+    ]).toStrictEqual(Array.from({ length: 5 }, () => ESCALATE_EVERY_END))
+  })
+
+  it('replaces the handlers of a trigger that the definition of a scope sets and keeps the others', () => {
+    const pipelinePreset = buildPipelinePreset(
+      {
+        stopHandlers: { 'after-stop': [] },
+        cycles: [
+          {
+            ...changeDevelopWorkStep({ stopHandlers: { 'after-stop': RETRY_ONCE } }),
+            stopHandlers: { 'after-failure': [] }
+          }
+        ]
+      },
+      AGENT_PRESET_BY_NAME
+    )
+    const cyclePreset = pipelinePreset.cycles[0]
+
+    expect({
+      pipeline: pipelinePreset.stopHandlers,
+      cycle: cyclePreset?.stopHandlers,
+      work: cyclePreset?.round.steps.work.stopHandlers
+    }).toStrictEqual({
+      pipeline: { ...ESCALATE_EVERY_END, 'after-stop': [] },
+      cycle: { ...ESCALATE_EVERY_END, 'after-failure': [] },
+      work: {
+        'after-stop': RETRY_ONCE,
+        'after-failure': ESCALATE_ALWAYS,
+        'after-incomplete-end': START_NEXT_FROM_HANDOVER_TWICE
+      }
+    })
+  })
+
+  it('takes the stop handlers of a round from its definition', () => {
+    const pipelinePreset = buildPipelinePreset(
+      {
+        cycles: [
+          {
+            ...DEVELOP_CYCLE_DEFINITION,
+            round: { ...DEVELOP_CYCLE_DEFINITION.round, stopHandlers: { 'after-stop': [] } }
+          }
+        ]
+      },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(pipelinePreset.cycles[0]?.round.stopHandlers).toStrictEqual({
+      ...ESCALATE_EVERY_END,
+      'after-stop': []
+    })
+  })
+
+  it('gives a step that starts a next session from the handover the handover after its other documents', () => {
+    const pipelinePreset = buildPipelinePreset(
+      { cycles: [DEVELOP_CYCLE_DEFINITION] },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(pipelinePreset.cycles[0]?.round.steps.work.givenDocuments.at(-1)).toStrictEqual({
+      source: 'handover',
+      description: expect.stringContaining('handover')
+    })
+  })
+
+  it('gives no handover to a step whose stop handlers start no next session from the handover', () => {
+    const pipelinePreset = buildPipelinePreset(
+      {
+        cycles: [
+          changeDevelopWorkStep({
+            stopHandlers: { 'after-stop': RETRY_ONCE, 'after-incomplete-end': ESCALATE_ALWAYS }
+          })
+        ]
+      },
+      AGENT_PRESET_BY_NAME
+    )
+
+    expect(
+      pipelinePreset.cycles[0]?.round.steps.work.givenDocuments.map(({ source }) => source)
+    ).not.toContain('handover')
+  })
+
+  it('fails when a step starts a next session from the handover of an agent that writes no handover', () => {
+    const buildError = catchError(() =>
+      buildPipelinePreset(
+        { cycles: [DEVELOP_CYCLE_DEFINITION] },
+        {
+          ...AGENT_PRESET_BY_NAME,
+          developer: buildAgentPreset({ role: 'developer', writtenDocumentKinds: ['report'] })
+        }
+      )
+    )
+
+    expect(buildError).toMatchObject({
+      name: 'AgentPipelineBuilderError',
+      code: 'pipeline-step-agent-without-handover',
+      details: { cycleName: 'develop', stepKind: 'work', agentPresetName: 'developer' }
+    })
+  })
+
+  it('fails when a handler runs while repeats remain and no repeat comes at it or after it', () => {
+    const buildError = catchError(() =>
+      buildPipelinePreset(
+        {
+          cycles: [
+            changeDevelopWorkStep({
+              stopHandlers: {
+                'after-stop': [{ handler: 'escalate', runCondition: 'repeats-remain' }]
+              }
+            })
+          ]
+        },
+        AGENT_PRESET_BY_NAME
+      )
+    )
+
+    expect(buildError).toMatchObject({
+      name: 'AgentPipelineBuilderError',
+      code: 'pipeline-stop-handler-without-repeat',
+      details: {
+        scope: 'pipeline-step',
+        cycleName: 'develop',
+        stepKind: 'work',
+        trigger: 'after-stop',
+        handlerIndex: '0'
+      }
+    })
+  })
+
+  it('fails when a handler runs once repeats are exhausted and no repeat comes before it', () => {
+    const buildError = catchError(() =>
+      buildPipelinePreset(
+        {
+          stopHandlers: {
+            'after-failure': [
+              { handler: 'escalate', runCondition: 'repeats-exhausted' },
+              { handler: 'retry', runCondition: 'always', maximumRepeatCount: 1 }
+            ]
+          },
+          cycles: [DEVELOP_CYCLE_DEFINITION]
+        },
+        AGENT_PRESET_BY_NAME
+      )
+    )
+
+    expect(buildError).toMatchObject({
+      name: 'AgentPipelineBuilderError',
+      code: 'pipeline-stop-handler-without-repeat',
+      details: { scope: 'pipeline', trigger: 'after-failure', handlerIndex: '0' }
+    })
+  })
 })

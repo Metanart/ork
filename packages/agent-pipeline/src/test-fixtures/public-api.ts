@@ -21,6 +21,7 @@ export {
 } from './scripted-pipeline-agents.js'
 export {
   DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+  DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION,
   openScriptedPipelineRun,
   readSystemMessageContents,
   SCRIPTED_PIPELINE_RUN_STARTED_AT,

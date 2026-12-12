@@ -14,7 +14,7 @@ describe('buildAgentPreset', () => {
   it.each([
     { role: 'developer', documentList: ' Your documents: "report", "handover".' },
     { role: 'reviewer', documentList: ' Your documents: "findings", "handover".' },
-    { role: 'architect', documentList: ' Your documents: "design", "findings".' },
+    { role: 'architect', documentList: ' Your documents: "design", "findings", "handover".' },
     { role: 'manager', documentList: ' Your documents: "task", "plan", "design".' }
   ] as const)(
     'names the documents of the $role after the warning of a session limit',
@@ -335,7 +335,7 @@ describe('buildAgentPreset', () => {
   })
 
   it('keeps the handover notice switched off by default for an agent that writes no handover', () => {
-    const agentPreset = buildAgentPreset({ role: 'architect' })
+    const agentPreset = buildAgentPreset({ role: 'manager' })
 
     expect(agentPreset.session.notices['write-handover']).toBeNull()
   })

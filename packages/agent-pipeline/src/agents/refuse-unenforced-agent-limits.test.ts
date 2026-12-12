@@ -16,30 +16,15 @@ type TRefusedAgentLimit = {
 const UNENFORCED_SESSION_LIMITS = [
   {
     limit: 'duration',
-    stopEffect: 'end-after-agent-step',
-    definition: { session: { limits: { duration: 3_600_000 } } }
-  },
-  {
-    limit: 'duration',
     stopEffect: 'interrupt',
     definition: {
       session: { limits: { duration: 3_600_000 }, limitStopEffects: { duration: 'interrupt' } }
     }
   },
   {
-    limit: 'token-count',
-    stopEffect: 'end-after-agent-step',
-    definition: { session: { limits: { 'token-count': 2_000_000 } } }
-  },
-  {
     limit: 'cost',
     stopEffect: 'end-after-agent-step',
     definition: { session: { limits: { cost: 5_000_000 } } }
-  },
-  {
-    limit: 'tool-call-count',
-    stopEffect: 'end-after-agent-step',
-    definition: { session: { limits: { 'tool-call-count': 200 } } }
   },
   {
     limit: 'subagent-depth',
@@ -93,10 +78,20 @@ describe('refuseUnenforcedAgentLimits', () => {
     expect(() => refuseDeveloperLimits({})).not.toThrow()
   })
 
-  it('refuses a limit that the agents module does not enforce with an error of the agents module', () => {
+  it('accepts the duration, the token count and the tool call count of a session that end it after an agent step', () => {
     expect(() =>
-      refuseDeveloperLimits({ session: { limits: { duration: 3_600_000 } } })
-    ).toThrowError(AgentAdapterError)
+      refuseDeveloperLimits({
+        session: {
+          limits: { duration: 3_600_000, 'token-count': 2_000_000, 'tool-call-count': 200 }
+        }
+      })
+    ).not.toThrow()
+  })
+
+  it('refuses a limit that the agents module does not enforce with an error of the agents module', () => {
+    expect(() => refuseDeveloperLimits({ session: { limits: { cost: 5_000_000 } } })).toThrowError(
+      AgentAdapterError
+    )
   })
 
   it.each(UNENFORCED_SESSION_LIMITS)(

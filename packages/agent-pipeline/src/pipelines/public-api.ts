@@ -28,6 +28,7 @@ export type {
   TPipelineSession,
   TPipelineSettings,
   TPipelineStartingScope,
+  TPipelineStepRun,
   TPipelineStop,
   TReviewPipelineWorkStepOptions,
   TRunPipelineWorkStepOptions,
@@ -38,6 +39,7 @@ export type {
   TWorktreeSettings
 } from './pipeline-run.types.js'
 export { refuseUnenforcedPipelineLimits } from './refuse-unenforced-pipeline-limits.js'
+export { refuseUnsupportedPipelineStopHandlers } from './refuse-unsupported-pipeline-stop-handlers.js'
 export { reviewPipelineWorkStep } from './review-pipeline-work-step.js'
 export { runPipelineWorkStep } from './run-pipeline-work-step.js'
 export { shouldRepeatPipelineRound } from './should-repeat-pipeline-round.js'

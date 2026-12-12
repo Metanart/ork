@@ -14,12 +14,14 @@ Build in memory, when the adapter is written in TypeScript and can import the pa
 import {
   buildAgentPresetsFromConfig,
   buildDocumentKindPresets,
+  buildPipelinePresetsFromConfig,
   loadAgentPipelineBuilderConfig
 } from '@metanart/agent-pipeline-builder'
 
 const { config } = await loadAgentPipelineBuilderConfig()
 const agentPresetByName = buildAgentPresetsFromConfig(config)
 const documentKindPresetByKind = buildDocumentKindPresets(config.documentKindForms)
+const pipelinePresetByName = buildPipelinePresetsFromConfig(config)
 ```
 
 Read the files that the command `agent-pipeline-builder build` writes:
@@ -29,32 +31,33 @@ Read the files that the command `agent-pipeline-builder build` writes:
   presets.json
   agents/<agent preset name>.json
   documents/<document kind>.json
+  pipelines/<pipeline preset name>.json
 ```
 
 The output directory is `static` unless the config or the option `--output-directory` names another one.
 
-`presets.json` is the preset index: `agentPresetNames` and `documentKinds` name the presets that the last build wrote. The build removes no files, so a file that the index does not name is left from an earlier build: do not read it.
+`presets.json` is the preset index: `agentPresetNames`, `documentKinds` and `pipelinePresetNames` name the presets that the last build wrote. The build removes no files, so a file that the index does not name is left from an earlier build: do not read it.
 
 Read the whole output directory with one call:
 
 ```ts
 import { loadPresets } from '@metanart/agent-pipeline-builder'
 
-const { agentPresetByName, documentKindPresetByKind } = await loadPresets({
+const { agentPresetByName, documentKindPresetByKind, pipelinePresetByName } = await loadPresets({
   outputDirectory: 'static'
 })
 ```
 
-`loadPresets` reads the preset index, then the files that the index names, and checks each of them. It does not read the config. The option `outputDirectory` is `static` when it is not given, and a relative one is resolved from the option `workingDirectory`, which is the current directory when it is not given. The result holds a preset of every written document kind.
+`loadPresets` reads the preset index, then the files that the index names, and checks each of them. It does not read the config. The option `outputDirectory` is `static` when it is not given, and a relative one is resolved from the option `workingDirectory`, which is the current directory when it is not given. The result holds a preset of every written document kind and of every pipeline preset that the index names.
 
 Its errors name what to do:
 
-| Code                                                   | Meaning                                                                                                                                                                      |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `preset-index-not-found`                               | The output directory has no `presets.json`: nothing was built into it, it is another directory, or an older builder built it. `details.outputDirectory` names the directory. |
-| `invalid-preset-index`                                 | `presets.json` is not a preset index of this version of the builder.                                                                                                         |
-| `preset-file-not-read`                                 | A file that the index names is not there, or a file is not JSON.                                                                                                             |
-| `invalid-agent-preset`, `invalid-document-kind-preset` | A file is not a preset of this version of the builder, or the `kind` of a document kind preset is not the name of its file.                                                  |
+| Code                                                                              | Meaning                                                                                                                                                                      |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `preset-index-not-found`                                                          | The output directory has no `presets.json`: nothing was built into it, it is another directory, or an older builder built it. `details.outputDirectory` names the directory. |
+| `invalid-preset-index`                                                            | `presets.json` is not a preset index of this version of the builder.                                                                                                         |
+| `preset-file-not-read`                                                            | A file that the index names is not there, or a file is not JSON.                                                                                                             |
+| `invalid-agent-preset`, `invalid-document-kind-preset`, `invalid-pipeline-preset` | A file is not a preset of this version of the builder, or the `kind` of a document kind preset is not the name of its file.                                                  |
 
 Each of the last three has the path of the file in `details.filePath`. The loading stops at the first wrong file in the order of the index. In every case the answer is the same: build the presets again.
 
@@ -63,7 +66,11 @@ An adapter that reads the files itself, in another way than from a directory, ch
 ```ts
 import { readFile } from 'node:fs/promises'
 
-import { parseAgentPreset, parseDocumentKindPreset } from '@metanart/agent-pipeline-builder'
+import {
+  parseAgentPreset,
+  parseDocumentKindPreset,
+  parsePipelinePreset
+} from '@metanart/agent-pipeline-builder'
 
 const agentPreset = parseAgentPreset(JSON.parse(await readFile(agentPresetFilePath, 'utf8')), {
   filePath: agentPresetFilePath
@@ -72,9 +79,13 @@ const documentKindPreset = parseDocumentKindPreset(
   JSON.parse(await readFile(documentKindPresetFilePath, 'utf8')),
   { filePath: documentKindPresetFilePath }
 )
+const pipelinePreset = parsePipelinePreset(
+  JSON.parse(await readFile(pipelinePresetFilePath, 'utf8')),
+  { filePath: pipelinePresetFilePath }
+)
 ```
 
-Each function returns the preset with its type. A value that is not a preset of this version of the builder gives the error `invalid-agent-preset` or `invalid-document-kind-preset`: its `details` hold what the second argument gave, and its `problems` name every field that is missing, unknown or of a wrong kind, each with the `path` to it. A field that this version does not write is a problem too, so a file of another version of the builder is rejected: build the presets again.
+Each function returns the preset with its type. A value that is not a preset of this version of the builder gives the error `invalid-agent-preset`, `invalid-document-kind-preset` or `invalid-pipeline-preset`: its `details` hold what the second argument gave, and its `problems` name every field that is missing, unknown or of a wrong kind, each with the `path` to it. A field that this version does not write is a problem too, so a file of another version of the builder is rejected: build the presets again.
 
 All these errors, and the error `invalid-config` of a config that the builder does not accept, are an `AgentPipelineBuilderError` with a `code`, `details` and `problems`.
 
@@ -262,6 +273,95 @@ When it is on, the adapter looks at the input of each step before the step start
 
 The step limit `input-token-count` stays in force above the threshold: it stops a step whose input is too large after the compaction as well.
 
+## The pipeline preset
+
+A pipeline preset says how agents work on one task together. It has four scopes:
+
+- the **pipeline** runs its cycles in their order;
+- a **cycle** runs rounds until a round ends with a verdict that does not ask for another round;
+- a **round** runs its steps in the order of the step kinds: `work`, then `review`;
+- a **step** runs sessions of one agent until it has its result or until its stop handlers pass its end up.
+
+A cycle starts only when the cycle before it ended with the verdict `approved`. A round of a cycle starts again when the review of the last round ended with `changes-required`. The review step starts only when the work step has its result.
+
+### The step
+
+| Field                | What the adapter does with it                                                                                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `agentPresetName`    | Runs every session of the step with the agent preset of this name.                                                                                                             |
+| `resultDocumentKind` | Takes the step as done when a session of it ended by itself and finished the document of this kind. The review step needs the verdict of the session too.                      |
+| `sessionTask`        | Gives the session the task `firstRound` in the first round of the cycle and `laterRound` in every round after it.                                                              |
+| `givenDocuments`     | Gives the session these documents, in the order of the list, each with its `description`. See "Given documents".                                                               |
+| `limitInstructions`  | Gives these texts to every session of the step next to the instructions of its agent. They speak of the limits of the pipeline, the cycle, the round and the step that are on. |
+| `limits`             | Counts and stops. See "Limits of the pipeline".                                                                                                                                |
+| `stopHandlers`       | Decides what comes after a session that ended without the result of the step. See "Stop handlers".                                                                             |
+
+### Given documents
+
+| `source`   | The document                                                                                                                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `task`     | The task of the pipeline.                                                                                                                                                                              |
+| `cycle`    | The document of the kind `documentKind` that the step `stepKind` finished in the last round of the earlier cycle `cycleName`.                                                                          |
+| `round`    | The document of the kind `documentKind` that the step `stepKind` finished in the `current` round or in the `previous` one. A session of the first round gets no document of the previous round.        |
+| `handover` | The handover that the session before it in the same step finished. A session gets it only when it starts after the handler `start-next-from-handover` and the session before it finished its handover. |
+
+When a step ran several sessions in a round, the document comes from the last of them that finished it.
+
+### Limits of the pipeline
+
+The scopes have these limits, with the same entries as the limits of an agent: `maximum`, `unit` and `stopEffect`, or `null` when the limit is off.
+
+| Limit                 | Scopes         | What it counts                                                 |
+| --------------------- | -------------- | -------------------------------------------------------------- |
+| `duration`            | all            | Time from the start of the scope.                              |
+| `token-count`         | all            | Tokens of all the sessions of the scope.                       |
+| `cost`                | all            | Money that the sessions of the scope spend.                    |
+| `pipeline-step-count` | pipeline       | Steps that the pipeline started, each step of each round once. |
+| `agent-session-count` | pipeline, step | Sessions of the pipeline, or sessions of the step in a round.  |
+| `round-count`         | cycle          | Rounds of the cycle.                                           |
+
+| Stop effect               | What the adapter does                                                 |
+| ------------------------- | --------------------------------------------------------------------- |
+| `interrupt`               | Interrupts the running session in the middle of its work.             |
+| `end-after-agent-step`    | Lets the running step of the session finish and starts no next one.   |
+| `end-after-agent-session` | Lets the running session finish and starts no next session.           |
+| `end-after-pipeline-step` | Lets the running step of the pipeline finish and starts no next step. |
+| `end-after-round`         | Lets the running round finish and starts no next round.               |
+| `end-after-cycle`         | Lets the running cycle finish and starts no next cycle.               |
+
+A stop of a limit of the pipeline ends the run: the stop handlers do not start a session after it.
+
+### Stop handlers
+
+`stopHandlers` of each scope hold one list for each trigger:
+
+| Trigger                | When the list runs                                              |
+| ---------------------- | --------------------------------------------------------------- |
+| `after-stop`           | A limit of the session or of the scope stopped the scope below. |
+| `after-failure`        | The scope below ended with an error.                            |
+| `after-incomplete-end` | The scope below ended by itself without its result.             |
+
+The adapter runs the handlers of the list in their order. Each handler has a `runCondition`:
+
+- `always`: it runs;
+- `repeats-remain`: it runs while its repeat can still run: the handler itself when it is a repeat, or else the nearest repeat after it;
+- `repeats-exhausted`: it runs once the nearest repeat before it ran `maximumRepeatCount` times.
+
+A repeat is a handler with `maximumRepeatCount`. The adapter counts the runs of each repeat in each run of its step and does not run a repeat while a limit of its scope or of a scope above it has stopped the work.
+
+| Handler                    | Scopes | What the adapter does                                                                                                                                                                                  |
+| -------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `escalate`                 | all    | Passes the end up to the scope above, as if the list ended. The end of the pipeline ends the run.                                                                                                      |
+| `retry`                    | all    | Runs the scope again from its start.                                                                                                                                                                   |
+| `start-next-from-handover` | step   | Starts a new session of the step and gives it the handover of the session that ended.                                                                                                                  |
+| `resume`                   | step   | Goes on with the session that ended.                                                                                                                                                                   |
+| `resume-with-instruction`  | step   | Goes on with the session that ended and gives it `instruction`.                                                                                                                                        |
+| work handlers              | step   | `check-consistency`, `reconstruct-handover`, `keep-partial-result`, `discard-result`, `roll-back-to-checkpoint` and `compensate-actions` do work on the result of the session before the next handler. |
+
+When the list ends and no handler started the scope again, the end passes up to the scope above, as with `escalate`. An adapter that cannot run a handler of a preset refuses the preset before it starts the run.
+
+The default handlers of a step start a new session from the handover up to two times after a stop or an end without the result, then pass the end up; after an error they pass it up at once. The default handlers of the round, the cycle and the pipeline pass every end up.
+
 ## What the package does not define
 
 The adapter or the pipeline above it decides these:
@@ -270,6 +370,6 @@ The adapter or the pipeline above it decides these:
 - the working directory of the session;
 - where the documents of the session are stored and how their files are named;
 - how a finished document and a submitted verdict are kept from change, and who reads them;
-- which documents the agent reads, and where they come from;
+- which documents the agent reads, and where they come from, when no pipeline preset gives them;
 - how tokens are counted and at what prices the cost is counted;
-- what happens after the session is stopped.
+- what happens after the session is stopped, when no pipeline preset says it.

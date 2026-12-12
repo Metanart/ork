@@ -25,7 +25,7 @@ export async function runAgentSession({
   deadline
 }: TRunAgentSessionOptions): Promise<TAgentSessionOutcome> {
   const { writtenDocumentKinds, session } = agentPreset
-  const agentStepPlan = planAgentSteps(session, { tokenAllowance, deadline })
+  const agentStepPlan = planAgentSteps(session, { tokenAllowance, deadline }, Date.now())
   const agentStepClock = createAgentStepClock()
   await openGivenDocuments({
     sessionDirectory,

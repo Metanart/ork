@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   buildPipelinePreset,
-  type TPipelinePresetDefinition
+  type TPipelinePresetDefinition,
+  type TPipelineWorkStepPresetDefinition
 } from '@metanart/agent-pipeline-builder'
 
 import type { TPipelineRunInput } from '@/pipelines'
@@ -19,6 +20,7 @@ import {
   DOCUMENT_KIND_PRESET_BY_KIND,
   FINISH_DESIGN,
   FINISH_FINDINGS,
+  FINISH_HANDOVER,
   FINISH_REPORT,
   GIT_REPOSITORY_BRANCH,
   GIT_REPOSITORY_NOTES_TEXT,
@@ -87,6 +89,51 @@ const DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION = {
     }
   ]
 } as const satisfies TPipelinePresetDefinition
+
+function defineDevelopAndReview(
+  workStepChanges: Partial<TPipelineWorkStepPresetDefinition>
+): TPipelinePresetDefinition {
+  return {
+    cycles: [
+      {
+        name: 'develop',
+        round: {
+          steps: {
+            work: {
+              agentPresetName: 'developer',
+              resultDocumentKind: 'report',
+              ...workStepChanges
+            },
+            review: { agentPresetName: 'reviewer' }
+          }
+        }
+      }
+    ]
+  }
+}
+
+const HANDOVER_TEXT = 'The handover of the first session of the developer.'
+const READ_GIVEN_HANDOVER = createReadGivenDocumentAnswer('handover.md')
+const DEVELOPER_ANSWERS_WITH_HANDOVER: readonly TScriptedAnswer[] = [
+  createWriteDocumentAnswer('handover', HANDOVER_TEXT),
+  FINISH_HANDOVER,
+  SAY_DONE
+]
+
+function readHandoverDescription(): string {
+  const { agentPresetByName } = createScriptedPipelineAgents()
+  const [cyclePreset] = buildPipelinePreset(
+    DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION,
+    agentPresetByName
+  ).cycles
+  const handoverGivenDocument = cyclePreset?.round.steps.work.givenDocuments.find(
+    ({ source }) => source === 'handover'
+  )
+  if (handoverGivenDocument === undefined) {
+    throw new Error('The work step of the test has no handover to give')
+  }
+  return handoverGivenDocument.description
+}
 
 function createArchitectAnswers(designText: string): readonly TScriptedAnswer[] {
   return [createWriteDocumentAnswer('design', designText), FINISH_DESIGN, SAY_DONE]
@@ -315,8 +362,13 @@ describe('createPipelineWorkflow', () => {
     expect(result).toMatchObject({ status: 'success', result: { end: { type: 'finish' } } })
   })
 
-  it('ends not finished with the work session alone when it finished no result', async () => {
-    const { result } = await runWorkflow({ answersByAgentPresetName: { developer: [SAY_DONE] } })
+  it('ends not finished with the work session alone when it finished no result and its step escalates at once', async () => {
+    const { result } = await runWorkflow({
+      pipelinePresetDefinition: defineDevelopAndReview({
+        stopHandlers: { 'after-incomplete-end': [] }
+      }),
+      answersByAgentPresetName: { developer: [SAY_DONE] }
+    })
 
     expect(result).toMatchObject({
       status: 'success',
@@ -329,6 +381,7 @@ describe('createPipelineWorkflow', () => {
 
   it('ends not finished when its same steps in a row stopped the work step after its result', async () => {
     const { result } = await runWorkflow({
+      pipelinePresetDefinition: defineDevelopAndReview({ stopHandlers: { 'after-stop': [] } }),
       answersByAgentPresetName: {
         developer: [WRITE_REPORT, FINISH_REPORT, READ_NOTES, READ_NOTES, READ_NOTES]
       },
@@ -794,7 +847,10 @@ describe('createPipelineWorkflow with several rounds', () => {
           {
             rounds: [
               { outcome: 'changes-required' },
-              { outcome: 'not-finished', sessions: [{ stepKind: 'work' }] }
+              {
+                outcome: 'not-finished',
+                sessions: [{ stepKind: 'work' }, { stepKind: 'work' }, { stepKind: 'work' }]
+              }
             ]
           }
         ]
@@ -804,6 +860,9 @@ describe('createPipelineWorkflow with several rounds', () => {
 
   it('starts no round after a round that was not finished', async () => {
     const { scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: defineDevelopAndReview({
+        stopHandlers: { 'after-incomplete-end': [] }
+      }),
       answersByAgentPresetName: { developer: [SAY_DONE, ...DEVELOPER_ANSWERS_WITH_REPORT] }
     })
 
@@ -1567,6 +1626,294 @@ describe('createPipelineWorkflow with a step count of the pipeline', () => {
         2,
         'end-after-pipeline-step'
       )
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: { outcome: 'approved', end: { type: 'finish' } }
+    })
+  })
+})
+
+describe('createPipelineWorkflow with stop handlers of a step', () => {
+  it('starts a next session of the work step after a session of it ended without its result', async () => {
+    const { result } = await runWorkflow({
+      answersByAgentPresetName: { developer: [SAY_DONE, ...DEVELOPER_ANSWERS_WITH_REPORT] }
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'approved',
+        end: { type: 'finish' },
+        cycles: [
+          {
+            rounds: [
+              {
+                outcome: 'approved',
+                sessions: [
+                  { stepKind: 'work', endReason: 'agent-ended', finishedDocuments: [] },
+                  { stepKind: 'work', endReason: 'agent-ended' },
+                  { stepKind: 'review' }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    })
+  })
+
+  it('gives the next session of the work step the handover that the ended session finished', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      answersByAgentPresetName: {
+        developer: [
+          ...DEVELOPER_ANSWERS_WITH_HANDOVER,
+          READ_GIVEN_HANDOVER,
+          ...DEVELOPER_ANSWERS_WITH_REPORT
+        ]
+      }
+    })
+
+    expect(
+      JSON.stringify(
+        scriptedAgents.scriptedModelByName.developer.prompts[
+          DEVELOPER_ANSWERS_WITH_HANDOVER.length + 1
+        ]
+      )
+    ).toContain(HANDOVER_TEXT)
+  })
+
+  it('gives the next session no handover when the ended session finished none', async () => {
+    const { scriptedAgents } = await runWorkflow({
+      answersByAgentPresetName: { developer: [SAY_DONE, ...DEVELOPER_ANSWERS_WITH_REPORT] }
+    })
+    const developerPrompts = scriptedAgents.scriptedModelByName.developer.prompts
+
+    expect(JSON.stringify(developerPrompts[1])).not.toContain(readHandoverDescription())
+  })
+
+  it('starts a next session of the work step after a limit of its session stopped it', async () => {
+    const { result } = await runWorkflow({
+      answersByAgentPresetName: {
+        developer: [READ_NOTES, READ_NOTES, READ_NOTES, SAY_DONE, ...DEVELOPER_ANSWERS_WITH_REPORT]
+      },
+      hasWorkDirectory: true
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'approved',
+        cycles: [
+          {
+            rounds: [
+              {
+                sessions: [
+                  { stepKind: 'work', endReason: 'repeated-agent-step-limit' },
+                  { stepKind: 'work', endReason: 'agent-ended' },
+                  { stepKind: 'review' }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    })
+  })
+
+  it('starts a next session of the review step after a session of it ended without a verdict', async () => {
+    const { result } = await runWorkflow({
+      answersByAgentPresetName: { reviewer: [SAY_DONE, ...REVIEWER_ANSWERS_WITH_APPROVAL] }
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'approved',
+        cycles: [
+          {
+            rounds: [
+              {
+                sessions: [
+                  { stepKind: 'work' },
+                  { stepKind: 'review', verdict: null },
+                  { stepKind: 'review', verdict: 'approved' }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    })
+  })
+
+  it('ends the run with the end of the last session after two next sessions of the step', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      answersByAgentPresetName: { developer: [] }
+    })
+
+    expect({
+      result,
+      developerCallCount: scriptedAgents.scriptedModelByName.developer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          outcome: 'not-finished',
+          end: {
+            type: 'incomplete-end',
+            scope: 'agent-session',
+            cycleName: 'develop',
+            stepKind: 'work'
+          },
+          cycles: [
+            {
+              rounds: [
+                {
+                  outcome: 'not-finished',
+                  sessions: [{ stepKind: 'work' }, { stepKind: 'work' }, { stepKind: 'work' }]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      developerCallCount: 3
+    })
+  })
+
+  it('retries the step as often as the retry of its handlers allows', async () => {
+    const { result } = await runWorkflow({
+      pipelinePresetDefinition: defineDevelopAndReview({
+        stopHandlers: {
+          'after-incomplete-end': [
+            { handler: 'retry', runCondition: 'repeats-remain', maximumRepeatCount: 1 }
+          ]
+        }
+      }),
+      answersByAgentPresetName: { developer: [] }
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        end: { type: 'incomplete-end', scope: 'agent-session' },
+        cycles: [{ rounds: [{ sessions: [{ stepKind: 'work' }, { stepKind: 'work' }] }] }]
+      }
+    })
+  })
+
+  it('ends the run when the step reaches its session count before a next session', async () => {
+    const { result } = await runWorkflow({
+      pipelinePresetDefinition: defineDevelopAndReview({ limits: { 'agent-session-count': 2 } }),
+      answersByAgentPresetName: { developer: [] }
+    })
+
+    expect(result).toMatchObject({
+      status: 'success',
+      result: {
+        outcome: 'not-finished',
+        end: {
+          type: 'stop',
+          scope: 'pipeline-step',
+          cycleName: 'develop',
+          stepKind: 'work',
+          limit: 'agent-session-count'
+        },
+        cycles: [{ rounds: [{ sessions: [{ stepKind: 'work' }, { stepKind: 'work' }] }] }]
+      }
+    })
+  })
+
+  it('refuses a pipeline preset with a stop handler that the executor does not run', () => {
+    const { agentByName, agentPresetByName } = createScriptedPipelineAgents()
+    const pipelinePreset = buildPipelinePreset(
+      {
+        ...DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION,
+        stopHandlers: {
+          'after-stop': [{ handler: 'retry', runCondition: 'always', maximumRepeatCount: 1 }]
+        }
+      },
+      agentPresetByName
+    )
+
+    expect(() =>
+      createPipelineWorkflow({
+        workflowId: WORKFLOW_ID,
+        pipelinePreset,
+        agentByName,
+        agentPresetByName,
+        documentKindPresetByKind: DOCUMENT_KIND_PRESET_BY_KIND,
+        tasksDirectory: 'tasks'
+      })
+    ).toThrow(
+      expect.objectContaining({
+        code: 'PIPELINE_STOP_HANDLER_NOT_SUPPORTED',
+        details: { scope: 'pipeline', trigger: 'after-stop', handler: 'retry' }
+      })
+    )
+  })
+})
+
+describe('createPipelineWorkflow with a session count of the pipeline', () => {
+  it('starts no session after the session count of the pipeline', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: {
+        ...DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION,
+        limits: { 'agent-session-count': 2 }
+      },
+      answersByAgentPresetName: { developer: [] }
+    })
+
+    expect({
+      result,
+      developerCallCount: scriptedAgents.scriptedModelByName.developer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'agent-session-count' },
+          cycles: [{ rounds: [{ sessions: [{ stepKind: 'work' }, { stepKind: 'work' }] }] }]
+        }
+      },
+      developerCallCount: 2
+    })
+  })
+
+  it('lets the step in which the session count was reached finish and starts no step after it', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: {
+        ...DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION,
+        limits: { 'agent-session-count': 1 },
+        limitStopEffects: { 'agent-session-count': 'end-after-pipeline-step' }
+      },
+      answersByAgentPresetName: { developer: [SAY_DONE, ...DEVELOPER_ANSWERS_WITH_REPORT] }
+    })
+
+    expect({
+      result,
+      reviewerCallCount: scriptedAgents.scriptedModelByName.reviewer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'agent-session-count' },
+          cycles: [{ rounds: [{ sessions: [{ stepKind: 'work' }, { stepKind: 'work' }] }] }]
+        }
+      },
+      reviewerCallCount: 0
+    })
+  })
+
+  it('counts the steps of the run and not their sessions toward the step count', async () => {
+    const { result } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineSteps(
+        DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION,
+        2,
+        'end-after-pipeline-step'
+      ),
+      answersByAgentPresetName: { developer: [SAY_DONE, ...DEVELOPER_ANSWERS_WITH_REPORT] }
     })
 
     expect(result).toMatchObject({

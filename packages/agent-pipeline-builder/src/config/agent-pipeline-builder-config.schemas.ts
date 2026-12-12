@@ -17,7 +17,7 @@ export const agentPresetNameSchema = z
     'The name of an agent preset is the name of its file: write it in kebab case, with lowercase Latin letters, digits and hyphens.'
   )
 
-const pipelinePresetNameSchema = z
+export const pipelinePresetNameSchema = z
   .string()
   .regex(
     PRESET_NAME_PATTERN,

@@ -37,19 +37,14 @@ function readGitEntry(directory: string): TGitEntry | undefined {
 
 const homeDirectoryOverride = process.env.AGENT_PIPELINE_HOME?.trim()
 
-export const {
-  dataDirectory,
-  workspaceDirectory,
-  worktreesDirectory,
-  repositoryDirectory,
-  rulesDirectory
-} = resolveLocalDirectories({
-  startDirectory: dirname(fileURLToPath(import.meta.url)),
-  packageName: PACKAGE_NAME,
-  readPackageName,
-  readGitEntry,
-  ...(homeDirectoryOverride ? { homeDirectoryOverride } : {})
-})
+export const { dataDirectory, workspaceDirectory, worktreesDirectory, repositoryDirectory } =
+  resolveLocalDirectories({
+    startDirectory: dirname(fileURLToPath(import.meta.url)),
+    packageName: PACKAGE_NAME,
+    readPackageName,
+    readGitEntry,
+    ...(homeDirectoryOverride ? { homeDirectoryOverride } : {})
+  })
 
 mkdirSync(dataDirectory, { recursive: true })
 mkdirSync(workspaceDirectory, { recursive: true })

@@ -1,6 +1,12 @@
 import { isDeepStrictEqual } from 'node:util'
 
-import type { TAgentSessionStop, TAgentStep, TAgentStepPlan } from './session.types.js'
+import type {
+  TAgentSessionLimitWarning,
+  TAgentSessionStop,
+  TAgentSessionUsageLimit,
+  TAgentStep,
+  TAgentStepPlan
+} from './session.types.js'
 
 function hasToolCalls(agentStep: TAgentStep | undefined): boolean {
   return agentStep !== undefined && agentStep.toolCalls.length > 0
@@ -22,70 +28,39 @@ function countReservedAgentSteps({ stopNotice }: TAgentStepPlan): number {
   return stopNotice?.reservedAgentStepCount ?? 0
 }
 
-function findAgentStepLimitStop(
-  agentStepPlan: TAgentStepPlan,
-  agentSteps: readonly TAgentStep[]
-): TAgentSessionStop | undefined {
-  const { agentStepLimit } = agentStepPlan
-  return agentSteps.length >= agentStepLimit && hasToolCalls(agentSteps[agentStepLimit - 1])
-    ? {
-        endReason: 'agent-step-limit',
-        agentStepCount: agentStepLimit,
-        reservedAgentStepCount: countReservedAgentSteps(agentStepPlan)
-      }
-    : undefined
-}
-
-function findRepeatedAgentStepStop(
-  agentStepPlan: TAgentStepPlan,
-  agentSteps: readonly TAgentStep[]
-): TAgentSessionStop | undefined {
-  const { repeatedAgentStepLimit } = agentStepPlan
-  const stopAgentStepCount = [...agentSteps.keys()]
-    .map((index) => index + 1)
-    .find(
-      (agentStepCount) =>
-        countRepeatedAgentSteps(agentSteps.slice(0, agentStepCount)) >= repeatedAgentStepLimit
-    )
-  return stopAgentStepCount === undefined
-    ? undefined
-    : {
-        endReason: 'repeated-agent-step-limit',
-        agentStepCount: stopAgentStepCount,
-        reservedAgentStepCount: countReservedAgentSteps(agentStepPlan)
-      }
-}
-
-function countSpentTokensByAgentStep(agentSteps: readonly TAgentStep[]): number[] {
-  return agentSteps.reduce<number[]>(
-    (spentTokenCounts, { totalTokenCount }) => [
-      ...spentTokenCounts,
-      (spentTokenCounts.at(-1) ?? 0) + totalTokenCount
-    ],
+function sumByAgentStep(countsOfAgentSteps: readonly number[]): number[] {
+  return countsOfAgentSteps.reduce<number[]>(
+    (sums, count) => [...sums, (sums.at(-1) ?? 0) + count],
     []
   )
 }
 
-function findTokenAllowanceStop(
-  { tokenAllowance }: TAgentStepPlan,
-  agentSteps: readonly TAgentStep[]
-): TAgentSessionStop | undefined {
-  const stopIndex = countSpentTokensByAgentStep(agentSteps).findIndex(
-    (spentTokenCount) => spentTokenCount >= tokenAllowance
-  )
-  return stopIndex !== -1 && hasToolCalls(agentSteps[stopIndex])
-    ? { endReason: 'token-allowance', agentStepCount: stopIndex + 1, reservedAgentStepCount: 0 }
-    : undefined
+function countAgentStepsByAgentStep(agentSteps: readonly TAgentStep[]): number[] {
+  return agentSteps.map((unusedAgentStep, index) => index + 1)
 }
 
-function findDeadlineStop(
-  { deadline }: TAgentStepPlan,
+function countRepeatedAgentStepsByAgentStep(agentSteps: readonly TAgentStep[]): number[] {
+  return agentSteps.map((unusedAgentStep, index) =>
+    countRepeatedAgentSteps(agentSteps.slice(0, index + 1))
+  )
+}
+
+function countSpentTokensByAgentStep(agentSteps: readonly TAgentStep[]): number[] {
+  return sumByAgentStep(agentSteps.map(({ totalTokenCount }) => totalTokenCount))
+}
+
+function countToolCallsByAgentStep(agentSteps: readonly TAgentStep[]): number[] {
+  return sumByAgentStep(agentSteps.map(({ toolCalls }) => toolCalls.length))
+}
+
+function findUsageStop(
+  { endReason, usageByAgentStep, maximum }: TAgentSessionUsageLimit,
   agentSteps: readonly TAgentStep[],
-  agentStepFinishTimes: readonly number[]
+  reservedAgentStepCount: number
 ): TAgentSessionStop | undefined {
-  const stopIndex = agentStepFinishTimes.findIndex((finishTime) => finishTime >= deadline)
+  const stopIndex = usageByAgentStep.findIndex((usage) => usage >= maximum)
   return stopIndex !== -1 && hasToolCalls(agentSteps[stopIndex])
-    ? { endReason: 'deadline', agentStepCount: stopIndex + 1, reservedAgentStepCount: 0 }
+    ? { endReason, agentStepCount: stopIndex + 1, reservedAgentStepCount }
     : undefined
 }
 
@@ -96,21 +71,58 @@ function countAgentStepsToSessionEnd({
   return agentStepCount + reservedAgentStepCount
 }
 
+function selectEarliestStop(
+  sessionStops: readonly (TAgentSessionStop | undefined)[]
+): TAgentSessionStop | undefined {
+  return sessionStops.reduce<TAgentSessionStop | undefined>(
+    (earliestStop, sessionStop) =>
+      sessionStop !== undefined &&
+      (earliestStop === undefined ||
+        countAgentStepsToSessionEnd(sessionStop) < countAgentStepsToSessionEnd(earliestStop))
+        ? sessionStop
+        : earliestStop,
+    undefined
+  )
+}
+
 function findAgentSessionStop(
   agentStepPlan: TAgentStepPlan,
-  agentSteps: readonly TAgentStep[]
+  agentSteps: readonly TAgentStep[],
+  agentStepFinishTimes: readonly number[]
 ): TAgentSessionStop | undefined {
-  const agentStepLimitStop = findAgentStepLimitStop(agentStepPlan, agentSteps)
-  const repeatedAgentStepStop = findRepeatedAgentStepStop(agentStepPlan, agentSteps)
-  if (repeatedAgentStepStop === undefined) {
-    return agentStepLimitStop
-  }
-  if (agentStepLimitStop === undefined) {
-    return repeatedAgentStepStop
-  }
-  return repeatedAgentStepStop.agentStepCount < agentStepLimitStop.agentStepCount
-    ? repeatedAgentStepStop
-    : agentStepLimitStop
+  const sessionLimits: readonly TAgentSessionUsageLimit[] = [
+    {
+      endReason: 'agent-step-limit',
+      usageByAgentStep: countAgentStepsByAgentStep(agentSteps),
+      maximum: agentStepPlan.agentStepLimit
+    },
+    {
+      endReason: 'repeated-agent-step-limit',
+      usageByAgentStep: countRepeatedAgentStepsByAgentStep(agentSteps),
+      maximum: agentStepPlan.repeatedAgentStepLimit
+    },
+    {
+      endReason: 'duration-limit',
+      usageByAgentStep: agentStepFinishTimes,
+      maximum: agentStepPlan.durationLimitEnd
+    },
+    {
+      endReason: 'token-limit',
+      usageByAgentStep: countSpentTokensByAgentStep(agentSteps),
+      maximum: agentStepPlan.tokenLimit
+    },
+    {
+      endReason: 'tool-call-limit',
+      usageByAgentStep: countToolCallsByAgentStep(agentSteps),
+      maximum: agentStepPlan.toolCallLimit
+    }
+  ]
+  const reservedAgentStepCount = countReservedAgentSteps(agentStepPlan)
+  return selectEarliestStop(
+    sessionLimits.map((sessionLimit) =>
+      findUsageStop(sessionLimit, agentSteps, reservedAgentStepCount)
+    )
+  )
 }
 
 export function findAgentSessionEnd(
@@ -118,36 +130,68 @@ export function findAgentSessionEnd(
   agentSteps: readonly TAgentStep[],
   agentStepFinishTimes: readonly number[]
 ): TAgentSessionStop | undefined {
-  return [
-    findAgentSessionStop(agentStepPlan, agentSteps),
-    findDeadlineStop(agentStepPlan, agentSteps, agentStepFinishTimes),
-    findTokenAllowanceStop(agentStepPlan, agentSteps)
-  ].reduce<TAgentSessionStop | undefined>(
-    (sessionEnd, sessionStop) =>
-      sessionStop !== undefined &&
-      (sessionEnd === undefined ||
-        countAgentStepsToSessionEnd(sessionStop) < countAgentStepsToSessionEnd(sessionEnd))
-        ? sessionStop
-        : sessionEnd,
-    undefined
-  )
+  return selectEarliestStop([
+    findAgentSessionStop(agentStepPlan, agentSteps, agentStepFinishTimes),
+    findUsageStop(
+      {
+        endReason: 'deadline',
+        usageByAgentStep: agentStepFinishTimes,
+        maximum: agentStepPlan.deadline
+      },
+      agentSteps,
+      0
+    ),
+    findUsageStop(
+      {
+        endReason: 'token-allowance',
+        usageByAgentStep: countSpentTokensByAgentStep(agentSteps),
+        maximum: agentStepPlan.tokenAllowance
+      },
+      agentSteps,
+      0
+    )
+  ])
+}
+
+function selectUsageWarning(
+  warning: TAgentSessionLimitWarning | undefined,
+  usageByAgentStep: readonly number[]
+): string | undefined {
+  if (warning === undefined) {
+    return undefined
+  }
+  const warningIndex = usageByAgentStep.findIndex((usage) => usage >= warning.threshold)
+  return warningIndex !== -1 && warningIndex === usageByAgentStep.length - 1
+    ? warning.instructions
+    : undefined
 }
 
 export function selectAgentStepNotices(
   agentStepPlan: TAgentStepPlan,
-  agentSteps: readonly TAgentStep[]
+  agentSteps: readonly TAgentStep[],
+  agentStepFinishTimes: readonly number[]
 ): readonly string[] {
   const agentStepCount = agentSteps.length
-  const sessionStop = findAgentSessionStop(agentStepPlan, agentSteps)
+  const sessionStop = findAgentSessionStop(agentStepPlan, agentSteps, agentStepFinishTimes)
   if (sessionStop !== undefined && sessionStop.agentStepCount < agentStepCount) {
     return []
   }
-  const { agentStepWarning, repeatedAgentStepWarning, stopNotice } = agentStepPlan
+  const {
+    agentStepWarning,
+    repeatedAgentStepWarning,
+    durationWarning,
+    tokenWarning,
+    toolCallWarning,
+    stopNotice
+  } = agentStepPlan
   return [
     agentStepWarning?.threshold === agentStepCount ? agentStepWarning.instructions : undefined,
     repeatedAgentStepWarning?.threshold === countRepeatedAgentSteps(agentSteps)
       ? repeatedAgentStepWarning.instructions
       : undefined,
+    selectUsageWarning(durationWarning, agentStepFinishTimes),
+    selectUsageWarning(tokenWarning, countSpentTokensByAgentStep(agentSteps)),
+    selectUsageWarning(toolCallWarning, countToolCallsByAgentStep(agentSteps)),
     sessionStop?.agentStepCount === agentStepCount ? stopNotice?.instructions : undefined
   ].filter((instructions) => instructions !== undefined)
 }

@@ -34,8 +34,11 @@ function findStopNotice({ notices }: TSessionPreset): TAgentSessionStopNotice | 
 
 export function planAgentSteps(
   session: TSessionPreset,
-  { tokenAllowance = NO_LIMIT, deadline = NO_LIMIT }: TAgentSessionAllowances
+  { tokenAllowance = NO_LIMIT, deadline = NO_LIMIT }: TAgentSessionAllowances,
+  sessionStartTime: number
 ): TAgentStepPlan {
+  const durationLimit = session.limits.duration?.maximum
+  const durationWarning = findLimitWarning(session, 'duration')
   const agentStepLimit = session.limits['agent-step-count']?.maximum ?? NO_LIMIT
   const stopNotice = findStopNotice(session)
   return {
@@ -47,6 +50,15 @@ export function planAgentSteps(
     repeatedAgentStepLimit: session.limits['repeated-agent-step-count']?.maximum ?? NO_LIMIT,
     agentStepWarning: findLimitWarning(session, 'agent-step-count'),
     repeatedAgentStepWarning: findLimitWarning(session, 'repeated-agent-step-count'),
+    durationLimitEnd: durationLimit === undefined ? NO_LIMIT : sessionStartTime + durationLimit,
+    tokenLimit: session.limits['token-count']?.maximum ?? NO_LIMIT,
+    toolCallLimit: session.limits['tool-call-count']?.maximum ?? NO_LIMIT,
+    durationWarning:
+      durationWarning === undefined
+        ? undefined
+        : { ...durationWarning, threshold: sessionStartTime + durationWarning.threshold },
+    tokenWarning: findLimitWarning(session, 'token-count'),
+    toolCallWarning: findLimitWarning(session, 'tool-call-count'),
     stopNotice,
     tokenAllowance,
     deadline

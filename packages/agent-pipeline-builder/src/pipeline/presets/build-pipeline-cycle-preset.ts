@@ -1,5 +1,7 @@
 import { AgentPipelineBuilderError } from '../../errors/agent-pipeline-builder-error.js'
 import { buildLimitSettings } from '../../shared/limits/build-limit-settings.js'
+import { ESCALATING_STOP_HANDLERS } from '../../shared/stops/escalating-stop-handlers.js'
+import type { TCommonStopHandlerSetting } from '../../shared/stops/stop-handlers.types.js'
 import { DEFAULT_PIPELINE_CYCLE_LIMIT_INSTRUCTIONS } from '../scopes/cycle/limits/pipeline-cycle-limit-instructions.js'
 import { DEFAULT_PIPELINE_CYCLE_LIMIT_MAXIMUMS } from '../scopes/cycle/limits/pipeline-cycle-limit-maximums.js'
 import { DEFAULT_PIPELINE_CYCLE_LIMIT_STOP_EFFECTS } from '../scopes/cycle/limits/pipeline-cycle-limit-stop-effects.js'
@@ -20,6 +22,7 @@ import type {
 } from './pipeline-presets.types.js'
 import { resolvePipelineResultDocumentKindByStepKind } from './resolve-pipeline-result-document-kind-by-step-kind.js'
 import { resolvePipelineScopeLimitInstructions } from './resolve-pipeline-scope-limit-instructions.js'
+import { resolvePipelineStopHandlers } from './resolve-pipeline-stop-handlers.js'
 
 function resolveCycleGivenDocument(
   givenDocumentDefinition: TPipelineCycleGivenDocumentDefinition,
@@ -71,6 +74,11 @@ export function buildPipelineCyclePreset(
   return {
     name: cycleDefinition.name,
     limits: limitSettings,
+    stopHandlers: resolvePipelineStopHandlers<TCommonStopHandlerSetting>({
+      defaultStopHandlers: ESCALATING_STOP_HANDLERS,
+      customStopHandlers: cycleDefinition.stopHandlers ?? {},
+      scopeDetails: { scope: 'cycle', cycleName: cycleDefinition.name }
+    }),
     round: buildPipelineRoundPreset({
       cycleName: cycleDefinition.name,
       roundDefinition: cycleDefinition.round,

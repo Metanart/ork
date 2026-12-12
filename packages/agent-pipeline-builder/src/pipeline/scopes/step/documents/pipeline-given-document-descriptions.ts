@@ -6,6 +6,9 @@ import type {
 
 export const PIPELINE_TASK_GIVEN_DOCUMENT_DESCRIPTION = 'The task.'
 
+export const PIPELINE_HANDOVER_GIVEN_DOCUMENT_DESCRIPTION =
+  'The handover of the session of this step that ended before it finished its work: go on with the work from it.'
+
 const ROUND_PHRASE_BY_PIPELINE_ROUND_REFERENCE = {
   current: 'this round',
   previous: 'the previous round'

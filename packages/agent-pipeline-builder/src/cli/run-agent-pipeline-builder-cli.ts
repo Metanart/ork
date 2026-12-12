@@ -82,6 +82,7 @@ async function runBuildCommand(
     outputDirectory,
     agentPresetFilePaths,
     documentKindPresetFilePaths,
+    pipelinePresetFilePaths,
     presetIndexFilePath
   } = await exportPresets(config, {
     workingDirectory,
@@ -103,6 +104,13 @@ async function runBuildCommand(
   writeWrittenFiles({
     title: 'Document kind preset files',
     filePaths: documentKindPresetFilePaths,
+    outputDirectory,
+    writeOutput
+  })
+
+  writeWrittenFiles({
+    title: 'Pipeline preset files',
+    filePaths: pipelinePresetFilePaths,
     outputDirectory,
     writeOutput
   })

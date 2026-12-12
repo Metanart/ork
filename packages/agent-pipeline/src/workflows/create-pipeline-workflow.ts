@@ -8,7 +8,8 @@ import {
   pipelineRunInputSchema,
   pipelineRunResultSchema,
   pipelineRunSchema,
-  refuseUnenforcedPipelineLimits
+  refuseUnenforcedPipelineLimits,
+  refuseUnsupportedPipelineStopHandlers
 } from '@/pipelines'
 
 import { createPipelineCycle } from './create-pipeline-cycle.js'
@@ -43,6 +44,7 @@ export function createPipelineWorkflow({
 }: TCreatePipelineWorkflowOptions): TPipelineWorkflow {
   refuseCycleNamesOfWorkflowSteps(pipelinePreset)
   refuseUnenforcedPipelineLimits(pipelinePreset)
+  refuseUnsupportedPipelineStopHandlers(pipelinePreset)
   const openTaskStep = createStep({
     id: OPEN_TASK_STEP_ID,
     inputSchema: pipelineRunInputSchema,

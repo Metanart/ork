@@ -65,8 +65,15 @@ type TSessionNotices = {
   readonly reservedAgentStepCount?: number
 }
 
+type TSessionLimitOptions = {
+  readonly 'token-count'?: number
+  readonly duration?: number
+  readonly 'tool-call-count'?: number
+}
+
 type TPresetOptions = {
   readonly agentStepLimit?: number | null
+  readonly sessionLimits?: TSessionLimitOptions
   readonly repeatedAgentStepLimit?: number | null
   readonly notices?: TSessionNotices
   readonly buildOptions?: Partial<TAgentPresetBuildOptions>
@@ -97,10 +104,14 @@ type TUserMessage = {
 function buildDeveloperPreset({
   agentStepLimit,
   repeatedAgentStepLimit,
+  sessionLimits,
   notices: { warningThresholdRatio, reservedAgentStepCount } = {},
   buildOptions = {}
 }: TPresetOptions = {}): TAgentPreset {
-  const hasSessionDefinition = agentStepLimit !== undefined || repeatedAgentStepLimit !== undefined
+  const hasSessionDefinition =
+    agentStepLimit !== undefined ||
+    repeatedAgentStepLimit !== undefined ||
+    sessionLimits !== undefined
   return buildAgentPreset(
     {
       role: 'developer',
@@ -108,6 +119,7 @@ function buildDeveloperPreset({
         ? {
             session: {
               limits: {
+                ...sessionLimits,
                 ...(agentStepLimit === undefined ? {} : { 'agent-step-count': agentStepLimit }),
                 ...(repeatedAgentStepLimit === undefined
                   ? {}
@@ -131,7 +143,12 @@ function buildDeveloperPreset({
 
 function readWarningText(
   agentPreset: TAgentPreset,
-  limit: 'agent-step-count' | 'repeated-agent-step-count'
+  limit:
+    | 'agent-step-count'
+    | 'repeated-agent-step-count'
+    | 'token-count'
+    | 'duration'
+    | 'tool-call-count'
 ): string {
   const warningText =
     agentPreset.session.notices['warn-before-stop']?.instructionsBySessionLimit[limit]
@@ -1227,5 +1244,127 @@ describe('runAgentSession with a limit on the same steps in a row', () => {
       endReason: 'agent-step-limit',
       agentStepCount: 3
     })
+  })
+})
+
+describe('runAgentSession with limits on its tokens, its duration and its tool calls', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(SESSION_STARTED_AT)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each([
+    { sessionLimits: { 'token-count': 34 }, endReason: 'token-limit' },
+    { sessionLimits: { duration: 2 * AGENT_STEP_DURATION }, endReason: 'duration-limit' },
+    { sessionLimits: { 'tool-call-count': 2 }, endReason: 'tool-call-limit' }
+  ] as const)(
+    'ends the session with $endReason after the step at which it reaches the limit',
+    async ({ sessionLimits, endReason }) => {
+      const { outcome, scriptedModel } = await runDeveloperSession({
+        answers: createDifferentReadAnswers(6),
+        agentStepDuration: AGENT_STEP_DURATION,
+        sessionLimits
+      })
+
+      expect({
+        endReason: outcome.endReason,
+        agentStepCount: outcome.agentStepCount,
+        promptCount: scriptedModel.prompts.length
+      }).toEqual({ endReason, agentStepCount: 2, promptCount: 2 })
+    }
+  )
+
+  it('starts the next step while the tokens of the session stay below its token count', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      sessionLimits: { 'token-count': 35 }
+    })
+
+    expect({ endReason: outcome.endReason, agentStepCount: outcome.agentStepCount }).toEqual({
+      endReason: 'token-limit',
+      agentStepCount: 3
+    })
+  })
+
+  it('says that the agent ended the session when its answer reaches the token count', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: [READ_HANDOVER, SAY_DONE],
+      sessionLimits: { 'token-count': 34 }
+    })
+
+    expect(outcome.endReason).toBe('agent-ended')
+  })
+
+  it('gives the agent that a limit of its session stopped the stop notice and its reserved steps', async () => {
+    const presetOptions = {
+      sessionLimits: { 'tool-call-count': 2 },
+      notices: { reservedAgentStepCount: 2 }
+    } as const
+    const { outcome, scriptedModel } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      ...presetOptions
+    })
+
+    expect({
+      endReason: outcome.endReason,
+      promptCount: scriptedModel.prompts.length,
+      userTextsAfterStop: readUserTexts(scriptedModel.prompts[2])
+    }).toEqual({
+      endReason: 'tool-call-limit',
+      promptCount: 4,
+      userTextsAfterStop: [TASK, readStopText(buildDeveloperPreset(presetOptions))]
+    })
+  })
+
+  it.each([
+    { limit: 'token-count', sessionLimits: { 'token-count': 68 } },
+    { limit: 'duration', sessionLimits: { duration: 4 * AGENT_STEP_DURATION } },
+    { limit: 'tool-call-count', sessionLimits: { 'tool-call-count': 4 } }
+  ] as const)(
+    'warns the agent once when the usage of its session reaches the threshold of the $limit',
+    async ({ limit, sessionLimits }) => {
+      const presetOptions = {
+        repeatedAgentStepLimit: null,
+        sessionLimits,
+        notices: { warningThresholdRatio: 0.5 }
+      } as const
+      const warningText = readWarningText(buildDeveloperPreset(presetOptions), limit)
+      const { scriptedModel } = await runDeveloperSession({
+        answers: createDifferentReadAnswers(6),
+        agentStepDuration: AGENT_STEP_DURATION,
+        ...presetOptions
+      })
+
+      expect(scriptedModel.prompts.map((prompt) => readUserTexts(prompt))).toEqual([
+        [TASK],
+        [TASK],
+        [TASK, warningText],
+        [TASK, warningText]
+      ])
+    }
+  )
+
+  it('names the step limit as the end of a session that the step limit and the token count stop at one step', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      agentStepLimit: 2,
+      sessionLimits: { 'token-count': 34 }
+    })
+
+    expect(outcome.endReason).toBe('agent-step-limit')
+  })
+
+  it('names the token count of the session as the end of a session that it and the token allowance stop at one step', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      sessionLimits: { 'token-count': 34 },
+      tokenAllowance: 34
+    })
+
+    expect(outcome.endReason).toBe('token-limit')
   })
 })

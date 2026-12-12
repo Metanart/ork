@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import type { TAgentPipelineBuilderConfig } from '../config/agent-pipeline-builder-config.types.js'
 import { buildAgentPresetsFromConfig } from '../config/build-agent-presets-from-config.js'
+import { buildPipelinePresetsFromConfig } from '../config/build-pipeline-presets-from-config.js'
 import { WRITTEN_DOCUMENT_KINDS } from '../document/kinds/written-document-kinds.js'
 import { buildDocumentKindPresets } from '../document/presets/build-document-kind-presets.js'
 
@@ -16,6 +17,7 @@ import { DEFAULT_PRESET_OUTPUT_DIRECTORY } from './preset-output-directory.js'
 import {
   AGENT_PRESET_DIRECTORY_NAME,
   DOCUMENT_KIND_PRESET_DIRECTORY_NAME,
+  PIPELINE_PRESET_DIRECTORY_NAME,
   PRESET_FILE_EXTENSION,
   PRESET_INDEX_FILE_NAME
 } from './preset-output-layout.js'
@@ -59,23 +61,36 @@ export async function exportPresets<GModelName extends string = string>(
 ): Promise<TPresetExportResult> {
   const agentPresetByName = buildAgentPresetsFromConfig(config)
   const documentKindPresetByKind = buildDocumentKindPresets(config.documentKindForms)
+  const pipelinePresetByName = buildPipelinePresetsFromConfig(config)
   const outputDirectory = resolveOutputDirectory(config, exportOptions)
   const presetIndexFilePath = path.join(outputDirectory, PRESET_INDEX_FILE_NAME)
 
   const presetIndex: TPresetIndex = {
     agentPresetNames: Object.keys(agentPresetByName),
+    pipelinePresetNames: Object.keys(pipelinePresetByName),
     documentKinds: WRITTEN_DOCUMENT_KINDS
   }
 
-  const [agentPresetFilePaths, documentKindPresetFilePaths] = await Promise.all([
-    writePresetFiles(path.join(outputDirectory, AGENT_PRESET_DIRECTORY_NAME), agentPresetByName),
-    writePresetFiles(
-      path.join(outputDirectory, DOCUMENT_KIND_PRESET_DIRECTORY_NAME),
-      documentKindPresetByKind
-    )
-  ])
+  const [agentPresetFilePaths, documentKindPresetFilePaths, pipelinePresetFilePaths] =
+    await Promise.all([
+      writePresetFiles(path.join(outputDirectory, AGENT_PRESET_DIRECTORY_NAME), agentPresetByName),
+      writePresetFiles(
+        path.join(outputDirectory, DOCUMENT_KIND_PRESET_DIRECTORY_NAME),
+        documentKindPresetByKind
+      ),
+      writePresetFiles(
+        path.join(outputDirectory, PIPELINE_PRESET_DIRECTORY_NAME),
+        pipelinePresetByName
+      )
+    ])
 
   await writeJsonFile(presetIndexFilePath, presetIndex)
 
-  return { outputDirectory, agentPresetFilePaths, documentKindPresetFilePaths, presetIndexFilePath }
+  return {
+    outputDirectory,
+    agentPresetFilePaths,
+    documentKindPresetFilePaths,
+    pipelinePresetFilePaths,
+    presetIndexFilePath
+  }
 }

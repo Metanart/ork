@@ -9,6 +9,7 @@ import { NOT_FINISHED_ROUND_OUTCOME } from './pipeline-round-outcomes.js'
 import {
   AGENT_SESSION_LIMIT_BY_END_REASON,
   CYCLE_STOP_LIMITS,
+  PIPELINE_STEP_STOP_LIMITS,
   PIPELINE_STOP_LIMITS
 } from './pipeline-run-ends.js'
 
@@ -61,10 +62,22 @@ export const pipelineCycleRunSchema = z.object({
   rounds: z.array(pipelineRoundSchema)
 })
 
-export const pipelineStopSchema = z.object({
+const pipelineScopeStopSchema = z.object({
   scope: z.literal('pipeline'),
   limit: z.enum(PIPELINE_STOP_LIMITS)
 })
+
+const pipelineStepStopSchema = z.object({
+  scope: z.literal('pipeline-step'),
+  cycleName: cycleNameSchema,
+  stepKind: pipelineStepKindSchema,
+  limit: z.enum(PIPELINE_STEP_STOP_LIMITS)
+})
+
+export const pipelineStopSchema = z.discriminatedUnion('scope', [
+  pipelineScopeStopSchema,
+  pipelineStepStopSchema
+])
 
 export const pipelineRunSchema = z.object({
   taskId: z.string(),
@@ -85,7 +98,8 @@ export const pipelineRunInputSchema = pipelineRunSchema.pick({ taskId: true, tas
 export const pipelineRunEndSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('finish') }),
   z.discriminatedUnion('scope', [
-    pipelineStopSchema.extend({ type: z.literal('stop') }),
+    pipelineScopeStopSchema.extend({ type: z.literal('stop') }),
+    pipelineStepStopSchema.extend({ type: z.literal('stop') }),
     z.object({
       type: z.literal('stop'),
       scope: z.literal('cycle'),

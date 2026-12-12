@@ -100,7 +100,7 @@ describe('buildAgentPreset', () => {
   it.each([
     { role: 'developer', expectedDocumentKinds: ['report', 'handover'] },
     { role: 'reviewer', expectedDocumentKinds: ['findings', 'handover'] },
-    { role: 'architect', expectedDocumentKinds: ['design', 'findings'] },
+    { role: 'architect', expectedDocumentKinds: ['design', 'findings', 'handover'] },
     { role: 'manager', expectedDocumentKinds: ['task', 'plan', 'design'] }
   ] as const)(
     'lets the $role finish only the document kinds that it writes',

@@ -15,6 +15,9 @@ const ENFORCED_AGENT_LIMITS = [
     limit: 'repeated-agent-step-count',
     stopEffect: 'end-after-agent-step'
   },
+  { scope: 'agent-session', limit: 'duration', stopEffect: 'end-after-agent-step' },
+  { scope: 'agent-session', limit: 'token-count', stopEffect: 'end-after-agent-step' },
+  { scope: 'agent-session', limit: 'tool-call-count', stopEffect: 'end-after-agent-step' },
   { scope: 'agent-tool-call', limit: 'duration', stopEffect: 'interrupt' },
   {
     scope: 'agent-tool-call',

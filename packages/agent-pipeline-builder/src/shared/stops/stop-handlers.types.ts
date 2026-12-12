@@ -45,3 +45,8 @@ export type TCommonStopHandlerSetting =
 export type TStopHandlerSettings<GHandlerSetting> = Readonly<
   Record<TStopHandlerTrigger, readonly GHandlerSetting[]>
 >
+
+export type TStopHandlerPosition = {
+  trigger: TStopHandlerTrigger
+  handlerIndex: number
+}

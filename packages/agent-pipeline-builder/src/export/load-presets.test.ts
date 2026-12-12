@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import type { TAgentPipelineBuilderConfig } from '../config/agent-pipeline-builder-config.types.js'
 import { buildAgentPresetsFromConfig } from '../config/build-agent-presets-from-config.js'
+import { buildPipelinePresetsFromConfig } from '../config/build-pipeline-presets-from-config.js'
 import { buildDocumentKindPreset } from '../document/presets/build-document-kind-preset.js'
 import { buildDocumentKindPresets } from '../document/presets/build-document-kind-presets.js'
 
@@ -17,6 +19,36 @@ const TWO_AGENT_CONFIG = {
 } as const
 
 const LONG_FILE_REPEAT_COUNT = 500_000
+
+const DEVELOP_CYCLE_DEFINITION = {
+  name: 'develop',
+  round: {
+    steps: {
+      work: { agentPresetName: 'developer', resultDocumentKind: 'report' },
+      review: { agentPresetName: 'reviewer' }
+    }
+  }
+} as const
+
+const PIPELINE_CONFIG = {
+  pipelinePresets: {
+    'develop-and-review': { cycles: [DEVELOP_CYCLE_DEFINITION] },
+    'design-then-develop': {
+      cycles: [
+        {
+          name: 'design',
+          round: {
+            steps: {
+              work: { agentPresetName: 'architect', resultDocumentKind: 'design' },
+              review: { agentPresetName: 'reviewer' }
+            }
+          }
+        },
+        { ...DEVELOP_CYCLE_DEFINITION, givenDocuments: [{ cycleName: 'design', stepKind: 'work' }] }
+      ]
+    }
+  }
+} as const satisfies TAgentPipelineBuilderConfig
 
 describe('loadPresets', () => {
   let workingDirectory: string
@@ -311,6 +343,50 @@ describe('loadPresets', () => {
 
     await expect(loadPromise).rejects.toMatchObject({
       details: { filePath: resolveOutputFilePath('agents', 'reviewer.json') }
+    })
+  })
+
+  it('returns the pipeline presets as they were built and exported', async () => {
+    await exportPresets(PIPELINE_CONFIG, { workingDirectory })
+
+    const { pipelinePresetByName } = await loadPresets({ workingDirectory })
+
+    expect(pipelinePresetByName).toStrictEqual(buildPipelinePresetsFromConfig(PIPELINE_CONFIG))
+  })
+
+  it('returns no pipeline presets for a config without them', async () => {
+    await exportPresets(REVIEWER_CONFIG, { workingDirectory })
+
+    const { pipelinePresetByName } = await loadPresets({ workingDirectory })
+
+    expect(pipelinePresetByName).toStrictEqual({})
+  })
+
+  it('rejects a file of a pipeline preset that is not a preset and names the file and the wrong field', async () => {
+    await exportPresets(PIPELINE_CONFIG, { workingDirectory })
+    await writeFile(
+      resolveOutputFilePath('pipelines', 'develop-and-review.json'),
+      JSON.stringify({ cycles: 5 })
+    )
+
+    const loadPromise = loadPresets({ workingDirectory })
+
+    await expect(loadPromise).rejects.toMatchObject({
+      code: 'invalid-pipeline-preset',
+      details: { filePath: resolveOutputFilePath('pipelines', 'develop-and-review.json') },
+      problems: expect.arrayContaining([expect.objectContaining({ path: ['cycles'] })])
+    })
+  })
+
+  it('rejects a preset index that names a pipeline preset without its file', async () => {
+    await exportPresets(PIPELINE_CONFIG, { workingDirectory })
+    await changePresetIndex({ pipelinePresetNames: ['develop-and-review', 'release'] })
+
+    const loadPromise = loadPresets({ workingDirectory })
+
+    await expect(loadPromise).rejects.toMatchObject({
+      code: 'preset-file-not-read',
+      details: { filePath: resolveOutputFilePath('pipelines', 'release.json') }
     })
   })
 })

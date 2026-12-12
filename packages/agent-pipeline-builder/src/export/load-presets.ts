@@ -12,6 +12,8 @@ import type {
 import { parseDocumentKindPreset } from '../document/presets/parse-document-kind-preset.js'
 import { AgentPipelineBuilderError } from '../errors/agent-pipeline-builder-error.js'
 import { buildErrorProblems } from '../errors/build-error-problems.js'
+import { parsePipelinePreset } from '../pipeline/presets/parse-pipeline-preset.js'
+import type { TPipelinePreset } from '../pipeline/presets/pipeline-presets.types.js'
 import { isMissingFileError } from '../shared/files/is-missing-file-error.js'
 
 import type { TPresetIndex, TPresetLoadOptions, TPresetLoadResult } from './preset-export.types.js'
@@ -20,6 +22,7 @@ import { DEFAULT_PRESET_OUTPUT_DIRECTORY } from './preset-output-directory.js'
 import {
   AGENT_PRESET_DIRECTORY_NAME,
   DOCUMENT_KIND_PRESET_DIRECTORY_NAME,
+  PIPELINE_PRESET_DIRECTORY_NAME,
   PRESET_FILE_EXTENSION,
   PRESET_INDEX_FILE_NAME
 } from './preset-output-layout.js'
@@ -109,6 +112,19 @@ async function loadAgentPreset(
   return parseAgentPreset(await readPresetFile(filePath), { filePath })
 }
 
+async function loadPipelinePreset(
+  outputDirectory: string,
+  pipelinePresetName: string
+): Promise<TPipelinePreset> {
+  const filePath = path.join(
+    outputDirectory,
+    PIPELINE_PRESET_DIRECTORY_NAME,
+    pipelinePresetName + PRESET_FILE_EXTENSION
+  )
+
+  return parsePipelinePreset(await readPresetFile(filePath), { filePath })
+}
+
 async function loadDocumentKindPreset(
   outputDirectory: string,
   documentKind: TWrittenDocumentKind
@@ -175,12 +191,17 @@ export async function loadPresets(
     WRITTEN_DOCUMENT_KINDS,
     (documentKind) => loadDocumentKindPreset(outputDirectory, documentKind)
   )
+  const pipelinePresetEntries = await loadPresetEntriesInOrder(
+    presetIndex.pipelinePresetNames,
+    (pipelinePresetName) => loadPipelinePreset(outputDirectory, pipelinePresetName)
+  )
 
   return {
     outputDirectory,
     agentPresetByName: Object.fromEntries(agentPresetEntries),
     documentKindPresetByKind: Object.fromEntries(
       documentKindPresetEntries
-    ) as TDocumentKindPresetByKind
+    ) as TDocumentKindPresetByKind,
+    pipelinePresetByName: Object.fromEntries(pipelinePresetEntries)
   }
 }

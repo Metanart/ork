@@ -16,6 +16,27 @@ const CONFIG_FILE_TEXT = [
   ''
 ].join('\n')
 
+const PIPELINE_CONFIG_FILE_TEXT = [
+  'export default {',
+  '  pipelinePresets: {',
+  "    'develop-and-review': {",
+  '      cycles: [',
+  '        {',
+  "          name: 'develop',",
+  '          round: {',
+  '            steps: {',
+  "              work: { agentPresetName: 'developer', resultDocumentKind: 'report' },",
+  "              review: { agentPresetName: 'reviewer' }",
+  '            }',
+  '          }',
+  '        }',
+  '      ]',
+  '    }',
+  '  }',
+  '}',
+  ''
+].join('\n')
+
 describe('runAgentPipelineBuilderCli', () => {
   let workingDirectory: string
 
@@ -128,6 +149,17 @@ describe('runAgentPipelineBuilderCli', () => {
     const { output } = await runCli(['build'])
 
     expect(output).toContain(path.join('documents', 'report.json'))
+  })
+
+  it('prints the written files of the pipeline presets with their directory after a build', async () => {
+    await writeFile(
+      path.join(workingDirectory, DEFAULT_CONFIG_FILE_NAME),
+      PIPELINE_CONFIG_FILE_TEXT
+    )
+
+    const { output } = await runCli(['build'])
+
+    expect(output).toContain(path.join('pipelines', 'develop-and-review.json'))
   })
 
   it('prints the written preset index after a build', async () => {

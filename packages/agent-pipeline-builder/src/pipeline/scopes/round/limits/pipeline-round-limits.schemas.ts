@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-import { limitMaximumSchema } from '../../../../shared/limits/limits.schemas.js'
+import {
+  limitMaximumSchema,
+  limitSettingMaximumSchema,
+  limitUnitSchema
+} from '../../../../shared/limits/limits.schemas.js'
 import { pipelineRoundStopEffectSchema } from '../stops/pipeline-round-stop-effects.schemas.js'
 
 import { PIPELINE_ROUND_LIMITS } from './pipeline-round-limits.js'
@@ -15,4 +19,15 @@ export const pipelineRoundLimitMaximumsDefinitionSchema = z.partialRecord(
 export const pipelineRoundLimitStopEffectsDefinitionSchema = z.partialRecord(
   pipelineRoundLimitSchema,
   pipelineRoundStopEffectSchema
+)
+
+export const pipelineRoundLimitSettingsSchema = z.record(
+  pipelineRoundLimitSchema,
+  z
+    .strictObject({
+      maximum: limitSettingMaximumSchema,
+      unit: limitUnitSchema,
+      stopEffect: pipelineRoundStopEffectSchema
+    })
+    .nullable()
 )

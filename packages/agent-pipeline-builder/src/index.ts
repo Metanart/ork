@@ -64,6 +64,7 @@ export type {
   TPresetLoadResult
 } from './export/preset-export.types.js'
 export { buildPipelinePreset } from './pipeline/presets/build-pipeline-preset.js'
+export { parsePipelinePreset } from './pipeline/presets/parse-pipeline-preset.js'
 export type {
   TPipelineCyclePreset,
   TPipelineCyclePresetDefinition,
@@ -78,8 +79,23 @@ export type {
   TPipelineStepSessionTask,
   TPipelineWorkStepPresetDefinition
 } from './pipeline/presets/pipeline-presets.types.js'
+export type { TPipelineCycleStopHandlerSettings } from './pipeline/scopes/cycle/stops/pipeline-cycle-stop-handlers.types.js'
+export type { TPipelineStopHandlerSettings } from './pipeline/scopes/pipeline/stops/pipeline-stop-handlers.types.js'
+export type { TPipelineRoundStopHandlerSettings } from './pipeline/scopes/round/stops/pipeline-round-stop-handlers.types.js'
 export type {
   TPipelineCycleGivenDocumentDefinition,
-  TPipelineGivenDocument
+  TPipelineGivenDocument,
+  TPipelineHandoverGivenDocument
 } from './pipeline/scopes/step/documents/pipeline-given-documents.types.js'
 export type { TPipelineStepKind } from './pipeline/scopes/step/kinds/pipeline-step-kinds.types.js'
+export type {
+  TPipelineStepStopHandlerSetting,
+  TPipelineStepStopHandlerSettings
+} from './pipeline/scopes/step/stops/pipeline-step-stop-handlers.types.js'
+export { STOP_HANDLER_TRIGGERS } from './shared/stops/stop-handler-triggers.js'
+export type {
+  TCommonStopHandlerSetting,
+  TStopHandlerRunCondition,
+  TStopHandlerSettings,
+  TStopHandlerTrigger
+} from './shared/stops/stop-handlers.types.js'
