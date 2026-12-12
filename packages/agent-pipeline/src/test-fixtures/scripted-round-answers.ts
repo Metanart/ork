@@ -78,7 +78,7 @@ export const SUBMIT_CHANGES_REQUIRED: TScriptedAnswer = {
 export const SAY_DONE: TScriptedAnswer = { text: 'The work is done.' }
 
 export function createWriteDocumentAnswer(
-  documentKind: 'report' | 'findings' | 'design',
+  documentKind: 'report' | 'findings' | 'design' | 'handover',
   sectionText: string
 ): TScriptedAnswer {
   return {

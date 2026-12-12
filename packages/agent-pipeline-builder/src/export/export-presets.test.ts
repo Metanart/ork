@@ -4,6 +4,8 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { buildAgentPreset } from '../agent/presets/build-agent-preset.js'
+import type { TAgentPipelineBuilderConfig } from '../config/agent-pipeline-builder-config.types.js'
+import { buildPipelinePresetsFromConfig } from '../config/build-pipeline-presets-from-config.js'
 import { buildDocumentKindPreset } from '../document/presets/build-document-kind-preset.js'
 
 import { exportPresets } from './export-presets.js'
@@ -18,6 +20,36 @@ const DOCUMENT_KIND_PRESET_FILE_NAMES = [
   'handover.json',
   'findings.json'
 ]
+
+const DEVELOP_CYCLE_DEFINITION = {
+  name: 'develop',
+  round: {
+    steps: {
+      work: { agentPresetName: 'developer', resultDocumentKind: 'report' },
+      review: { agentPresetName: 'reviewer' }
+    }
+  }
+} as const
+
+const PIPELINE_CONFIG = {
+  pipelinePresets: {
+    'develop-and-review': { cycles: [DEVELOP_CYCLE_DEFINITION] },
+    'design-then-develop': {
+      cycles: [
+        {
+          name: 'design',
+          round: {
+            steps: {
+              work: { agentPresetName: 'architect', resultDocumentKind: 'design' },
+              review: { agentPresetName: 'reviewer' }
+            }
+          }
+        },
+        { ...DEVELOP_CYCLE_DEFINITION, givenDocuments: [{ cycleName: 'design', stepKind: 'work' }] }
+      ]
+    }
+  }
+} as const satisfies TAgentPipelineBuilderConfig
 
 describe('exportPresets', () => {
   let workingDirectory: string
@@ -116,7 +148,7 @@ describe('exportPresets', () => {
     expect(directoryNames).toStrictEqual([])
   })
 
-  it('puts the agents and the documents directories and the preset index into the output directory of the config and creates it', async () => {
+  it('puts the agents, the documents and the pipelines directories and the preset index into the output directory of the config and creates it', async () => {
     await exportPresets(
       { outputDirectory: 'build/presets', agentPresets: { reviewer: { role: 'reviewer' } } },
       { workingDirectory }
@@ -124,7 +156,9 @@ describe('exportPresets', () => {
 
     const entryNames = await readdir(path.join(workingDirectory, 'build', 'presets'))
 
-    expect(new Set(entryNames)).toStrictEqual(new Set(['agents', 'documents', 'presets.json']))
+    expect(new Set(entryNames)).toStrictEqual(
+      new Set(['agents', 'documents', 'pipelines', 'presets.json'])
+    )
   })
 
   it('lists the names of the agent presets in the order of the config and the written document kinds in the preset index', async () => {
@@ -142,6 +176,7 @@ describe('exportPresets', () => {
 
     expect(JSON.parse(fileText)).toStrictEqual({
       agentPresetNames: ['reviewer', 'frontend-developer'],
+      pipelinePresetNames: [],
       documentKinds: [
         'task',
         'plan',
@@ -266,6 +301,7 @@ describe('exportPresets', () => {
       documentKindPresetFilePaths: DOCUMENT_KIND_PRESET_FILE_NAMES.map((fileName) =>
         path.join(workingDirectory, 'static', 'documents', fileName)
       ),
+      pipelinePresetFilePaths: [],
       presetIndexFilePath: path.join(workingDirectory, 'static', 'presets.json')
     })
   })
@@ -284,5 +320,73 @@ describe('exportPresets', () => {
     const directoryNames = await readdir(workingDirectory)
 
     expect(directoryNames).toStrictEqual([])
+  })
+
+  it('writes a file named after every pipeline preset of the config into the pipelines directory', async () => {
+    await exportPresets(PIPELINE_CONFIG, { workingDirectory })
+
+    const fileNames = await readdir(path.join(workingDirectory, 'static', 'pipelines'))
+
+    expect(new Set(fileNames)).toStrictEqual(
+      new Set(['develop-and-review.json', 'design-then-develop.json'])
+    )
+  })
+
+  it('writes the built pipeline preset into its file as indented JSON', async () => {
+    await exportPresets(PIPELINE_CONFIG, { workingDirectory })
+
+    const fileText = await readFile(
+      path.join(workingDirectory, 'static', 'pipelines', 'design-then-develop.json'),
+      'utf8'
+    )
+
+    expect(fileText).toBe(
+      `${JSON.stringify(buildPipelinePresetsFromConfig(PIPELINE_CONFIG)['design-then-develop'], null, 2)}\n`
+    )
+  })
+
+  it('lists the names of the pipeline presets in the order of the config in the preset index', async () => {
+    await exportPresets(PIPELINE_CONFIG, { workingDirectory })
+
+    const fileText = await readFile(path.join(workingDirectory, 'static', 'presets.json'), 'utf8')
+
+    expect(JSON.parse(fileText)).toMatchObject({
+      pipelinePresetNames: ['develop-and-review', 'design-then-develop']
+    })
+  })
+
+  it('returns the paths of the written pipeline preset files', async () => {
+    const { pipelinePresetFilePaths } = await exportPresets(PIPELINE_CONFIG, { workingDirectory })
+
+    expect(pipelinePresetFilePaths).toStrictEqual([
+      path.join(workingDirectory, 'static', 'pipelines', 'develop-and-review.json'),
+      path.join(workingDirectory, 'static', 'pipelines', 'design-then-develop.json')
+    ])
+  })
+
+  it('writes no files when a pipeline preset of the config cannot be built', async () => {
+    const exportPromise = exportPresets(
+      {
+        pipelinePresets: {
+          'develop-and-review': {
+            cycles: [
+              {
+                ...DEVELOP_CYCLE_DEFINITION,
+                round: {
+                  steps: {
+                    ...DEVELOP_CYCLE_DEFINITION.round.steps,
+                    work: { agentPresetName: 'tester', resultDocumentKind: 'report' }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      { workingDirectory }
+    )
+
+    await expect(exportPromise).rejects.toMatchObject({ code: 'pipeline-agent-preset-not-found' })
+    expect(await readdir(workingDirectory)).toStrictEqual([])
   })
 })

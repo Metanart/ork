@@ -1,5 +1,7 @@
+import { z } from 'zod'
+
 import { pipelineRunSchema, pipelineSessionSchema } from '@/pipelines'
 
 export const workedPipelineRunSchema = pipelineRunSchema.extend({
-  workSession: pipelineSessionSchema
+  workSessions: z.array(pipelineSessionSchema)
 })

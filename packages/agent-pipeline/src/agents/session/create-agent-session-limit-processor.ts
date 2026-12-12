@@ -19,10 +19,12 @@ export function createAgentSessionLimitProcessor(
       if (shouldEndAgentSession(agentStepPlan, agentSteps, agentStepFinishTimes)) {
         abort(SESSION_END_REASON)
       }
-      selectAgentStepNotices(agentStepPlan, agentSteps).forEach((instructions) => {
-        rotateResponseMessageId?.()
-        messageList.add({ role: 'user', content: instructions }, 'input')
-      })
+      selectAgentStepNotices(agentStepPlan, agentSteps, agentStepFinishTimes).forEach(
+        (instructions) => {
+          rotateResponseMessageId?.()
+          messageList.add({ role: 'user', content: instructions }, 'input')
+        }
+      )
       return messageList
     }
   }

@@ -58,9 +58,8 @@ export function createPipelineCycle({
     id: 'work',
     inputSchema: pipelineRunSchema,
     outputSchema: workedPipelineRunSchema,
-    execute: async ({ inputData, runId }) => ({
-      ...inputData,
-      workSession: await runPipelineWorkStep({
+    execute: async ({ inputData, runId }) => {
+      const { sessions, stop } = await runPipelineWorkStep({
         ...pipelineSettings,
         runId,
         workflowId,
@@ -68,20 +67,21 @@ export function createPipelineCycle({
         cyclePreset,
         pipelineLimits
       })
-    })
+      return { ...inputData, ...(stop === undefined ? {} : { stop }), workSessions: sessions }
+    }
   })
   const reviewStep = createStep({
     id: 'review',
     inputSchema: workedPipelineRunSchema,
     outputSchema: pipelineRunSchema,
-    execute: ({ inputData: { workSession, ...pipelineRun }, runId }) =>
+    execute: ({ inputData: { workSessions, ...pipelineRun }, runId }) =>
       reviewPipelineWorkStep({
         ...pipelineSettings,
         runId,
         workflowId,
         pipelineRun,
         cyclePreset,
-        workSession,
+        workSessions,
         pipelineLimits
       })
   })

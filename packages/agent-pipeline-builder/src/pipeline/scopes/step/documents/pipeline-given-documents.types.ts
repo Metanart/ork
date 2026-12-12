@@ -50,5 +50,15 @@ export type TPipelineRoundGivenDocument = {
   description: string
 }
 
+/** The handover of the ended session of the same step that the session goes on from. A session gets it only when it goes on from an ended session. */
+export type TPipelineHandoverGivenDocument = {
+  source: 'handover'
+  /** What the document is. An adapter shows it to the session next to the file of the document. */
+  description: string
+}
+
 export type TPipelineGivenDocument =
-  TPipelineTaskGivenDocument | TPipelineCycleGivenDocument | TPipelineRoundGivenDocument
+  | TPipelineTaskGivenDocument
+  | TPipelineCycleGivenDocument
+  | TPipelineRoundGivenDocument
+  | TPipelineHandoverGivenDocument

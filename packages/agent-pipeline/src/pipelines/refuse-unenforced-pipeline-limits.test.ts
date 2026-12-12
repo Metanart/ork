@@ -161,10 +161,11 @@ describe('refuseUnenforcedPipelineLimits', () => {
     )
   })
 
-  it('refuses the session count of the pipeline that the executor enforces only for a pipeline step', () => {
+  it('refuses a session count of the pipeline that interrupts the running session', () => {
     const refuseLimits = refuseLimitsOf({
       ...DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
-      limits: { 'agent-session-count': 5 }
+      limits: { 'agent-session-count': 5 },
+      limitStopEffects: { 'agent-session-count': 'interrupt' }
     })
 
     expect(refuseLimits).toThrow(
@@ -173,7 +174,7 @@ describe('refuseUnenforcedPipelineLimits', () => {
         details: {
           scope: 'pipeline',
           limit: 'agent-session-count',
-          stopEffect: 'end-after-agent-session'
+          stopEffect: 'interrupt'
         }
       })
     )

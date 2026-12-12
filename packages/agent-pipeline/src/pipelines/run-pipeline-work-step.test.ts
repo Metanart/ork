@@ -91,11 +91,11 @@ async function runFirstDesignRound(
   })
   const { pipelineRun, designCyclePreset, stepOptions } = scriptedPipelineRun
   const firstStepOptions = { ...stepOptions, pipelineRun, cyclePreset: designCyclePreset }
-  const workSession = await runPipelineWorkStep(firstStepOptions)
+  const { sessions: workSessions } = await runPipelineWorkStep(firstStepOptions)
   const laterAgents = createScriptedPipelineAgents(laterAnswersByAgentPresetName)
   return {
     scriptedPipelineRun,
-    pipelineRun: await reviewPipelineWorkStep({ ...firstStepOptions, workSession }),
+    pipelineRun: await reviewPipelineWorkStep({ ...firstStepOptions, workSessions }),
     laterAgents,
     laterStepOptions: {
       ...stepOptions,
@@ -142,8 +142,8 @@ async function runDesignRounds(
     pipelineRun,
     cyclePreset: scriptedPipelineRun.designCyclePreset
   }
-  const workSession = await runPipelineWorkStep(roundStepOptions)
-  const reviewedRun = await reviewPipelineWorkStep({ ...roundStepOptions, workSession })
+  const { sessions: workSessions } = await runPipelineWorkStep(roundStepOptions)
+  const reviewedRun = await reviewPipelineWorkStep({ ...roundStepOptions, workSessions })
   return runDesignRounds(scriptedPipelineRun, reviewedRun, laterDesignRounds)
 }
 
@@ -202,7 +202,9 @@ describe('runPipelineWorkStep', () => {
       architect: ARCHITECT_ANSWERS_WITH_DESIGN
     })
 
-    const workSession = await runPipelineWorkStep({
+    const {
+      sessions: [workSession]
+    } = await runPipelineWorkStep({
       ...stepOptions,
       pipelineRun,
       cyclePreset: designCyclePreset
@@ -222,13 +224,15 @@ describe('runPipelineWorkStep', () => {
       architect: ARCHITECT_ANSWERS_WITH_DESIGN
     })
 
-    const workSession = await runPipelineWorkStep({
+    const {
+      sessions: [workSession]
+    } = await runPipelineWorkStep({
       ...stepOptions,
       pipelineRun,
       cyclePreset: designCyclePreset
     })
 
-    expect(workSession.finishedDocuments).toEqual([
+    expect(workSession?.finishedDocuments).toEqual([
       { kind: 'design', path: 'sessions/001-architect/documents/design.md' }
     ])
   })
@@ -253,7 +257,9 @@ describe('runPipelineWorkStep', () => {
       architect: ARCHITECT_ANSWERS_WITH_DESIGN
     })
 
-    const workSession = await runPipelineWorkStep({
+    const {
+      sessions: [workSession]
+    } = await runPipelineWorkStep({
       ...stepOptions,
       pipelineRun,
       cyclePreset: designCyclePreset
@@ -342,7 +348,7 @@ describe('runPipelineWorkStep', () => {
       agentStepLimit: 2
     })
 
-    expect(await readTaskJournal(taskFolder)).toMatchObject([
+    expect((await readTaskJournal(taskFolder)).slice(0, 2)).toMatchObject([
       { type: 'session-started' },
       { type: 'session-finished', status: 'agent-step-limit' }
     ])
@@ -351,7 +357,7 @@ describe('runPipelineWorkStep', () => {
   it('records in the journal of the task that the same steps in a row ended the session', async () => {
     const { taskFolder } = await runArchitectWorkStep([READ_TASK, READ_TASK, READ_TASK], {})
 
-    expect(await readTaskJournal(taskFolder)).toMatchObject([
+    expect((await readTaskJournal(taskFolder)).slice(0, 2)).toMatchObject([
       { type: 'session-started' },
       { type: 'session-finished', status: 'repeated-agent-step-limit' }
     ])
@@ -362,7 +368,7 @@ describe('runPipelineWorkStep', () => {
       usage: { inputTokens: 12, outputTokens: 5, totalTokens: 20, cachedInputTokens: 8 }
     })
 
-    expect(await readTaskJournal(taskFolder)).toMatchObject([
+    expect((await readTaskJournal(taskFolder)).slice(0, 2)).toMatchObject([
       { type: 'session-started' },
       {
         type: 'session-finished',

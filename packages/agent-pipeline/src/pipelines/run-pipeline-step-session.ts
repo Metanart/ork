@@ -13,6 +13,7 @@ export async function runPipelineStepSession({
   cyclePreset,
   stepKind,
   currentRoundSessions,
+  handoverSession,
   runId,
   workflowId,
   tasksDirectory,
@@ -32,7 +33,8 @@ export async function runPipelineStepSession({
     cycleRun,
     stepPreset,
     taskFile: taskFolder.taskFile,
-    currentRoundSessions
+    currentRoundSessions,
+    handoverSession
   })
   const tokenAllowance = resolvePipelineTokenAllowance({
     pipelineRun,

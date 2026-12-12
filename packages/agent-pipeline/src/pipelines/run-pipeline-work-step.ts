@@ -1,8 +1,8 @@
-import type { TPipelineSession, TRunPipelineWorkStepOptions } from './pipeline-run.types.js'
-import { runPipelineStepSession } from './run-pipeline-step-session.js'
+import type { TPipelineStepRun, TRunPipelineWorkStepOptions } from './pipeline-run.types.js'
+import { runPipelineStep } from './run-pipeline-step.js'
 
 export function runPipelineWorkStep(
   options: TRunPipelineWorkStepOptions
-): Promise<TPipelineSession> {
-  return runPipelineStepSession({ ...options, stepKind: 'work', currentRoundSessions: [] })
+): Promise<TPipelineStepRun> {
+  return runPipelineStep({ ...options, stepKind: 'work', currentRoundSessions: [] })
 }

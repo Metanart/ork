@@ -9,9 +9,9 @@ import type {
 import { countPipelineSessionTokens, listPipelineSessions } from './pipeline-run-usage.js'
 
 const STARTING_SCOPES_WITHHELD_BY_STOP_EFFECT = {
-  interrupt: ['pipeline-step', 'round', 'cycle'],
-  'end-after-agent-step': ['pipeline-step', 'round', 'cycle'],
-  'end-after-agent-session': ['pipeline-step', 'round', 'cycle'],
+  interrupt: ['agent-session', 'pipeline-step', 'round', 'cycle'],
+  'end-after-agent-step': ['agent-session', 'pipeline-step', 'round', 'cycle'],
+  'end-after-agent-session': ['agent-session', 'pipeline-step', 'round', 'cycle'],
   'end-after-pipeline-step': ['pipeline-step', 'round', 'cycle'],
   'end-after-round': ['round', 'cycle'],
   'end-after-cycle': ['cycle']
@@ -29,13 +29,24 @@ function countSpentPipelineTokens({ pipelineRun }: TCountPipelineLimitUsageOptio
 }
 
 function countStartedPipelineSteps({ pipelineRun }: TCountPipelineLimitUsageOptions): number {
+  return pipelineRun.cycles
+    .flatMap(({ rounds }) => rounds)
+    .reduce(
+      (stepCount, { sessions }) =>
+        stepCount + new Set(sessions.map(({ stepKind }) => stepKind)).size,
+      0
+    )
+}
+
+function countStartedAgentSessions({ pipelineRun }: TCountPipelineLimitUsageOptions): number {
   return listPipelineSessions(pipelineRun).length
 }
 
 const PIPELINE_LIMIT_USAGE_COUNTERS = [
   { limit: 'duration', countUsage: measurePipelineDuration },
   { limit: 'token-count', countUsage: countSpentPipelineTokens },
-  { limit: 'pipeline-step-count', countUsage: countStartedPipelineSteps }
+  { limit: 'pipeline-step-count', countUsage: countStartedPipelineSteps },
+  { limit: 'agent-session-count', countUsage: countStartedAgentSessions }
 ] as const satisfies readonly TPipelineLimitUsageCounter[]
 
 function isStartingScopeWithheld(

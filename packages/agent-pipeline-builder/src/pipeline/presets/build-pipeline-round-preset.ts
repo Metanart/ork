@@ -1,5 +1,7 @@
 import { buildLimitSettings } from '../../shared/limits/build-limit-settings.js'
 import { buildRecordFromKeys } from '../../shared/records/build-record-from-keys.js'
+import { ESCALATING_STOP_HANDLERS } from '../../shared/stops/escalating-stop-handlers.js'
+import type { TCommonStopHandlerSetting } from '../../shared/stops/stop-handlers.types.js'
 import { DEFAULT_PIPELINE_ROUND_LIMIT_INSTRUCTIONS } from '../scopes/round/limits/pipeline-round-limit-instructions.js'
 import { DEFAULT_PIPELINE_ROUND_LIMIT_MAXIMUMS } from '../scopes/round/limits/pipeline-round-limit-maximums.js'
 import { DEFAULT_PIPELINE_ROUND_LIMIT_STOP_EFFECTS } from '../scopes/round/limits/pipeline-round-limit-stop-effects.js'
@@ -16,6 +18,7 @@ import type {
 } from './pipeline-presets.types.js'
 import { resolvePipelineResultDocumentKindByStepKind } from './resolve-pipeline-result-document-kind-by-step-kind.js'
 import { resolvePipelineScopeLimitInstructions } from './resolve-pipeline-scope-limit-instructions.js'
+import { resolvePipelineStopHandlers } from './resolve-pipeline-stop-handlers.js'
 
 export function buildPipelineRoundPreset(
   parameters: TPipelineRoundPresetBuildParameters
@@ -47,6 +50,11 @@ export function buildPipelineRoundPreset(
 
   return {
     limits: limitSettings,
+    stopHandlers: resolvePipelineStopHandlers<TCommonStopHandlerSetting>({
+      defaultStopHandlers: ESCALATING_STOP_HANDLERS,
+      customStopHandlers: roundDefinition.stopHandlers ?? {},
+      scopeDetails: { scope: 'round', cycleName }
+    }),
     steps: buildRecordFromKeys(PIPELINE_STEP_KINDS, (stepKind) =>
       buildPipelineStepPreset({
         cycleName,

@@ -1,6 +1,10 @@
 import { z } from 'zod'
 
-import { limitMaximumSchema } from '../../../../shared/limits/limits.schemas.js'
+import {
+  limitMaximumSchema,
+  limitSettingMaximumSchema,
+  limitUnitSchema
+} from '../../../../shared/limits/limits.schemas.js'
 import { pipelineCycleStopEffectSchema } from '../stops/pipeline-cycle-stop-effects.schemas.js'
 
 import { PIPELINE_CYCLE_LIMITS } from './pipeline-cycle-limits.js'
@@ -15,4 +19,15 @@ export const pipelineCycleLimitMaximumsDefinitionSchema = z.partialRecord(
 export const pipelineCycleLimitStopEffectsDefinitionSchema = z.partialRecord(
   pipelineCycleLimitSchema,
   pipelineCycleStopEffectSchema
+)
+
+export const pipelineCycleLimitSettingsSchema = z.record(
+  pipelineCycleLimitSchema,
+  z
+    .strictObject({
+      maximum: limitSettingMaximumSchema,
+      unit: limitUnitSchema,
+      stopEffect: pipelineCycleStopEffectSchema
+    })
+    .nullable()
 )

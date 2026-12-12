@@ -45,6 +45,20 @@ export const DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION = {
   ]
 } as const satisfies TPipelinePresetDefinition
 
+export const DEVELOP_AND_REVIEW_PIPELINE_PRESET_DEFINITION = {
+  cycles: [
+    {
+      name: 'develop',
+      round: {
+        steps: {
+          work: { agentPresetName: 'developer', resultDocumentKind: 'report' },
+          review: { agentPresetName: 'reviewer' }
+        }
+      }
+    }
+  ]
+} as const satisfies TPipelinePresetDefinition
+
 export type TOpenScriptedPipelineRunOptions = {
   readonly tasksDirectory: string
   readonly answersByAgentPresetName?: TScriptedAnswersByAgentPresetName

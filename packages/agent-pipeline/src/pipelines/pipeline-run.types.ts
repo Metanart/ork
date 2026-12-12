@@ -8,6 +8,8 @@ import type {
   TPipelinePreset,
   TPipelineStepKind,
   TPipelineStepPreset,
+  TPipelineStepStopHandlerSetting,
+  TStopHandlerTrigger,
   TWrittenDocumentKind
 } from '@metanart/agent-pipeline-builder'
 
@@ -84,13 +86,48 @@ export type TRunPipelineWorkStepOptions = TWorkflowRunIds &
   }
 
 export type TReviewPipelineWorkStepOptions = TRunPipelineWorkStepOptions & {
-  /** The session of the work step in the round that the review step ends. */
-  readonly workSession: TPipelineSession
+  /** The sessions of the work step in the round that the review step ends. */
+  readonly workSessions: readonly TPipelineSession[]
 }
 
-export type TRunPipelineStepSessionOptions = TRunPipelineWorkStepOptions & {
+export type TRunPipelineStepOptions = TRunPipelineWorkStepOptions & {
   readonly stepKind: TPipelineStepKind
   readonly currentRoundSessions: readonly TPipelineSession[]
+}
+
+export type TRunPipelineStepSessionOptions = TRunPipelineStepOptions & {
+  readonly handoverSession: TPipelineSession | undefined
+}
+
+export type TPipelineStepRun = {
+  readonly sessions: TPipelineSession[]
+  readonly stop?: TPipelineStop
+}
+
+export type TPipelineStepRepeat = {
+  readonly trigger: TStopHandlerTrigger
+  readonly handlerIndex: number
+}
+
+export type TPipelineStepProgress = {
+  readonly sessions: readonly TPipelineSession[]
+  readonly repeats: readonly TPipelineStepRepeat[]
+  readonly handoverSession: TPipelineSession | undefined
+}
+
+export type TIndexedPipelineStepStopHandler = {
+  readonly stopHandler: TPipelineStepStopHandlerSetting
+  readonly handlerIndex: number
+}
+
+export type TCountPipelineStepRepeats = (handlerIndex: number) => number
+
+export type TPipelineStopHandlerScope = {
+  readonly scopeDetails: TPipelineLimitScopeDetails
+  readonly stopHandlers: Readonly<
+    Record<TStopHandlerTrigger, readonly { readonly handler: string }[]>
+  >
+  readonly supportedStopHandlers: Readonly<Record<TStopHandlerTrigger, readonly string[]>>
 }
 
 export type TRunPipelineSessionOptions = TWorkflowRunIds & {
@@ -113,10 +150,14 @@ export type TResolvePipelineGivenDocumentsOptions = {
   readonly stepPreset: TPipelineStepPreset
   readonly taskFile: string
   readonly currentRoundSessions: readonly TPipelineSession[]
+  readonly handoverSession: TPipelineSession | undefined
 }
 
 /** A given document that a step of the pipeline wrote. */
-export type TStepGivenDocument = Exclude<TPipelineGivenDocument, { source: 'task' }>
+export type TStepGivenDocument = Exclude<
+  TPipelineGivenDocument,
+  { source: 'task' } | { source: 'handover' }
+>
 
 /** The sessions of the round that a given document of a step comes from. */
 export type TStepGivenDocumentSource = {
@@ -159,6 +200,7 @@ export type TPipelineErrorCode =
   | 'PIPELINE_DOCUMENT_MISSING'
   | 'PIPELINE_LIMIT_NOT_ENFORCED'
   | 'PIPELINE_REPOSITORY_MISSING'
+  | 'PIPELINE_STOP_HANDLER_NOT_SUPPORTED'
   | 'PIPELINE_WORK_FOLDER_CONFLICT'
 
 export type TPipelineErrorDetails = Readonly<Record<string, string>>
@@ -213,7 +255,8 @@ export type TPipelineLimitScopeSettings = {
   readonly limitSettings: Readonly<Record<string, { readonly stopEffect: string } | null>>
 }
 
-export type TPipelineStartingScope = Exclude<TPipelineLimitScopeDetails['scope'], 'pipeline'>
+export type TPipelineStartingScope =
+  Exclude<TPipelineLimitScopeDetails['scope'], 'pipeline'> | 'agent-session'
 
 export type TCountPipelineLimitUsageOptions = Pick<
   TStopPipelineRunAtLimitsOptions,
@@ -221,7 +264,7 @@ export type TCountPipelineLimitUsageOptions = Pick<
 >
 
 export type TPipelineLimitUsageCounter = {
-  readonly limit: TPipelineStop['limit']
+  readonly limit: Extract<TPipelineStop, { scope: 'pipeline' }>['limit']
   readonly countUsage: (options: TCountPipelineLimitUsageOptions) => number
 }
 

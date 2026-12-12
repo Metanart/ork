@@ -23,6 +23,12 @@ export type TAgentPipelineBuilderErrorCode =
   | 'pipeline-step-agent-without-tool'
   /** The agent of a step of a pipeline does not write the result document of the step. */
   | 'pipeline-step-agent-without-result-document'
+  /** A step of a pipeline starts a next session from the handover of an agent that does not write a handover. */
+  | 'pipeline-step-agent-without-handover'
+  /** A stop handler waits for a repeat that its list does not have: no repeat comes at or after a handler that runs while repeats remain, or before a handler that runs once they are exhausted. */
+  | 'pipeline-stop-handler-without-repeat'
+  /** A value that is read as a built pipeline preset is not one: a field is missing, unknown or of a wrong kind. */
+  | 'invalid-pipeline-preset'
   /** No config file is in the working directory or at the given path. */
   | 'config-file-not-found'
   /** The config file is there, but it does not run. */

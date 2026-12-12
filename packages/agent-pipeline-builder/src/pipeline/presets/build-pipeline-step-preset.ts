@@ -4,9 +4,11 @@ import { AgentPipelineBuilderError } from '../../errors/agent-pipeline-builder-e
 import { buildLimitSettings } from '../../shared/limits/build-limit-settings.js'
 import {
   buildPipelineRoundGivenDocumentDescription,
+  PIPELINE_HANDOVER_GIVEN_DOCUMENT_DESCRIPTION,
   PIPELINE_TASK_GIVEN_DOCUMENT_DESCRIPTION
 } from '../scopes/step/documents/pipeline-given-document-descriptions.js'
 import type {
+  TPipelineHandoverGivenDocument,
   TPipelineRoundGivenDocument,
   TPipelineRoundGivenDocumentDefinition
 } from '../scopes/step/documents/pipeline-given-documents.types.js'
@@ -19,6 +21,11 @@ import { PIPELINE_STEP_LIMIT_UNIT_BY_LIMIT } from '../scopes/step/limits/pipelin
 import { PIPELINE_STEP_LIMITS } from '../scopes/step/limits/pipeline-step-limits.js'
 import type { TPipelineStepLimit } from '../scopes/step/limits/pipeline-step-limits.types.js'
 import type { TPipelineStepStopEffect } from '../scopes/step/stops/pipeline-step-stop-effects.types.js'
+import { DEFAULT_PIPELINE_STEP_STOP_HANDLERS } from '../scopes/step/stops/pipeline-step-stop-handlers.js'
+import type {
+  TPipelineStepStopHandlerSetting,
+  TPipelineStepStopHandlerSettings
+} from '../scopes/step/stops/pipeline-step-stop-handlers.types.js'
 
 import { buildPipelineStepSessionTask } from './build-pipeline-step-session-task.js'
 import type {
@@ -26,6 +33,7 @@ import type {
   TPipelineStepPresetBuildParameters
 } from './pipeline-presets.types.js'
 import { resolvePipelineScopeLimitInstructions } from './resolve-pipeline-scope-limit-instructions.js'
+import { resolvePipelineStopHandlers } from './resolve-pipeline-stop-handlers.js'
 
 function findStepAgentPreset(parameters: TPipelineStepPresetBuildParameters): TAgentPreset {
   const { cycleName, stepKind, stepDefinition, agentPresetByName } = parameters
@@ -103,6 +111,36 @@ function buildRoundGivenDocuments(
   })
 }
 
+function startsNextSessionFromHandover(stopHandlers: TPipelineStepStopHandlerSettings): boolean {
+  return Object.values(stopHandlers).some((handlerSettings) =>
+    handlerSettings.some(({ handler }) => handler === 'start-next-from-handover')
+  )
+}
+
+function assertStepAgentHandover(
+  agentPreset: TAgentPreset,
+  parameters: TPipelineStepPresetBuildParameters
+): void {
+  const { cycleName, stepKind, stepDefinition } = parameters
+
+  if (!agentPreset.writtenDocumentKinds.includes('handover')) {
+    throw new AgentPipelineBuilderError({
+      code: 'pipeline-step-agent-without-handover',
+      message:
+        'The stop handlers of the step start a next session from the handover, and the agent of the step does not write a handover: give the agent the handover document kind or set other stop handlers for the step.',
+      details: { cycleName, stepKind, agentPresetName: stepDefinition.agentPresetName }
+    })
+  }
+}
+
+function buildHandoverGivenDocuments(
+  hasHandoverGivenDocument: boolean
+): readonly TPipelineHandoverGivenDocument[] {
+  return hasHandoverGivenDocument
+    ? [{ source: 'handover', description: PIPELINE_HANDOVER_GIVEN_DOCUMENT_DESCRIPTION }]
+    : []
+}
+
 export function buildPipelineStepPreset(
   parameters: TPipelineStepPresetBuildParameters
 ): TPipelineStepPreset {
@@ -110,6 +148,21 @@ export function buildPipelineStepPreset(
 
   assertStepAgentTools(agentPreset, parameters)
   assertStepAgentResultDocument(agentPreset, parameters)
+
+  const stopHandlers = resolvePipelineStopHandlers<TPipelineStepStopHandlerSetting>({
+    defaultStopHandlers: DEFAULT_PIPELINE_STEP_STOP_HANDLERS,
+    customStopHandlers: parameters.stepDefinition.stopHandlers ?? {},
+    scopeDetails: {
+      scope: 'pipeline-step',
+      cycleName: parameters.cycleName,
+      stepKind: parameters.stepKind
+    }
+  })
+  const hasHandoverGivenDocument = startsNextSessionFromHandover(stopHandlers)
+
+  if (hasHandoverGivenDocument) {
+    assertStepAgentHandover(agentPreset, parameters)
+  }
 
   const limitSettings = buildLimitSettings<TPipelineStepLimit, TPipelineStepStopEffect>({
     limits: PIPELINE_STEP_LIMITS,
@@ -127,7 +180,8 @@ export function buildPipelineStepPreset(
     givenDocuments: [
       { source: 'task', description: PIPELINE_TASK_GIVEN_DOCUMENT_DESCRIPTION },
       ...parameters.cycleGivenDocuments,
-      ...buildRoundGivenDocuments(parameters)
+      ...buildRoundGivenDocuments(parameters),
+      ...buildHandoverGivenDocuments(hasHandoverGivenDocument)
     ],
     limitInstructions: [
       ...parameters.upperScopeLimitInstructions,
@@ -137,6 +191,7 @@ export function buildPipelineStepPreset(
         defaultInstructions: DEFAULT_PIPELINE_STEP_LIMIT_INSTRUCTIONS
       })
     ],
-    limits: limitSettings
+    limits: limitSettings,
+    stopHandlers
   }
 }

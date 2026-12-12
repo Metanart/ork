@@ -137,7 +137,7 @@ describe('buildAgentPreset', () => {
 
   it('puts the instructions of the default document kinds of the role after the role instructions', () => {
     const agentPreset = buildAgentPreset({
-      role: 'architect',
+      role: 'manager',
       step: STEP_WITHOUT_LIMITS,
       session: SESSION_WITHOUT_LIMITS,
       toolCall: TOOL_CALL_WITHOUT_LIMITS
@@ -145,9 +145,10 @@ describe('buildAgentPreset', () => {
 
     expect(agentPreset.instructions).toBe(
       [
-        DEFAULT_AGENT_ROLE_INSTRUCTIONS.architect,
-        buildDocumentKindInstructions(buildDocumentKindPreset('design')),
-        buildDocumentKindInstructions(buildDocumentKindPreset('findings'))
+        DEFAULT_AGENT_ROLE_INSTRUCTIONS.manager,
+        buildDocumentKindInstructions(buildDocumentKindPreset('task')),
+        buildDocumentKindInstructions(buildDocumentKindPreset('plan')),
+        buildDocumentKindInstructions(buildDocumentKindPreset('design'))
       ].join('\n\n')
     )
   })
@@ -289,7 +290,7 @@ describe('buildAgentPreset', () => {
   })
 
   it('announces no stop of the session to an agent without the handover notice', () => {
-    const agentPreset = buildAgentPreset({ role: 'architect' })
+    const agentPreset = buildAgentPreset({ role: 'manager' })
 
     expect(agentPreset.instructions).not.toContain(
       DEFAULT_AGENT_SESSION_STOP_ANNOUNCEMENT_INSTRUCTIONS

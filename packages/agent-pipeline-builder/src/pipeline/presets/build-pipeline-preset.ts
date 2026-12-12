@@ -1,6 +1,8 @@
 import type { TAgentPresetByName } from '../../agent/presets/agent-presets.types.js'
 import { AgentPipelineBuilderError } from '../../errors/agent-pipeline-builder-error.js'
 import { buildLimitSettings } from '../../shared/limits/build-limit-settings.js'
+import { ESCALATING_STOP_HANDLERS } from '../../shared/stops/escalating-stop-handlers.js'
+import type { TCommonStopHandlerSetting } from '../../shared/stops/stop-handlers.types.js'
 import { DEFAULT_PIPELINE_LIMIT_INSTRUCTIONS } from '../scopes/pipeline/limits/pipeline-limit-instructions.js'
 import { DEFAULT_PIPELINE_LIMIT_MAXIMUMS } from '../scopes/pipeline/limits/pipeline-limit-maximums.js'
 import { DEFAULT_PIPELINE_LIMIT_STOP_EFFECTS } from '../scopes/pipeline/limits/pipeline-limit-stop-effects.js'
@@ -16,6 +18,7 @@ import type {
   TPipelinePresetDefinition
 } from './pipeline-presets.types.js'
 import { resolvePipelineScopeLimitInstructions } from './resolve-pipeline-scope-limit-instructions.js'
+import { resolvePipelineStopHandlers } from './resolve-pipeline-stop-handlers.js'
 
 function assertUniquePipelineCycleNames(
   cycleDefinitions: readonly TPipelineCyclePresetDefinition[]
@@ -58,6 +61,11 @@ export function buildPipelinePreset(
 
   return {
     limits: limitSettings,
+    stopHandlers: resolvePipelineStopHandlers<TCommonStopHandlerSetting>({
+      defaultStopHandlers: ESCALATING_STOP_HANDLERS,
+      customStopHandlers: definition.stopHandlers ?? {},
+      scopeDetails: { scope: 'pipeline' }
+    }),
     cycles: definition.cycles.map((cycleDefinition, cycleIndex) =>
       buildPipelineCyclePreset({
         cycleDefinition,

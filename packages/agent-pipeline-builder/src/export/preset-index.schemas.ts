@@ -1,6 +1,9 @@
 import { z } from 'zod'
 
-import { agentPresetNameSchema } from '../config/agent-pipeline-builder-config.schemas.js'
+import {
+  agentPresetNameSchema,
+  pipelinePresetNameSchema
+} from '../config/agent-pipeline-builder-config.schemas.js'
 import { writtenDocumentKindSchema } from '../document/kinds/document-kinds.schemas.js'
 import { WRITTEN_DOCUMENT_KINDS } from '../document/kinds/written-document-kinds.js'
 
@@ -25,5 +28,6 @@ const presetIndexDocumentKindsSchema = z
 
 export const presetIndexSchema = z.strictObject({
   agentPresetNames: z.array(agentPresetNameSchema).readonly(),
+  pipelinePresetNames: z.array(pipelinePresetNameSchema).readonly(),
   documentKinds: presetIndexDocumentKindsSchema
 })

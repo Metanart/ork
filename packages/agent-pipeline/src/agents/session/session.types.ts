@@ -68,6 +68,12 @@ export type TAgentStepPlan = {
   readonly repeatedAgentStepLimit: number
   readonly agentStepWarning: TAgentSessionLimitWarning | undefined
   readonly repeatedAgentStepWarning: TAgentSessionLimitWarning | undefined
+  readonly durationLimitEnd: number
+  readonly tokenLimit: number
+  readonly toolCallLimit: number
+  readonly durationWarning: TAgentSessionLimitWarning | undefined
+  readonly tokenWarning: TAgentSessionLimitWarning | undefined
+  readonly toolCallWarning: TAgentSessionLimitWarning | undefined
   readonly stopNotice: TAgentSessionStopNotice | undefined
   readonly tokenAllowance: number
   readonly deadline: number
@@ -81,6 +87,12 @@ export type TAgentSessionStop = {
   readonly endReason: TAgentSessionStopEndReason
   readonly agentStepCount: number
   readonly reservedAgentStepCount: number
+}
+
+export type TAgentSessionUsageLimit = {
+  readonly endReason: TAgentSessionStopEndReason
+  readonly usageByAgentStep: readonly number[]
+  readonly maximum: number
 }
 
 export type TAgentSessionOutcome = {

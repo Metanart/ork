@@ -191,7 +191,7 @@ describe('buildAgentPreset', () => {
   it.each([
     { role: 'developer', expectedWrittenDocumentKinds: ['report', 'handover'] },
     { role: 'reviewer', expectedWrittenDocumentKinds: ['findings', 'handover'] },
-    { role: 'architect', expectedWrittenDocumentKinds: ['design', 'findings'] },
+    { role: 'architect', expectedWrittenDocumentKinds: ['design', 'findings', 'handover'] },
     { role: 'manager', expectedWrittenDocumentKinds: ['task', 'plan', 'design'] }
   ] as const)(
     'gives the $role the document kinds it writes by default',

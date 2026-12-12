@@ -23,6 +23,10 @@ const ENFORCED_PIPELINE_LIMITS = [
   { scope: 'pipeline', limit: 'pipeline-step-count', stopEffect: 'end-after-pipeline-step' },
   { scope: 'pipeline', limit: 'pipeline-step-count', stopEffect: 'end-after-round' },
   { scope: 'pipeline', limit: 'pipeline-step-count', stopEffect: 'end-after-cycle' },
+  { scope: 'pipeline', limit: 'agent-session-count', stopEffect: 'end-after-agent-session' },
+  { scope: 'pipeline', limit: 'agent-session-count', stopEffect: 'end-after-pipeline-step' },
+  { scope: 'pipeline', limit: 'agent-session-count', stopEffect: 'end-after-round' },
+  { scope: 'pipeline', limit: 'agent-session-count', stopEffect: 'end-after-cycle' },
   { scope: 'cycle', limit: 'round-count', stopEffect: 'end-after-round' },
   { scope: 'pipeline-step', limit: 'agent-session-count', stopEffect: 'end-after-agent-session' }
 ] as const satisfies readonly TEnforcedPipelineLimit[]

@@ -5,6 +5,6 @@ export const ARCHITECT_AGENT_PRESET_DEFINITION = {
   model: { tier: 'strong', effort: 'high' },
   tools: ['finish-document'],
   capabilities: ['read-files'],
-  writtenDocumentKinds: ['design', 'findings'],
+  writtenDocumentKinds: ['design', 'findings', 'handover'],
   step: { limits: { 'input-token-count': 160_000 } }
 } as const satisfies TAgentPresetDefinition
