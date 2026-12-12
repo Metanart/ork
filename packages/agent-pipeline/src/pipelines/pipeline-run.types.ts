@@ -104,6 +104,7 @@ export type TRunPipelineSessionOptions = TWorkflowRunIds & {
   readonly givenDocuments: readonly TGivenDocument[]
   readonly limitInstructions: readonly string[]
   readonly tokenAllowance?: number
+  readonly deadline?: number
 }
 
 export type TResolvePipelineGivenDocumentsOptions = {
@@ -223,6 +224,11 @@ export type TPipelineLimitUsageCounter = {
   readonly limit: TPipelineStop['limit']
   readonly countUsage: (options: TCountPipelineLimitUsageOptions) => number
 }
+
+export type TResolvePipelineDeadlineOptions = Pick<
+  TResolvePipelineTokenAllowanceOptions,
+  'pipelineRun' | 'pipelineLimits'
+>
 
 export type TResolvePipelineTokenAllowanceOptions = {
   readonly pipelineRun: TPipelineRun

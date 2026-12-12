@@ -9,6 +9,7 @@ import type {
 } from './pipeline-run.types.js'
 
 const ENFORCED_PIPELINE_LIMITS = [
+  { scope: 'pipeline', limit: 'duration', stopEffect: 'end-after-agent-step' },
   { scope: 'pipeline', limit: 'duration', stopEffect: 'end-after-agent-session' },
   { scope: 'pipeline', limit: 'duration', stopEffect: 'end-after-pipeline-step' },
   { scope: 'pipeline', limit: 'duration', stopEffect: 'end-after-round' },

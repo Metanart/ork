@@ -26,6 +26,12 @@ export type TRunAgentSessionOptions = TSessionDirectories & {
   /** Texts about the limits of the scopes that the session runs in, such as a step of a pipeline. The agent gets them after its instructions. */
   readonly limitInstructions?: readonly string[]
   readonly tokenAllowance?: number
+  readonly deadline?: number
+}
+
+export type TAgentSessionAllowances = {
+  readonly tokenAllowance: number | undefined
+  readonly deadline: number | undefined
 }
 
 export type TAgentSessionEndReason = (typeof AGENT_SESSION_END_REASONS)[number]
@@ -64,6 +70,11 @@ export type TAgentStepPlan = {
   readonly repeatedAgentStepWarning: TAgentSessionLimitWarning | undefined
   readonly stopNotice: TAgentSessionStopNotice | undefined
   readonly tokenAllowance: number
+  readonly deadline: number
+}
+
+export type TAgentStepClock = {
+  readonly recordFinishTimes: (agentStepCount: number) => readonly number[]
 }
 
 export type TAgentSessionStop = {

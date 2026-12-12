@@ -9,6 +9,7 @@ import type {
 import {
   AGENT_ENDED_SESSION_END_REASON,
   AGENT_SESSION_LIMIT_BY_END_REASON,
+  DEADLINE_SESSION_END_REASON,
   TOKEN_ALLOWANCE_SESSION_END_REASON
 } from './pipeline-run-ends.js'
 
@@ -21,6 +22,9 @@ function resolveSessionEnd(
   }
   if (endReason === TOKEN_ALLOWANCE_SESSION_END_REASON) {
     return { type: 'stop', scope: 'pipeline', limit: 'token-count' }
+  }
+  if (endReason === DEADLINE_SESSION_END_REASON) {
+    return { type: 'stop', scope: 'pipeline', limit: 'duration' }
   }
   return {
     type: 'stop',
