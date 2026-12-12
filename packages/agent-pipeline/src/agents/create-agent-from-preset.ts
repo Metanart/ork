@@ -13,9 +13,7 @@ import { refuseUnenforcedAgentLimits } from './refuse-unenforced-agent-limits.js
 
 const TOOL_CALL_CONCURRENCY = 1
 
-const PROMPT_CACHE_PROVIDER_OPTIONS = {
-  anthropic: { cacheControl: { type: 'ephemeral' } }
-} as const
+const PROMPT_CACHE_CONTROL = { type: 'ephemeral' } as const
 
 const resolveModelByName: TAgentModelResolver = (modelName) => modelName
 
@@ -53,7 +51,12 @@ export function createAgentFromPreset({
     tools: createAgentTools({ agentPresetName, agentPreset, documentKindPresetByKind }),
     defaultOptions: {
       toolCallConcurrency: TOOL_CALL_CONCURRENCY,
-      providerOptions: PROMPT_CACHE_PROVIDER_OPTIONS
+      providerOptions: {
+        anthropic: {
+          cacheControl: PROMPT_CACHE_CONTROL,
+          ...(model.effort === null ? {} : { effort: model.effort })
+        }
+      }
     },
     workspace: async ({ requestContext }) => {
       const sessionDirectory = findSessionDirectory(requestContext)
