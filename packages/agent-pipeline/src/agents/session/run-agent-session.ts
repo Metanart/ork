@@ -4,7 +4,7 @@ import { openGivenDocuments } from '../given-documents/open-given-documents.js'
 import { buildSessionInstructions } from '../instructions/build-session-instructions.js'
 import { readSessionVerdict } from '../verdict/read-session-verdict.js'
 
-import { findAgentSessionStop } from './agent-session-limits.js'
+import { findAgentSessionEnd } from './agent-session-limits.js'
 import { createAgentSessionLimitProcessor } from './create-agent-session-limit-processor.js'
 import { planAgentSteps } from './plan-agent-steps.js'
 import { readAgentStepsOfAnswer } from './read-agent-steps.js'
@@ -19,10 +19,11 @@ export async function runAgentSession({
   sessionDirectory,
   workDirectory,
   givenDocuments = [],
-  limitInstructions = []
+  limitInstructions = [],
+  tokenAllowance
 }: TRunAgentSessionOptions): Promise<TAgentSessionOutcome> {
   const { writtenDocumentKinds, session } = agentPreset
-  const agentStepPlan = planAgentSteps(session)
+  const agentStepPlan = planAgentSteps(session, tokenAllowance)
   await openGivenDocuments({
     sessionDirectory,
     givenDocumentPaths: givenDocuments.map((givenDocument) => givenDocument.path)
@@ -37,9 +38,9 @@ export async function runAgentSession({
     inputProcessors: [createAgentSessionLimitProcessor(agentStepPlan)],
     system: buildSessionInstructions({ givenDocuments, limitInstructions })
   })
-  const sessionStop = findAgentSessionStop(agentStepPlan, readAgentStepsOfAnswer(answer.steps))
+  const sessionEnd = findAgentSessionEnd(agentStepPlan, readAgentStepsOfAnswer(answer.steps))
   return {
-    endReason: sessionStop?.endReason ?? 'agent-ended',
+    endReason: sessionEnd?.endReason ?? 'agent-ended',
     finishedDocumentKinds: await readFinishedDocumentKinds({
       sessionDirectory,
       writtenDocumentKinds

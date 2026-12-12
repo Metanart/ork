@@ -8,6 +8,8 @@ import type { TAgentSessionEndReason } from '@/agents'
 
 export const AGENT_ENDED_SESSION_END_REASON = 'agent-ended' satisfies TAgentSessionEndReason
 
+export const TOKEN_ALLOWANCE_SESSION_END_REASON = 'token-allowance' satisfies TAgentSessionEndReason
+
 export const PIPELINE_STOP_LIMITS = [
   'token-count',
   'pipeline-step-count'
@@ -22,7 +24,10 @@ export const AGENT_SESSION_LIMIT_BY_END_REASON = {
   'repeated-agent-step-limit': 'repeated-agent-step-count'
 } as const satisfies Readonly<
   Record<
-    Exclude<TAgentSessionEndReason, typeof AGENT_ENDED_SESSION_END_REASON>,
+    Exclude<
+      TAgentSessionEndReason,
+      typeof AGENT_ENDED_SESSION_END_REASON | typeof TOKEN_ALLOWANCE_SESSION_END_REASON
+    >,
     keyof TAgentPreset['session']['limits']
   >
 >

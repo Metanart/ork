@@ -18,19 +18,29 @@ function countRepeatedAgentSteps(agentSteps: readonly TAgentStep[]): number {
   return differentStepIndex === -1 ? agentSteps.length : differentStepIndex + 1
 }
 
+function countReservedAgentSteps({ stopNotice }: TAgentStepPlan): number {
+  return stopNotice?.reservedAgentStepCount ?? 0
+}
+
 function findAgentStepLimitStop(
-  { agentStepLimit }: TAgentStepPlan,
+  agentStepPlan: TAgentStepPlan,
   agentSteps: readonly TAgentStep[]
 ): TAgentSessionStop | undefined {
+  const { agentStepLimit } = agentStepPlan
   return agentSteps.length >= agentStepLimit && hasToolCalls(agentSteps[agentStepLimit - 1])
-    ? { endReason: 'agent-step-limit', agentStepCount: agentStepLimit }
+    ? {
+        endReason: 'agent-step-limit',
+        agentStepCount: agentStepLimit,
+        reservedAgentStepCount: countReservedAgentSteps(agentStepPlan)
+      }
     : undefined
 }
 
 function findRepeatedAgentStepStop(
-  { repeatedAgentStepLimit }: TAgentStepPlan,
+  agentStepPlan: TAgentStepPlan,
   agentSteps: readonly TAgentStep[]
 ): TAgentSessionStop | undefined {
+  const { repeatedAgentStepLimit } = agentStepPlan
   const stopAgentStepCount = [...agentSteps.keys()]
     .map((index) => index + 1)
     .find(
@@ -39,10 +49,43 @@ function findRepeatedAgentStepStop(
     )
   return stopAgentStepCount === undefined
     ? undefined
-    : { endReason: 'repeated-agent-step-limit', agentStepCount: stopAgentStepCount }
+    : {
+        endReason: 'repeated-agent-step-limit',
+        agentStepCount: stopAgentStepCount,
+        reservedAgentStepCount: countReservedAgentSteps(agentStepPlan)
+      }
 }
 
-export function findAgentSessionStop(
+function countSpentTokensByAgentStep(agentSteps: readonly TAgentStep[]): number[] {
+  return agentSteps.reduce<number[]>(
+    (spentTokenCounts, { totalTokenCount }) => [
+      ...spentTokenCounts,
+      (spentTokenCounts.at(-1) ?? 0) + totalTokenCount
+    ],
+    []
+  )
+}
+
+function findTokenAllowanceStop(
+  { tokenAllowance }: TAgentStepPlan,
+  agentSteps: readonly TAgentStep[]
+): TAgentSessionStop | undefined {
+  const stopIndex = countSpentTokensByAgentStep(agentSteps).findIndex(
+    (spentTokenCount) => spentTokenCount >= tokenAllowance
+  )
+  return stopIndex !== -1 && hasToolCalls(agentSteps[stopIndex])
+    ? { endReason: 'token-allowance', agentStepCount: stopIndex + 1, reservedAgentStepCount: 0 }
+    : undefined
+}
+
+function countAgentStepsToSessionEnd({
+  agentStepCount,
+  reservedAgentStepCount
+}: TAgentSessionStop): number {
+  return agentStepCount + reservedAgentStepCount
+}
+
+function findAgentSessionStop(
   agentStepPlan: TAgentStepPlan,
   agentSteps: readonly TAgentStep[]
 ): TAgentSessionStop | undefined {
@@ -57,6 +100,24 @@ export function findAgentSessionStop(
   return repeatedAgentStepStop.agentStepCount < agentStepLimitStop.agentStepCount
     ? repeatedAgentStepStop
     : agentStepLimitStop
+}
+
+export function findAgentSessionEnd(
+  agentStepPlan: TAgentStepPlan,
+  agentSteps: readonly TAgentStep[]
+): TAgentSessionStop | undefined {
+  return [
+    findAgentSessionStop(agentStepPlan, agentSteps),
+    findTokenAllowanceStop(agentStepPlan, agentSteps)
+  ].reduce<TAgentSessionStop | undefined>(
+    (sessionEnd, sessionStop) =>
+      sessionStop !== undefined &&
+      (sessionEnd === undefined ||
+        countAgentStepsToSessionEnd(sessionStop) < countAgentStepsToSessionEnd(sessionEnd))
+        ? sessionStop
+        : sessionEnd,
+    undefined
+  )
 }
 
 export function selectAgentStepNotices(
@@ -82,10 +143,6 @@ export function shouldEndAgentSession(
   agentStepPlan: TAgentStepPlan,
   agentSteps: readonly TAgentStep[]
 ): boolean {
-  const sessionStop = findAgentSessionStop(agentStepPlan, agentSteps)
-  return (
-    sessionStop !== undefined &&
-    agentSteps.length >=
-      sessionStop.agentStepCount + (agentStepPlan.stopNotice?.reservedAgentStepCount ?? 0)
-  )
+  const sessionEnd = findAgentSessionEnd(agentStepPlan, agentSteps)
+  return sessionEnd !== undefined && agentSteps.length >= countAgentStepsToSessionEnd(sessionEnd)
 }

@@ -78,6 +78,7 @@ type TRunOptions = TPresetOptions & {
   readonly givenDocuments?: readonly TGivenDocument[]
   readonly limitInstructions?: readonly string[]
   readonly usage?: TScriptedUsage
+  readonly tokenAllowance?: number
 }
 
 type TRun = {
@@ -225,6 +226,7 @@ async function runDeveloperSession({
   givenDocuments,
   limitInstructions,
   usage,
+  tokenAllowance,
   ...presetOptions
 }: TRunOptions): Promise<TRun> {
   const temporaryDirectory = await createTemporaryDirectory()
@@ -247,7 +249,8 @@ async function runDeveloperSession({
     sessionDirectory,
     ...(hasWorkDirectory ? { workDirectory } : {}),
     ...(givenDocuments === undefined ? {} : { givenDocuments }),
-    ...(limitInstructions === undefined ? {} : { limitInstructions })
+    ...(limitInstructions === undefined ? {} : { limitInstructions }),
+    ...(tokenAllowance === undefined ? {} : { tokenAllowance })
   })
   return { outcome, scriptedModel, sessionDirectory }
 }
@@ -547,6 +550,110 @@ describe('runAgentSession', () => {
     expect({ modelCallCount: scriptedModel.prompts.length, endReason: outcome.endReason }).toEqual({
       modelCallCount: 9,
       endReason: 'agent-ended'
+    })
+  })
+})
+
+describe('runAgentSession with a token allowance', () => {
+  it('starts no step after the step at which the tokens of the session reach its token allowance', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      tokenAllowance: 34
+    })
+
+    expect(scriptedModel.prompts).toHaveLength(2)
+  })
+
+  it('says that the token allowance ended the session', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      tokenAllowance: 34
+    })
+
+    expect({ endReason: outcome.endReason, agentStepCount: outcome.agentStepCount }).toEqual({
+      endReason: 'token-allowance',
+      agentStepCount: 2
+    })
+  })
+
+  it('starts the next step while the tokens of the session stay below its token allowance', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      tokenAllowance: 35
+    })
+
+    expect(scriptedModel.prompts).toHaveLength(3)
+  })
+
+  it('counts all tokens that the model reports for a step toward the token allowance', async () => {
+    const { scriptedModel } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      usage: { inputTokens: 12, outputTokens: 5, totalTokens: 20 },
+      tokenAllowance: 40
+    })
+
+    expect(scriptedModel.prompts).toHaveLength(2)
+  })
+
+  it('says that the agent ended the session when its answer reaches the token allowance', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: [READ_HANDOVER, SAY_DONE],
+      tokenAllowance: 34
+    })
+
+    expect(outcome.endReason).toBe('agent-ended')
+  })
+
+  it('says that the token allowance ended a session that reaches it before the step limit', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      agentStepLimit: 3,
+      tokenAllowance: 34
+    })
+
+    expect({ endReason: outcome.endReason, agentStepCount: outcome.agentStepCount }).toEqual({
+      endReason: 'token-allowance',
+      agentStepCount: 2
+    })
+  })
+
+  it('says that the step limit ended a session that reaches it before the token allowance', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      agentStepLimit: 2,
+      tokenAllowance: 51
+    })
+
+    expect({ endReason: outcome.endReason, agentStepCount: outcome.agentStepCount }).toEqual({
+      endReason: 'agent-step-limit',
+      agentStepCount: 2
+    })
+  })
+
+  it('says that the step limit ended a session that reaches it at the same step as the token allowance', async () => {
+    const { outcome } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      agentStepLimit: 2,
+      tokenAllowance: 34
+    })
+
+    expect({ endReason: outcome.endReason, agentStepCount: outcome.agentStepCount }).toEqual({
+      endReason: 'agent-step-limit',
+      agentStepCount: 2
+    })
+  })
+
+  it('ends the reserved steps after the step limit at the token allowance', async () => {
+    const { outcome, scriptedModel } = await runDeveloperSession({
+      answers: createDifferentReadAnswers(6),
+      agentStepLimit: 2,
+      notices: { reservedAgentStepCount: 2 },
+      tokenAllowance: 51
+    })
+
+    expect({ promptCount: scriptedModel.prompts.length, endReason: outcome.endReason }).toEqual({
+      promptCount: 3,
+      endReason: 'token-allowance'
     })
   })
 })

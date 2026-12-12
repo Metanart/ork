@@ -3,6 +3,7 @@ import { openTaskFolder } from '@/tasks'
 import { findPipelineCycleRun } from './find-pipeline-cycle-run.js'
 import type { TPipelineSession, TRunPipelineStepSessionOptions } from './pipeline-run.types.js'
 import { resolvePipelineGivenDocuments } from './resolve-pipeline-given-documents.js'
+import { resolvePipelineTokenAllowance } from './resolve-pipeline-token-allowance.js'
 import { runPipelineSession } from './run-pipeline-session.js'
 import { selectPipelineAgent } from './select-pipeline-agent.js'
 
@@ -16,7 +17,8 @@ export async function runPipelineStepSession({
   tasksDirectory,
   documentKindPresetByKind,
   agentByName,
-  agentPresetByName
+  agentPresetByName,
+  pipelineLimits
 }: TRunPipelineStepSessionOptions): Promise<TPipelineSession> {
   const stepPreset = cyclePreset.round.steps[stepKind]
   const { agentPresetName, sessionTask, limitInstructions } = stepPreset
@@ -31,6 +33,11 @@ export async function runPipelineStepSession({
     taskFile: taskFolder.taskFile,
     currentRoundSessions
   })
+  const tokenAllowance = resolvePipelineTokenAllowance({
+    pipelineRun,
+    currentRoundSessions,
+    pipelineLimits
+  })
   return runPipelineSession({
     taskFolder,
     workDirectory,
@@ -42,6 +49,7 @@ export async function runPipelineStepSession({
     documentKindPresetByKind,
     sessionTask: cycleRun.rounds.length === 0 ? sessionTask.firstRound : sessionTask.laterRound,
     givenDocuments,
-    limitInstructions
+    limitInstructions,
+    ...(tokenAllowance === undefined ? {} : { tokenAllowance })
   })
 }

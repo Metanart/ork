@@ -150,6 +150,17 @@ describe('concludePipelineRun', () => {
     })
   })
 
+  it('ends with a stop by the token count of the pipeline when the token allowance ended the last session', () => {
+    const result = concludeDevelopCycle([
+      {
+        outcome: 'not-finished',
+        sessions: [WORK_SESSION, { ...REVIEW_SESSION, endReason: 'token-allowance', verdict: null }]
+      }
+    ])
+
+    expect(result.end).toEqual({ type: 'stop', scope: 'pipeline', limit: 'token-count' })
+  })
+
   it('ends incomplete with the last session when its agent ended it without its result', () => {
     const result = concludeDevelopCycle([
       { outcome: 'not-finished', sessions: [WORK_SESSION, { ...REVIEW_SESSION, verdict: null }] }

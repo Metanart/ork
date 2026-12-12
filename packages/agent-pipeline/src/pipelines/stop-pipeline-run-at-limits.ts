@@ -1,11 +1,11 @@
 import type {
   TPipelineLimitUsageCounter,
   TPipelineRun,
-  TPipelineSession,
   TPipelineStartingScope,
   TPipelineStopEffect,
   TStopPipelineRunAtLimitsOptions
 } from './pipeline-run.types.js'
+import { countPipelineSessionTokens, listPipelineSessions } from './pipeline-run-usage.js'
 
 const STARTING_SCOPES_WITHHELD_BY_STOP_EFFECT = {
   interrupt: ['pipeline-step', 'round', 'cycle'],
@@ -16,15 +16,8 @@ const STARTING_SCOPES_WITHHELD_BY_STOP_EFFECT = {
   'end-after-cycle': ['cycle']
 } as const satisfies Readonly<Record<TPipelineStopEffect, readonly TPipelineStartingScope[]>>
 
-function listPipelineSessions({ cycles }: TPipelineRun): TPipelineSession[] {
-  return cycles.flatMap(({ rounds }) => rounds).flatMap(({ sessions }) => sessions)
-}
-
 function countSpentPipelineTokens(pipelineRun: TPipelineRun): number {
-  return listPipelineSessions(pipelineRun).reduce(
-    (spentTokenCount, { totalTokenCount }) => spentTokenCount + totalTokenCount,
-    0
-  )
+  return countPipelineSessionTokens(listPipelineSessions(pipelineRun))
 }
 
 function countStartedPipelineSteps(pipelineRun: TPipelineRun): number {
