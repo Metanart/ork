@@ -20,6 +20,7 @@ const AGENT_PIPELINE_DOMAIN_IMPORTS = {
   agents: ['processors', 'rules', 'workspaces', 'contracts', 'config'],
   processors: ['contracts'],
   rules: [],
+  storage: [],
   workspaces: [],
   tasks: [],
   contracts: [],
@@ -64,7 +65,7 @@ const agentPipelineBoundariesConfig = {
         policies: [
           {
             from: { file: { categories: 'app' } },
-            allow: createPublicApiSelector(['agents', 'config', 'github', 'workflows'])
+            allow: createPublicApiSelector(['agents', 'config', 'github', 'storage', 'workflows'])
           },
           ...Object.entries(AGENT_PIPELINE_DOMAIN_IMPORTS).map(([domain, importedDomains]) => ({
             from: { element: { type: domain } },

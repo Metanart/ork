@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { Mastra } from '@mastra/core'
-import { MastraCompositeStore } from '@mastra/core/storage'
+import { MastraCompositeStore, type RetentionConfig } from '@mastra/core/storage'
 import { DuckDBConnection, ObservabilityStorageDuckDB } from '@mastra/duckdb'
 import { LibSQLStore } from '@mastra/libsql'
 import { MastraStorageExporter, Observability, SensitiveDataFilter } from '@mastra/observability'
@@ -18,9 +18,24 @@ import {
   workspaceDirectory,
   worktreesDirectory
 } from '@/config'
+import { pruneStorageAtStart } from '@/storage'
 import { createPipelineWorkflows } from '@/workflows'
 
 import agentPipelineBuilderConfig from '../../agent-pipeline-builder.config.js'
+
+const STORAGE_RETENTION: RetentionConfig = {
+  observability: {
+    spans: { maxAge: '30d' },
+    metrics: { maxAge: '30d' },
+    logs: { maxAge: '30d' },
+    scores: { maxAge: '30d' },
+    feedback: { maxAge: '30d' }
+  },
+  workflows: {
+    workflowSnapshot: { maxAge: '30d' },
+    runOwnership: { maxAge: '30d' }
+  }
+}
 
 const agentPresetByName = buildAgentPresetsFromConfig(agentPipelineBuilderConfig)
 const documentKindPresetByKind = buildDocumentKindPresets(
@@ -32,17 +47,20 @@ const observabilityConnection = new DuckDBConnection({
   path: join(dataDirectory, 'observability.duckdb')
 })
 
-export const mastra = new Mastra({
-  storage: new MastraCompositeStore({
-    id: 'agent-pipeline-storage',
-    default: new LibSQLStore({
-      id: 'agent-pipeline-libsql',
-      url: `file:${join(dataDirectory, 'mastra.db')}`
-    }),
-    domains: {
-      observability: new ObservabilityStorageDuckDB({ db: observabilityConnection })
-    }
+const storage = new MastraCompositeStore({
+  id: 'agent-pipeline-storage',
+  default: new LibSQLStore({
+    id: 'agent-pipeline-libsql',
+    url: `file:${join(dataDirectory, 'mastra.db')}`
   }),
+  domains: {
+    observability: new ObservabilityStorageDuckDB({ db: observabilityConnection })
+  },
+  retention: STORAGE_RETENTION
+})
+
+export const mastra = new Mastra({
+  storage,
   observability: new Observability({
     configs: {
       default: {
@@ -64,3 +82,5 @@ export const mastra = new Mastra({
       repositoryDirectory === undefined ? undefined : { repositoryDirectory, worktreesDirectory }
   })
 })
+
+void pruneStorageAtStart({ storage, logger: mastra.getLogger() })
