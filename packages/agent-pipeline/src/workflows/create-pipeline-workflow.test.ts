@@ -124,7 +124,7 @@ function limitPipelineSteps(
 function limitPipelineTokens(
   pipelinePresetDefinition: TPipelinePresetDefinition,
   tokenCount: number,
-  stopEffect: 'end-after-pipeline-step' | 'end-after-cycle'
+  stopEffect: 'end-after-agent-step' | 'end-after-pipeline-step' | 'end-after-cycle'
 ): TPipelinePresetDefinition {
   return {
     ...pipelinePresetDefinition,
@@ -1054,6 +1054,116 @@ describe('createPipelineWorkflow with a token count of the pipeline', () => {
         }
       },
       developerCallCount: 0
+    })
+  })
+})
+
+describe('createPipelineWorkflow with a token count of the pipeline that ends a running session', () => {
+  it('ends the work session after the agent step at which the run spent its token count', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineTokens(
+        DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+        34,
+        'end-after-agent-step'
+      )
+    })
+
+    expect({
+      result,
+      architectCallCount: scriptedAgents.scriptedModelByName.architect.prompts.length,
+      reviewerCallCount: scriptedAgents.scriptedModelByName.reviewer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'token-count' },
+          cycles: [
+            {
+              name: 'design',
+              rounds: [
+                {
+                  outcome: 'not-finished',
+                  sessions: [{ agentPresetName: 'architect', endReason: 'token-allowance' }]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      architectCallCount: 2,
+      reviewerCallCount: 0
+    })
+  })
+
+  it('gives the review session what the work session of its round left of the token count', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineTokens(
+        DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+        85,
+        'end-after-agent-step'
+      )
+    })
+
+    expect({
+      result,
+      reviewerCallCount: scriptedAgents.scriptedModelByName.reviewer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'token-count' },
+          cycles: [
+            {
+              name: 'design',
+              rounds: [
+                {
+                  outcome: 'not-finished',
+                  sessions: [
+                    { agentPresetName: 'architect', endReason: 'agent-ended' },
+                    { agentPresetName: 'reviewer', endReason: 'token-allowance' }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      reviewerCallCount: 2
+    })
+  })
+
+  it('gives the work session of a later cycle what the cycles before it left of the token count', async () => {
+    const { result, scriptedAgents } = await runWorkflow({
+      pipelinePresetDefinition: limitPipelineTokens(
+        DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+        136,
+        'end-after-agent-step'
+      )
+    })
+
+    expect({
+      result,
+      developerCallCount: scriptedAgents.scriptedModelByName.developer.prompts.length
+    }).toMatchObject({
+      result: {
+        status: 'success',
+        result: {
+          end: { type: 'stop', scope: 'pipeline', limit: 'token-count' },
+          cycles: [
+            { name: 'design', rounds: [{ outcome: 'approved' }] },
+            {
+              name: 'develop',
+              rounds: [
+                {
+                  outcome: 'not-finished',
+                  sessions: [{ agentPresetName: 'developer', endReason: 'token-allowance' }]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      developerCallCount: 1
     })
   })
 })

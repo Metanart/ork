@@ -86,6 +86,7 @@ describe('refuseUnenforcedPipelineLimits', () => {
   )
 
   it.each([
+    'end-after-agent-step',
     'end-after-agent-session',
     'end-after-pipeline-step',
     'end-after-round',
@@ -100,23 +101,20 @@ describe('refuseUnenforcedPipelineLimits', () => {
     expect(refuseLimits).not.toThrow()
   })
 
-  it.each(['interrupt', 'end-after-agent-step'] as const)(
-    'refuses the token count of the pipeline with the stop effect %s that cuts a running session',
-    (stopEffect) => {
-      const refuseLimits = refuseLimitsOf({
-        ...DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
-        limits: { 'token-count': 2_000_000 },
-        limitStopEffects: { 'token-count': stopEffect }
-      })
+  it('refuses the token count of the pipeline with the stop effect interrupt that cuts a running agent step', () => {
+    const refuseLimits = refuseLimitsOf({
+      ...DESIGN_THEN_DEVELOP_PIPELINE_PRESET_DEFINITION,
+      limits: { 'token-count': 2_000_000 },
+      limitStopEffects: { 'token-count': 'interrupt' }
+    })
 
-      expect(refuseLimits).toThrow(
-        expect.objectContaining({
-          code: 'PIPELINE_LIMIT_NOT_ENFORCED',
-          details: { scope: 'pipeline', limit: 'token-count', stopEffect }
-        })
-      )
-    }
-  )
+    expect(refuseLimits).toThrow(
+      expect.objectContaining({
+        code: 'PIPELINE_LIMIT_NOT_ENFORCED',
+        details: { scope: 'pipeline', limit: 'token-count', stopEffect: 'interrupt' }
+      })
+    )
+  })
 
   it('refuses a limit of the pipeline that the executor does not enforce', () => {
     const refuseLimits = refuseLimitsOf({

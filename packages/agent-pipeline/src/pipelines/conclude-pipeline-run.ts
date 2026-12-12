@@ -8,7 +8,8 @@ import type {
 } from './pipeline-run.types.js'
 import {
   AGENT_ENDED_SESSION_END_REASON,
-  AGENT_SESSION_LIMIT_BY_END_REASON
+  AGENT_SESSION_LIMIT_BY_END_REASON,
+  TOKEN_ALLOWANCE_SESSION_END_REASON
 } from './pipeline-run-ends.js'
 
 function resolveSessionEnd(
@@ -17,6 +18,9 @@ function resolveSessionEnd(
 ): TPipelineRunEnd {
   if (endReason === AGENT_ENDED_SESSION_END_REASON) {
     return { type: 'incomplete-end', scope: 'agent-session', cycleName, stepKind }
+  }
+  if (endReason === TOKEN_ALLOWANCE_SESSION_END_REASON) {
+    return { type: 'stop', scope: 'pipeline', limit: 'token-count' }
   }
   return {
     type: 'stop',

@@ -63,7 +63,8 @@ export function createPipelineCycle({
         runId,
         workflowId,
         pipelineRun: inputData,
-        cyclePreset
+        cyclePreset,
+        pipelineLimits
       })
     })
   })

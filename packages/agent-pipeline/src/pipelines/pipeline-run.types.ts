@@ -80,12 +80,12 @@ export type TRunPipelineWorkStepOptions = TWorkflowRunIds &
     readonly pipelineRun: TPipelineRun
     /** The preset of a cycle that the run has started. */
     readonly cyclePreset: TPipelineCyclePreset
+    readonly pipelineLimits: TPipelinePreset['limits']
   }
 
 export type TReviewPipelineWorkStepOptions = TRunPipelineWorkStepOptions & {
   /** The session of the work step in the round that the review step ends. */
   readonly workSession: TPipelineSession
-  readonly pipelineLimits: TPipelinePreset['limits']
 }
 
 export type TRunPipelineStepSessionOptions = TRunPipelineWorkStepOptions & {
@@ -103,6 +103,7 @@ export type TRunPipelineSessionOptions = TWorkflowRunIds & {
   readonly sessionTask: string
   readonly givenDocuments: readonly TGivenDocument[]
   readonly limitInstructions: readonly string[]
+  readonly tokenAllowance?: number
 }
 
 export type TResolvePipelineGivenDocumentsOptions = {
@@ -216,6 +217,12 @@ export type TPipelineStartingScope = Exclude<TPipelineLimitScopeDetails['scope']
 export type TPipelineLimitUsageCounter = {
   readonly limit: TPipelineStop['limit']
   readonly countUsage: (pipelineRun: TPipelineRun) => number
+}
+
+export type TResolvePipelineTokenAllowanceOptions = {
+  readonly pipelineRun: TPipelineRun
+  readonly currentRoundSessions: readonly TPipelineSession[]
+  readonly pipelineLimits: TPipelinePreset['limits']
 }
 
 export type TStopPipelineRunAtLimitsOptions = {

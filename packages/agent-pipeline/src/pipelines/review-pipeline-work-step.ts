@@ -39,6 +39,7 @@ export async function reviewPipelineWorkStep(
     ...sessionOptions,
     pipelineRun,
     cyclePreset,
+    pipelineLimits,
     stepKind: 'review',
     currentRoundSessions: [workSession]
   })
