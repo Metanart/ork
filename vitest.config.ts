@@ -12,6 +12,10 @@ export default defineConfig({
       include: ['packages/*/src/**/*.ts'],
       exclude: ['**/*.test.ts', '**/*.test-d.ts'],
       thresholds: {
+        'packages/database/src/**': {
+          lines: 90,
+          branches: 90
+        },
         'packages/kernel/src/**': {
           lines: 90,
           branches: 90
