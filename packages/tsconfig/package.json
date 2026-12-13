@@ -1,6 +1,7 @@
 {
   "name": "@metanart/tsconfig",
   "version": "0.0.0",
+  "private": true,
   "license": "ISC",
   "repository": {
     "type": "git",

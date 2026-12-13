@@ -1,6 +1,7 @@
 {
   "name": "@metanart/eslint-config",
   "version": "0.1.0",
+  "private": true,
   "license": "ISC",
   "repository": {
     "type": "git",
