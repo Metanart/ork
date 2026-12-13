@@ -1,6 +1,7 @@
 {
   "name": "@metanart/kernel",
   "version": "0.2.0",
+  "private": true,
   "license": "ISC",
   "repository": {
     "type": "git",
