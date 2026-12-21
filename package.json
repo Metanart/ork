@@ -39,7 +39,7 @@
     "eslint-plugin-boundaries": "^7.4.5",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.3",
-    "playwright": "^1.65.2",
+    "playwright": "^1.66.1",
     "prettier": "^3.10.2",
     "turbo": "^2.11.13",
     "typescript": "^7.0.2",
