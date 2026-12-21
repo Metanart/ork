@@ -12,9 +12,9 @@
   },
   "type": "module",
   "dependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.1",
     "dotenv": "^18.0.10",
-    "playwright": "^1.65.2"
+    "playwright": "^1.66.1"
   },
   "devDependencies": {
     "@metanart/tsconfig": "workspace:*",
